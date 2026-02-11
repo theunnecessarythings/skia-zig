@@ -1,0 +1,156 @@
+#ifndef SKIA_C_COMMON_H
+#define SKIA_C_COMMON_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+#define SKC_EXTERN_C_BEGIN extern "C" {
+#define SKC_EXTERN_C_END }
+#else
+#define SKC_EXTERN_C_BEGIN
+#define SKC_EXTERN_C_END
+#endif
+
+#if defined(_WIN32) && defined(SKC_SHARED)
+#if defined(SKC_IMPLEMENTATION)
+#define SKC_API __declspec(dllexport)
+#else
+#define SKC_API __declspec(dllimport)
+#endif
+#else
+#define SKC_API
+#endif
+
+#define SKC_CAPI_VERSION_MAJOR 0
+#define SKC_CAPI_VERSION_MINOR 1
+#define SKC_CAPI_VERSION_PATCH 0
+
+SKC_EXTERN_C_BEGIN
+
+typedef struct skc_data_t skc_data_t;
+typedef struct skc_image_t skc_image_t;
+typedef struct skc_bitmap_t skc_bitmap_t;
+typedef struct skc_surface_t skc_surface_t;
+typedef struct skc_canvas_t skc_canvas_t;
+typedef struct skc_paint_t skc_paint_t;
+typedef struct skc_path_t skc_path_t;
+typedef struct skc_path_builder_t skc_path_builder_t;
+typedef struct skc_op_builder_t skc_op_builder_t;
+typedef struct skc_codec_t skc_codec_t;
+typedef struct skc_encoder_t skc_encoder_t;
+typedef struct skc_path_effect_t skc_path_effect_t;
+typedef struct skc_mask_filter_t skc_mask_filter_t;
+typedef struct skc_shader_t skc_shader_t;
+typedef struct skc_color_filter_t skc_color_filter_t;
+typedef struct skc_blender_t skc_blender_t;
+typedef struct skc_image_filter_t skc_image_filter_t;
+typedef struct skc_document_t skc_document_t;
+typedef struct skc_pdf_attribute_list_t skc_pdf_attribute_list_t;
+typedef struct skc_runtime_effect_t skc_runtime_effect_t;
+typedef struct skc_font_mgr_t skc_font_mgr_t;
+typedef struct skc_font_style_set_t skc_font_style_set_t;
+typedef struct skc_data_table_t skc_data_table_t;
+typedef struct skc_cpu_context_t skc_cpu_context_t;
+typedef struct skc_cpu_recorder_t skc_cpu_recorder_t;
+typedef struct skc_nodraw_canvas_t skc_nodraw_canvas_t;
+typedef struct skc_nway_canvas_t skc_nway_canvas_t;
+typedef struct skc_3dview_t skc_3dview_t;
+typedef struct skc_contour_measure_t skc_contour_measure_t;
+typedef struct skc_contour_measure_iter_t skc_contour_measure_iter_t;
+typedef struct skc_picture_t skc_picture_t;
+typedef struct skc_picture_recorder_t skc_picture_recorder_t;
+typedef struct skc_path_measure_t skc_path_measure_t;
+typedef struct skc_path_iter_t skc_path_iter_t;
+typedef struct skc_typeface_t skc_typeface_t;
+typedef struct skc_font_t skc_font_t;
+typedef struct skc_pixel_ref_t skc_pixel_ref_t;
+typedef struct skc_string_t skc_string_t;
+typedef struct skc_color_space_t skc_color_space_t;
+typedef struct skc_path_legacy_iter_t skc_path_legacy_iter_t;
+typedef struct skc_path_raw_iter_t skc_path_raw_iter_t;
+typedef struct skc_capabilities_t skc_capabilities_t;
+typedef struct skc_color_table_t skc_color_table_t;
+typedef struct skc_image_generator_t skc_image_generator_t;
+typedef struct skc_stroke_rec_t skc_stroke_rec_t;
+typedef struct skc_refcnt_t skc_refcnt_t;
+typedef struct skc_yuva_info_t skc_yuva_info_t;
+typedef struct skc_text_blob_t skc_text_blob_t;
+typedef struct skc_text_blob_builder_t skc_text_blob_builder_t;
+typedef struct skc_region_t skc_region_t;
+typedef struct skc_region_iterator_t skc_region_iterator_t;
+typedef struct skc_region_cliperator_t skc_region_cliperator_t;
+typedef struct skc_region_spanerator_t skc_region_spanerator_t;
+typedef struct skc_drawable_t skc_drawable_t;
+typedef struct skc_vertices_t skc_vertices_t;
+typedef struct skc_vertices_builder_t skc_vertices_builder_t;
+typedef struct skc_mesh_specification_t skc_mesh_specification_t;
+typedef struct skc_mesh_t skc_mesh_t;
+typedef struct skc_mesh_index_buffer_t skc_mesh_index_buffer_t;
+typedef struct skc_mesh_vertex_buffer_t skc_mesh_vertex_buffer_t;
+typedef struct skc_ordered_font_mgr_t skc_ordered_font_mgr_t;
+typedef struct skc_android_codec_t skc_android_codec_t;
+typedef struct skc_animated_image_t skc_animated_image_t;
+typedef struct skc_canvas_state_t skc_canvas_state_t;
+typedef struct skc_yuva_pixmap_info_t skc_yuva_pixmap_info_t;
+typedef struct skc_yuva_supported_data_types_t skc_yuva_supported_data_types_t;
+typedef struct skc_yuva_pixmaps_t skc_yuva_pixmaps_t;
+typedef struct skc_executor_t skc_executor_t;
+typedef struct skc_raster_handle_allocator_t skc_raster_handle_allocator_t;
+typedef struct skc_bbh_factory_t skc_bbh_factory_t;
+typedef struct skc_custom_typeface_builder_t skc_custom_typeface_builder_t;
+typedef struct skc_paint_filter_canvas_t skc_paint_filter_canvas_t;
+typedef struct skc_trace_memory_dump_t skc_trace_memory_dump_t;
+typedef struct skc_font_scanner_t skc_font_scanner_t;
+typedef struct skc_shader_error_handler_t skc_shader_error_handler_t;
+typedef struct skc_font_config_interface_t skc_font_config_interface_t;
+typedef struct skc_mutable_texture_state_t skc_mutable_texture_state_t;
+typedef struct skc_gr_backend_semaphore_t skc_gr_backend_semaphore_t;
+typedef struct skc_graphite_backend_semaphore_t skc_graphite_backend_semaphore_t;
+typedef struct skc_graphite_context_options_t skc_graphite_context_options_t;
+typedef struct skc_graphite_recorder_options_t skc_graphite_recorder_options_t;
+typedef struct skc_graphite_persistent_pipeline_storage_t
+        skc_graphite_persistent_pipeline_storage_t;
+typedef struct skc_vk_extensions_t skc_vk_extensions_t;
+typedef struct skc_vk_preferred_features_t skc_vk_preferred_features_t;
+typedef struct skc_gr_context_options_t skc_gr_context_options_t;
+typedef struct skc_gr_persistent_cache_t skc_gr_persistent_cache_t;
+typedef struct skc_gr_gl_interface_t skc_gr_gl_interface_t;
+typedef struct skc_gr_backend_format_t skc_gr_backend_format_t;
+typedef struct skc_gr_backend_texture_t skc_gr_backend_texture_t;
+typedef struct skc_gr_backend_render_target_t skc_gr_backend_render_target_t;
+typedef struct skc_gr_backend_drawable_info_t skc_gr_backend_drawable_info_t;
+typedef struct skc_gr_yuva_backend_texture_info_t skc_gr_yuva_backend_texture_info_t;
+typedef struct skc_gr_yuva_backend_textures_t skc_gr_yuva_backend_textures_t;
+typedef struct skc_graphite_texture_info_t skc_graphite_texture_info_t;
+typedef struct skc_graphite_backend_texture_t skc_graphite_backend_texture_t;
+typedef struct skc_graphite_yuva_backend_texture_info_t skc_graphite_yuva_backend_texture_info_t;
+typedef struct skc_graphite_yuva_backend_textures_t skc_graphite_yuva_backend_textures_t;
+typedef struct skc_graphite_image_provider_t skc_graphite_image_provider_t;
+typedef struct skc_gr_texture_generator_t skc_gr_texture_generator_t;
+typedef struct skc_gr_driver_bug_workarounds_t skc_gr_driver_bug_workarounds_t;
+typedef struct skc_gr_gl_extensions_t skc_gr_gl_extensions_t;
+typedef struct skc_gr_direct_context_t skc_gr_direct_context_t;
+typedef struct skc_gr_context_threadsafe_proxy_t skc_gr_context_threadsafe_proxy_t;
+typedef struct skc_gr_recording_context_t skc_gr_recording_context_t;
+typedef struct skc_graphite_precompile_mask_filter_t skc_graphite_precompile_mask_filter_t;
+typedef struct skc_graphite_precompile_color_filter_t skc_graphite_precompile_color_filter_t;
+typedef struct skc_graphite_precompile_blender_t skc_graphite_precompile_blender_t;
+typedef struct skc_graphite_precompile_shader_t skc_graphite_precompile_shader_t;
+typedef struct skc_graphite_precompile_image_filter_t skc_graphite_precompile_image_filter_t;
+typedef struct skc_graphite_paint_options_t skc_graphite_paint_options_t;
+typedef struct skc_graphite_precompile_context_t skc_graphite_precompile_context_t;
+typedef struct skc_graphite_recording_t skc_graphite_recording_t;
+typedef struct skc_gr_backend_texture_release_t skc_gr_backend_texture_release_t;
+typedef struct skc_stream_t skc_stream_t;
+typedef struct skc_wstream_t skc_wstream_t;
+
+SKC_API int skc_version_major(void);
+SKC_API int skc_version_minor(void);
+SKC_API int skc_version_patch(void);
+SKC_API const char* skc_version_string(void);
+
+SKC_EXTERN_C_END
+
+#endif
