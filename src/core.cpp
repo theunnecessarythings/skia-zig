@@ -10387,6 +10387,34 @@ skc_gr_direct_context_t* skc_gr_direct_context_make_metal(
 #endif
 }
 
+static skgpu::VulkanBackendContext skc_to_vk_backend_context(
+        const skc_vk_backend_context_t& in_ctx) {
+    skgpu::VulkanBackendContext out{};
+    out.fInstance = reinterpret_cast<VkInstance>(static_cast<uintptr_t>(in_ctx.instance_handle));
+    out.fPhysicalDevice =
+            reinterpret_cast<VkPhysicalDevice>(static_cast<uintptr_t>(in_ctx.physical_device_handle));
+    out.fDevice = reinterpret_cast<VkDevice>(static_cast<uintptr_t>(in_ctx.device_handle));
+    out.fQueue = reinterpret_cast<VkQueue>(static_cast<uintptr_t>(in_ctx.queue_handle));
+    out.fGraphicsQueueIndex = in_ctx.graphics_queue_index;
+    out.fMaxAPIVersion = in_ctx.max_api_version;
+    out.fVkExtensions = in_ctx.extensions ? &in_ctx.extensions->extensions : nullptr;
+    out.fDeviceFeatures = static_cast<const VkPhysicalDeviceFeatures*>(in_ctx.device_features);
+    out.fDeviceFeatures2 = static_cast<const VkPhysicalDeviceFeatures2*>(in_ctx.device_features2);
+    if (in_ctx.get_proc) {
+        auto get_proc = in_ctx.get_proc;
+        auto user_context = in_ctx.user_context;
+        out.fGetProc = [get_proc, user_context](const char* name, VkInstance instance, VkDevice device) {
+            return reinterpret_cast<PFN_vkVoidFunction>(get_proc(
+                    name,
+                    static_cast<uint64_t>(reinterpret_cast<uintptr_t>(instance)),
+                    static_cast<uint64_t>(reinterpret_cast<uintptr_t>(device)),
+                    user_context));
+        };
+    }
+    out.fProtectedContext = in_ctx.protected_context ? skgpu::Protected::kYes : skgpu::Protected::kNo;
+    return out;
+}
+
 skc_gr_direct_context_t* skc_gr_direct_context_make_vulkan_with_options(
         const void* vk_backend_context, const skc_gr_context_options_t* options) {
     if (!vk_backend_context || !options) {
@@ -10402,6 +10430,52 @@ skc_gr_direct_context_t* skc_gr_direct_context_make_vulkan(const void* vk_backen
     }
     const auto* ctx = static_cast<const skgpu::VulkanBackendContext*>(vk_backend_context);
     return skc_gr_direct_context_wrap(GrDirectContexts::MakeVulkan(*ctx));
+}
+
+skc_gr_direct_context_t* skc_gr_direct_context_make_vulkan_from_context_with_options(
+        const skc_vk_backend_context_t* vk_backend_context, const skc_gr_context_options_t* options) {
+    if (!vk_backend_context || !options) {
+        return nullptr;
+    }
+    auto ctx = skc_to_vk_backend_context(*vk_backend_context);
+    return skc_gr_direct_context_wrap(GrDirectContexts::MakeVulkan(ctx, options->options));
+}
+
+skc_gr_direct_context_t* skc_gr_direct_context_make_vulkan_from_context(
+        const skc_vk_backend_context_t* vk_backend_context) {
+    if (!vk_backend_context) {
+        return nullptr;
+    }
+    auto ctx = skc_to_vk_backend_context(*vk_backend_context);
+    return skc_gr_direct_context_wrap(GrDirectContexts::MakeVulkan(ctx));
+}
+
+skc_vk_backend_context_t skc_vk_backend_context_make(uint64_t instance_handle,
+                                                     uint64_t physical_device_handle,
+                                                     uint64_t device_handle,
+                                                     uint64_t queue_handle,
+                                                     uint32_t graphics_queue_index,
+                                                     uint32_t max_api_version,
+                                                     const skc_vk_extensions_t* extensions,
+                                                     const void* device_features,
+                                                     const void* device_features2,
+                                                     skc_vk_get_proc_fn get_proc,
+                                                     void* user_context,
+                                                     bool protected_context) {
+    skc_vk_backend_context_t out{};
+    out.instance_handle = instance_handle;
+    out.physical_device_handle = physical_device_handle;
+    out.device_handle = device_handle;
+    out.queue_handle = queue_handle;
+    out.graphics_queue_index = graphics_queue_index;
+    out.max_api_version = max_api_version;
+    out.extensions = extensions;
+    out.device_features = device_features;
+    out.device_features2 = device_features2;
+    out.get_proc = get_proc;
+    out.user_context = user_context;
+    out.protected_context = protected_context;
+    return out;
 }
 
 skc_gr_mtl_backend_context_t skc_gr_mtl_backend_context_make(const void* device_handle,

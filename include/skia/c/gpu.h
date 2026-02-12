@@ -28,6 +28,11 @@ typedef struct skc_gr_mtl_backend_context_t {
     const void* queue_handle;
 } skc_gr_mtl_backend_context_t;
 
+typedef void* (*skc_vk_get_proc_fn)(const char* name,
+                                    uint64_t instance_handle,
+                                    uint64_t device_handle,
+                                    void* user_context);
+
 typedef struct skc_vk_alloc_t {
     uint64_t memory_handle;
     uint64_t offset;
@@ -35,6 +40,21 @@ typedef struct skc_vk_alloc_t {
     uint32_t flags;
     intptr_t backend_memory;
 } skc_vk_alloc_t;
+
+typedef struct skc_vk_backend_context_t {
+    uint64_t instance_handle;
+    uint64_t physical_device_handle;
+    uint64_t device_handle;
+    uint64_t queue_handle;
+    uint32_t graphics_queue_index;
+    uint32_t max_api_version;
+    const skc_vk_extensions_t* extensions;
+    const void* device_features;
+    const void* device_features2;
+    skc_vk_get_proc_fn get_proc;
+    void* user_context;
+    bool protected_context;
+} skc_vk_backend_context_t;
 
 typedef struct skc_gr_vk_image_info_t {
     uint64_t image_handle;
@@ -147,11 +167,6 @@ SKC_API int32_t
 skc_mutable_texture_state_get_vk_image_layout(const skc_mutable_texture_state_t* state);
 SKC_API uint32_t
 skc_mutable_texture_state_get_vk_queue_family_index(const skc_mutable_texture_state_t* state);
-
-typedef void* (*skc_vk_get_proc_fn)(const char* name,
-                                    uint64_t instance_handle,
-                                    uint64_t device_handle,
-                                    void* user_context);
 
 /* include/gpu/ganesh/GrBackendSemaphore.h */
 SKC_API skc_gr_backend_semaphore_t* skc_gr_backend_semaphore_create(void);
@@ -907,6 +922,23 @@ SKC_API skc_gr_direct_context_t* skc_gr_direct_context_make_metal(
 SKC_API skc_gr_direct_context_t* skc_gr_direct_context_make_vulkan_with_options(
         const void* vk_backend_context, const skc_gr_context_options_t* options);
 SKC_API skc_gr_direct_context_t* skc_gr_direct_context_make_vulkan(const void* vk_backend_context);
+SKC_API skc_gr_direct_context_t* skc_gr_direct_context_make_vulkan_from_context_with_options(
+        const skc_vk_backend_context_t* vk_backend_context, const skc_gr_context_options_t* options);
+SKC_API skc_gr_direct_context_t* skc_gr_direct_context_make_vulkan_from_context(
+        const skc_vk_backend_context_t* vk_backend_context);
+SKC_API skc_vk_backend_context_t skc_vk_backend_context_make(
+        uint64_t instance_handle,
+        uint64_t physical_device_handle,
+        uint64_t device_handle,
+        uint64_t queue_handle,
+        uint32_t graphics_queue_index,
+        uint32_t max_api_version,
+        const skc_vk_extensions_t* extensions,
+        const void* device_features,
+        const void* device_features2,
+        skc_vk_get_proc_fn get_proc,
+        void* user_context,
+        bool protected_context);
 SKC_API skc_gr_mtl_backend_context_t skc_gr_mtl_backend_context_make(const void* device_handle,
                                                                      const void* queue_handle);
 SKC_API skc_gr_d3d_backend_context_t
