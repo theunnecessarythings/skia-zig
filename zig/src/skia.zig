@@ -4,12 +4,356 @@ const raw = @import("raw.zig").c;
 pub const c_api = raw;
 pub const Color = u32;
 pub const PMColor = u32;
+pub const AlphaType = enum(i32) {
+    SKC_ALPHA_TYPE_UNKNOWN = raw.SKC_ALPHA_TYPE_UNKNOWN,
+    SKC_ALPHA_TYPE_OPAQUE = raw.SKC_ALPHA_TYPE_OPAQUE,
+    SKC_ALPHA_TYPE_PREMUL = raw.SKC_ALPHA_TYPE_PREMUL,
+    SKC_ALPHA_TYPE_UNPREMUL = raw.SKC_ALPHA_TYPE_UNPREMUL,
+};
+pub const ColorType = enum(i32) {
+    SKC_COLOR_TYPE_UNKNOWN = raw.SKC_COLOR_TYPE_UNKNOWN,
+    SKC_COLOR_TYPE_ALPHA_8 = raw.SKC_COLOR_TYPE_ALPHA_8,
+    SKC_COLOR_TYPE_RGB_565 = raw.SKC_COLOR_TYPE_RGB_565,
+    SKC_COLOR_TYPE_ARGB_4444 = raw.SKC_COLOR_TYPE_ARGB_4444,
+    SKC_COLOR_TYPE_RGBA_8888 = raw.SKC_COLOR_TYPE_RGBA_8888,
+    SKC_COLOR_TYPE_RGB_888X = raw.SKC_COLOR_TYPE_RGB_888X,
+    SKC_COLOR_TYPE_BGRA_8888 = raw.SKC_COLOR_TYPE_BGRA_8888,
+    SKC_COLOR_TYPE_RGBA_1010102 = raw.SKC_COLOR_TYPE_RGBA_1010102,
+    SKC_COLOR_TYPE_BGRA_1010102 = raw.SKC_COLOR_TYPE_BGRA_1010102,
+    SKC_COLOR_TYPE_RGB_101010X = raw.SKC_COLOR_TYPE_RGB_101010X,
+    SKC_COLOR_TYPE_BGR_101010X = raw.SKC_COLOR_TYPE_BGR_101010X,
+    SKC_COLOR_TYPE_BGR_101010X_XR = raw.SKC_COLOR_TYPE_BGR_101010X_XR,
+    SKC_COLOR_TYPE_BGRA_10101010_XR = raw.SKC_COLOR_TYPE_BGRA_10101010_XR,
+    SKC_COLOR_TYPE_RGBA_10X6 = raw.SKC_COLOR_TYPE_RGBA_10X6,
+    SKC_COLOR_TYPE_GRAY_8 = raw.SKC_COLOR_TYPE_GRAY_8,
+    SKC_COLOR_TYPE_RGBA_F16NORM = raw.SKC_COLOR_TYPE_RGBA_F16NORM,
+    SKC_COLOR_TYPE_RGBA_F16 = raw.SKC_COLOR_TYPE_RGBA_F16,
+    SKC_COLOR_TYPE_RGB_F16F16F16X = raw.SKC_COLOR_TYPE_RGB_F16F16F16X,
+    SKC_COLOR_TYPE_RGBA_F32 = raw.SKC_COLOR_TYPE_RGBA_F32,
+    SKC_COLOR_TYPE_R8G8_UNORM = raw.SKC_COLOR_TYPE_R8G8_UNORM,
+    SKC_COLOR_TYPE_A16_FLOAT = raw.SKC_COLOR_TYPE_A16_FLOAT,
+    SKC_COLOR_TYPE_R16G16_FLOAT = raw.SKC_COLOR_TYPE_R16G16_FLOAT,
+    SKC_COLOR_TYPE_A16_UNORM = raw.SKC_COLOR_TYPE_A16_UNORM,
+    SKC_COLOR_TYPE_R16_UNORM = raw.SKC_COLOR_TYPE_R16_UNORM,
+    SKC_COLOR_TYPE_R16G16_UNORM = raw.SKC_COLOR_TYPE_R16G16_UNORM,
+    SKC_COLOR_TYPE_R16G16B16A16_UNORM = raw.SKC_COLOR_TYPE_R16G16B16A16_UNORM,
+    SKC_COLOR_TYPE_SRGBA_8888 = raw.SKC_COLOR_TYPE_SRGBA_8888,
+    SKC_COLOR_TYPE_R8_UNORM = raw.SKC_COLOR_TYPE_R8_UNORM,
+};
+pub const PixelGeometry = enum(i32) {
+    SKC_PIXEL_GEOMETRY_UNKNOWN = raw.SKC_PIXEL_GEOMETRY_UNKNOWN,
+    SKC_PIXEL_GEOMETRY_RGB_H = raw.SKC_PIXEL_GEOMETRY_RGB_H,
+    SKC_PIXEL_GEOMETRY_BGR_H = raw.SKC_PIXEL_GEOMETRY_BGR_H,
+    SKC_PIXEL_GEOMETRY_RGB_V = raw.SKC_PIXEL_GEOMETRY_RGB_V,
+    SKC_PIXEL_GEOMETRY_BGR_V = raw.SKC_PIXEL_GEOMETRY_BGR_V,
+};
+pub const YuvColorSpace = enum(i32) {
+    SKC_YUV_COLOR_SPACE_JPEG_FULL = raw.SKC_YUV_COLOR_SPACE_JPEG_FULL,
+    SKC_YUV_COLOR_SPACE_REC601_LIMITED = raw.SKC_YUV_COLOR_SPACE_REC601_LIMITED,
+    SKC_YUV_COLOR_SPACE_REC709_FULL = raw.SKC_YUV_COLOR_SPACE_REC709_FULL,
+    SKC_YUV_COLOR_SPACE_REC709_LIMITED = raw.SKC_YUV_COLOR_SPACE_REC709_LIMITED,
+    SKC_YUV_COLOR_SPACE_BT2020_8BIT_FULL = raw.SKC_YUV_COLOR_SPACE_BT2020_8BIT_FULL,
+    SKC_YUV_COLOR_SPACE_BT2020_8BIT_LIMITED = raw.SKC_YUV_COLOR_SPACE_BT2020_8BIT_LIMITED,
+    SKC_YUV_COLOR_SPACE_BT2020_10BIT_FULL = raw.SKC_YUV_COLOR_SPACE_BT2020_10BIT_FULL,
+    SKC_YUV_COLOR_SPACE_BT2020_10BIT_LIMITED = raw.SKC_YUV_COLOR_SPACE_BT2020_10BIT_LIMITED,
+    SKC_YUV_COLOR_SPACE_BT2020_12BIT_FULL = raw.SKC_YUV_COLOR_SPACE_BT2020_12BIT_FULL,
+    SKC_YUV_COLOR_SPACE_BT2020_12BIT_LIMITED = raw.SKC_YUV_COLOR_SPACE_BT2020_12BIT_LIMITED,
+    SKC_YUV_COLOR_SPACE_BT2020_16BIT_FULL = raw.SKC_YUV_COLOR_SPACE_BT2020_16BIT_FULL,
+    SKC_YUV_COLOR_SPACE_BT2020_16BIT_LIMITED = raw.SKC_YUV_COLOR_SPACE_BT2020_16BIT_LIMITED,
+    SKC_YUV_COLOR_SPACE_FCC_FULL = raw.SKC_YUV_COLOR_SPACE_FCC_FULL,
+    SKC_YUV_COLOR_SPACE_FCC_LIMITED = raw.SKC_YUV_COLOR_SPACE_FCC_LIMITED,
+    SKC_YUV_COLOR_SPACE_SMPTE240_FULL = raw.SKC_YUV_COLOR_SPACE_SMPTE240_FULL,
+    SKC_YUV_COLOR_SPACE_SMPTE240_LIMITED = raw.SKC_YUV_COLOR_SPACE_SMPTE240_LIMITED,
+    SKC_YUV_COLOR_SPACE_YDZDX_FULL = raw.SKC_YUV_COLOR_SPACE_YDZDX_FULL,
+    SKC_YUV_COLOR_SPACE_YDZDX_LIMITED = raw.SKC_YUV_COLOR_SPACE_YDZDX_LIMITED,
+    SKC_YUV_COLOR_SPACE_GBR_FULL = raw.SKC_YUV_COLOR_SPACE_GBR_FULL,
+    SKC_YUV_COLOR_SPACE_GBR_LIMITED = raw.SKC_YUV_COLOR_SPACE_GBR_LIMITED,
+    SKC_YUV_COLOR_SPACE_YCGCO_8BIT_FULL = raw.SKC_YUV_COLOR_SPACE_YCGCO_8BIT_FULL,
+    SKC_YUV_COLOR_SPACE_YCGCO_8BIT_LIMITED = raw.SKC_YUV_COLOR_SPACE_YCGCO_8BIT_LIMITED,
+    SKC_YUV_COLOR_SPACE_YCGCO_10BIT_FULL = raw.SKC_YUV_COLOR_SPACE_YCGCO_10BIT_FULL,
+    SKC_YUV_COLOR_SPACE_YCGCO_10BIT_LIMITED = raw.SKC_YUV_COLOR_SPACE_YCGCO_10BIT_LIMITED,
+    SKC_YUV_COLOR_SPACE_YCGCO_12BIT_FULL = raw.SKC_YUV_COLOR_SPACE_YCGCO_12BIT_FULL,
+    SKC_YUV_COLOR_SPACE_YCGCO_12BIT_LIMITED = raw.SKC_YUV_COLOR_SPACE_YCGCO_12BIT_LIMITED,
+    SKC_YUV_COLOR_SPACE_YCGCO_16BIT_FULL = raw.SKC_YUV_COLOR_SPACE_YCGCO_16BIT_FULL,
+    SKC_YUV_COLOR_SPACE_YCGCO_16BIT_LIMITED = raw.SKC_YUV_COLOR_SPACE_YCGCO_16BIT_LIMITED,
+    SKC_YUV_COLOR_SPACE_IDENTITY = raw.SKC_YUV_COLOR_SPACE_IDENTITY,
+};
+pub const BlendMode = enum(i32) {
+    SKC_BLEND_MODE_CLEAR = raw.SKC_BLEND_MODE_CLEAR,
+    SKC_BLEND_MODE_SRC = raw.SKC_BLEND_MODE_SRC,
+    SKC_BLEND_MODE_DST = raw.SKC_BLEND_MODE_DST,
+    SKC_BLEND_MODE_SRC_OVER = raw.SKC_BLEND_MODE_SRC_OVER,
+    SKC_BLEND_MODE_DST_OVER = raw.SKC_BLEND_MODE_DST_OVER,
+    SKC_BLEND_MODE_SRC_IN = raw.SKC_BLEND_MODE_SRC_IN,
+    SKC_BLEND_MODE_DST_IN = raw.SKC_BLEND_MODE_DST_IN,
+    SKC_BLEND_MODE_SRC_OUT = raw.SKC_BLEND_MODE_SRC_OUT,
+    SKC_BLEND_MODE_DST_OUT = raw.SKC_BLEND_MODE_DST_OUT,
+    SKC_BLEND_MODE_SRC_ATOP = raw.SKC_BLEND_MODE_SRC_ATOP,
+    SKC_BLEND_MODE_DST_ATOP = raw.SKC_BLEND_MODE_DST_ATOP,
+    SKC_BLEND_MODE_XOR = raw.SKC_BLEND_MODE_XOR,
+    SKC_BLEND_MODE_PLUS = raw.SKC_BLEND_MODE_PLUS,
+    SKC_BLEND_MODE_MODULATE = raw.SKC_BLEND_MODE_MODULATE,
+    SKC_BLEND_MODE_SCREEN = raw.SKC_BLEND_MODE_SCREEN,
+    SKC_BLEND_MODE_OVERLAY = raw.SKC_BLEND_MODE_OVERLAY,
+    SKC_BLEND_MODE_DARKEN = raw.SKC_BLEND_MODE_DARKEN,
+    SKC_BLEND_MODE_LIGHTEN = raw.SKC_BLEND_MODE_LIGHTEN,
+    SKC_BLEND_MODE_COLOR_DODGE = raw.SKC_BLEND_MODE_COLOR_DODGE,
+    SKC_BLEND_MODE_COLOR_BURN = raw.SKC_BLEND_MODE_COLOR_BURN,
+    SKC_BLEND_MODE_HARD_LIGHT = raw.SKC_BLEND_MODE_HARD_LIGHT,
+    SKC_BLEND_MODE_SOFT_LIGHT = raw.SKC_BLEND_MODE_SOFT_LIGHT,
+    SKC_BLEND_MODE_DIFFERENCE = raw.SKC_BLEND_MODE_DIFFERENCE,
+    SKC_BLEND_MODE_EXCLUSION = raw.SKC_BLEND_MODE_EXCLUSION,
+    SKC_BLEND_MODE_MULTIPLY = raw.SKC_BLEND_MODE_MULTIPLY,
+    SKC_BLEND_MODE_HUE = raw.SKC_BLEND_MODE_HUE,
+    SKC_BLEND_MODE_SATURATION = raw.SKC_BLEND_MODE_SATURATION,
+    SKC_BLEND_MODE_COLOR = raw.SKC_BLEND_MODE_COLOR,
+    SKC_BLEND_MODE_LUMINOSITY = raw.SKC_BLEND_MODE_LUMINOSITY,
+};
+pub const ClipOp = enum(i32) {
+    SKC_CLIP_OP_DIFFERENCE = raw.SKC_CLIP_OP_DIFFERENCE,
+    SKC_CLIP_OP_INTERSECT = raw.SKC_CLIP_OP_INTERSECT,
+};
+pub const PathFillType = enum(i32) {
+    SKC_PATH_FILL_TYPE_WINDING = raw.SKC_PATH_FILL_TYPE_WINDING,
+    SKC_PATH_FILL_TYPE_EVEN_ODD = raw.SKC_PATH_FILL_TYPE_EVEN_ODD,
+    SKC_PATH_FILL_TYPE_INVERSE_WINDING = raw.SKC_PATH_FILL_TYPE_INVERSE_WINDING,
+    SKC_PATH_FILL_TYPE_INVERSE_EVEN_ODD = raw.SKC_PATH_FILL_TYPE_INVERSE_EVEN_ODD,
+};
+pub const PathDirection = enum(i32) {
+    SKC_PATH_DIRECTION_CW = raw.SKC_PATH_DIRECTION_CW,
+    SKC_PATH_DIRECTION_CCW = raw.SKC_PATH_DIRECTION_CCW,
+};
+pub const PathVerb = enum(i32) {
+    SKC_PATH_VERB_MOVE = raw.SKC_PATH_VERB_MOVE,
+    SKC_PATH_VERB_LINE = raw.SKC_PATH_VERB_LINE,
+    SKC_PATH_VERB_QUAD = raw.SKC_PATH_VERB_QUAD,
+    SKC_PATH_VERB_CONIC = raw.SKC_PATH_VERB_CONIC,
+    SKC_PATH_VERB_CUBIC = raw.SKC_PATH_VERB_CUBIC,
+    SKC_PATH_VERB_CLOSE = raw.SKC_PATH_VERB_CLOSE,
+};
+pub const FilterMode = enum(i32) {
+    SKC_FILTER_MODE_NEAREST = raw.SKC_FILTER_MODE_NEAREST,
+    SKC_FILTER_MODE_LINEAR = raw.SKC_FILTER_MODE_LINEAR,
+};
+pub const MipmapMode = enum(i32) {
+    SKC_MIPMAP_MODE_NONE = raw.SKC_MIPMAP_MODE_NONE,
+    SKC_MIPMAP_MODE_NEAREST = raw.SKC_MIPMAP_MODE_NEAREST,
+    SKC_MIPMAP_MODE_LINEAR = raw.SKC_MIPMAP_MODE_LINEAR,
+};
+pub const TileMode = enum(i32) {
+    SKC_TILE_MODE_CLAMP = raw.SKC_TILE_MODE_CLAMP,
+    SKC_TILE_MODE_REPEAT = raw.SKC_TILE_MODE_REPEAT,
+    SKC_TILE_MODE_MIRROR = raw.SKC_TILE_MODE_MIRROR,
+    SKC_TILE_MODE_DECAL = raw.SKC_TILE_MODE_DECAL,
+};
+pub const BlurStyle = enum(i32) {
+    SKC_BLUR_STYLE_NORMAL = raw.SKC_BLUR_STYLE_NORMAL,
+    SKC_BLUR_STYLE_SOLID = raw.SKC_BLUR_STYLE_SOLID,
+    SKC_BLUR_STYLE_OUTER = raw.SKC_BLUR_STYLE_OUTER,
+    SKC_BLUR_STYLE_INNER = raw.SKC_BLUR_STYLE_INNER,
+};
+pub const CoverageMode = enum(i32) {
+    SKC_COVERAGE_MODE_UNION = raw.SKC_COVERAGE_MODE_UNION,
+    SKC_COVERAGE_MODE_INTERSECT = raw.SKC_COVERAGE_MODE_INTERSECT,
+    SKC_COVERAGE_MODE_DIFFERENCE = raw.SKC_COVERAGE_MODE_DIFFERENCE,
+    SKC_COVERAGE_MODE_REVERSE_DIFFERENCE = raw.SKC_COVERAGE_MODE_REVERSE_DIFFERENCE,
+    SKC_COVERAGE_MODE_XOR = raw.SKC_COVERAGE_MODE_XOR,
+};
+pub const TextEncoding = enum(i32) {
+    SKC_TEXT_ENCODING_UTF8 = raw.SKC_TEXT_ENCODING_UTF8,
+    SKC_TEXT_ENCODING_UTF16 = raw.SKC_TEXT_ENCODING_UTF16,
+    SKC_TEXT_ENCODING_UTF32 = raw.SKC_TEXT_ENCODING_UTF32,
+    SKC_TEXT_ENCODING_GLYPH_ID = raw.SKC_TEXT_ENCODING_GLYPH_ID,
+};
+pub const FontHinting = enum(i32) {
+    SKC_FONT_HINTING_NONE = raw.SKC_FONT_HINTING_NONE,
+    SKC_FONT_HINTING_SLIGHT = raw.SKC_FONT_HINTING_SLIGHT,
+    SKC_FONT_HINTING_NORMAL = raw.SKC_FONT_HINTING_NORMAL,
+    SKC_FONT_HINTING_FULL = raw.SKC_FONT_HINTING_FULL,
+};
+pub const RescaleGamma = enum(i32) {
+    SKC_RESCALE_GAMMA_SRC = raw.SKC_RESCALE_GAMMA_SRC,
+    SKC_RESCALE_GAMMA_LINEAR = raw.SKC_RESCALE_GAMMA_LINEAR,
+};
+pub const RescaleMode = enum(i32) {
+    SKC_RESCALE_MODE_NEAREST = raw.SKC_RESCALE_MODE_NEAREST,
+    SKC_RESCALE_MODE_LINEAR = raw.SKC_RESCALE_MODE_LINEAR,
+    SKC_RESCALE_MODE_REPEATED_LINEAR = raw.SKC_RESCALE_MODE_REPEATED_LINEAR,
+    SKC_RESCALE_MODE_REPEATED_CUBIC = raw.SKC_RESCALE_MODE_REPEATED_CUBIC,
+};
+pub const TraceEventPhase = enum(i32) {
+    SKC_TRACE_EVENT_PHASE_BEGIN = raw.SKC_TRACE_EVENT_PHASE_BEGIN,
+    SKC_TRACE_EVENT_PHASE_END = raw.SKC_TRACE_EVENT_PHASE_END,
+    SKC_TRACE_EVENT_PHASE_COMPLETE = raw.SKC_TRACE_EVENT_PHASE_COMPLETE,
+    SKC_TRACE_EVENT_PHASE_INSTANT = raw.SKC_TRACE_EVENT_PHASE_INSTANT,
+    SKC_TRACE_EVENT_PHASE_ASYNC_BEGIN = raw.SKC_TRACE_EVENT_PHASE_ASYNC_BEGIN,
+    SKC_TRACE_EVENT_PHASE_ASYNC_END = raw.SKC_TRACE_EVENT_PHASE_ASYNC_END,
+    SKC_TRACE_EVENT_PHASE_COUNTER = raw.SKC_TRACE_EVENT_PHASE_COUNTER,
+    SKC_TRACE_EVENT_PHASE_CREATE_OBJECT = raw.SKC_TRACE_EVENT_PHASE_CREATE_OBJECT,
+    SKC_TRACE_EVENT_PHASE_SNAPSHOT_OBJECT = raw.SKC_TRACE_EVENT_PHASE_SNAPSHOT_OBJECT,
+    SKC_TRACE_EVENT_PHASE_DELETE_OBJECT = raw.SKC_TRACE_EVENT_PHASE_DELETE_OBJECT,
+};
+pub const PointMode = enum(i32) {
+    SKC_POINT_MODE_POINTS = raw.SKC_POINT_MODE_POINTS,
+    SKC_POINT_MODE_LINES = raw.SKC_POINT_MODE_LINES,
+    SKC_POINT_MODE_POLYGON = raw.SKC_POINT_MODE_POLYGON,
+};
+pub const SrcRectConstraint = enum(i32) {
+    SKC_SRC_RECT_CONSTRAINT_STRICT = raw.SKC_SRC_RECT_CONSTRAINT_STRICT,
+    SKC_SRC_RECT_CONSTRAINT_FAST = raw.SKC_SRC_RECT_CONSTRAINT_FAST,
+};
+pub const QuadAAFlags = enum(i32) {
+    SKC_QUAD_AA_FLAGS_LEFT = raw.SKC_QUAD_AA_FLAGS_LEFT,
+    SKC_QUAD_AA_FLAGS_TOP = raw.SKC_QUAD_AA_FLAGS_TOP,
+    SKC_QUAD_AA_FLAGS_RIGHT = raw.SKC_QUAD_AA_FLAGS_RIGHT,
+    SKC_QUAD_AA_FLAGS_BOTTOM = raw.SKC_QUAD_AA_FLAGS_BOTTOM,
+    SKC_QUAD_AA_FLAGS_NONE = raw.SKC_QUAD_AA_FLAGS_NONE,
+    SKC_QUAD_AA_FLAGS_ALL = raw.SKC_QUAD_AA_FLAGS_ALL,
+};
+pub const ArcType = enum(i32) {
+    SKC_ARC_TYPE_ARC = raw.SKC_ARC_TYPE_ARC,
+    SKC_ARC_TYPE_WEDGE = raw.SKC_ARC_TYPE_WEDGE,
+};
+pub const EncodedImageFormat = enum(i32) {
+    SKC_ENCODED_IMAGE_FORMAT_BMP = raw.SKC_ENCODED_IMAGE_FORMAT_BMP,
+    SKC_ENCODED_IMAGE_FORMAT_GIF = raw.SKC_ENCODED_IMAGE_FORMAT_GIF,
+    SKC_ENCODED_IMAGE_FORMAT_ICO = raw.SKC_ENCODED_IMAGE_FORMAT_ICO,
+    SKC_ENCODED_IMAGE_FORMAT_JPEG = raw.SKC_ENCODED_IMAGE_FORMAT_JPEG,
+    SKC_ENCODED_IMAGE_FORMAT_PNG = raw.SKC_ENCODED_IMAGE_FORMAT_PNG,
+    SKC_ENCODED_IMAGE_FORMAT_WBMP = raw.SKC_ENCODED_IMAGE_FORMAT_WBMP,
+    SKC_ENCODED_IMAGE_FORMAT_WEBP = raw.SKC_ENCODED_IMAGE_FORMAT_WEBP,
+    SKC_ENCODED_IMAGE_FORMAT_PKM = raw.SKC_ENCODED_IMAGE_FORMAT_PKM,
+    SKC_ENCODED_IMAGE_FORMAT_KTX = raw.SKC_ENCODED_IMAGE_FORMAT_KTX,
+    SKC_ENCODED_IMAGE_FORMAT_ASTC = raw.SKC_ENCODED_IMAGE_FORMAT_ASTC,
+    SKC_ENCODED_IMAGE_FORMAT_DNG = raw.SKC_ENCODED_IMAGE_FORMAT_DNG,
+    SKC_ENCODED_IMAGE_FORMAT_HEIF = raw.SKC_ENCODED_IMAGE_FORMAT_HEIF,
+    SKC_ENCODED_IMAGE_FORMAT_AVIF = raw.SKC_ENCODED_IMAGE_FORMAT_AVIF,
+    SKC_ENCODED_IMAGE_FORMAT_JPEGXL = raw.SKC_ENCODED_IMAGE_FORMAT_JPEGXL,
+};
+pub const EncodedOrigin = enum(i32) {
+    SKC_ENCODED_ORIGIN_TOP_LEFT = raw.SKC_ENCODED_ORIGIN_TOP_LEFT,
+    SKC_ENCODED_ORIGIN_TOP_RIGHT = raw.SKC_ENCODED_ORIGIN_TOP_RIGHT,
+    SKC_ENCODED_ORIGIN_BOTTOM_RIGHT = raw.SKC_ENCODED_ORIGIN_BOTTOM_RIGHT,
+    SKC_ENCODED_ORIGIN_BOTTOM_LEFT = raw.SKC_ENCODED_ORIGIN_BOTTOM_LEFT,
+    SKC_ENCODED_ORIGIN_LEFT_TOP = raw.SKC_ENCODED_ORIGIN_LEFT_TOP,
+    SKC_ENCODED_ORIGIN_RIGHT_TOP = raw.SKC_ENCODED_ORIGIN_RIGHT_TOP,
+    SKC_ENCODED_ORIGIN_RIGHT_BOTTOM = raw.SKC_ENCODED_ORIGIN_RIGHT_BOTTOM,
+    SKC_ENCODED_ORIGIN_LEFT_BOTTOM = raw.SKC_ENCODED_ORIGIN_LEFT_BOTTOM,
+};
+pub const CodecAnimationDisposal = enum(i32) {
+    SKC_CODEC_ANIMATION_DISPOSAL_KEEP = raw.SKC_CODEC_ANIMATION_DISPOSAL_KEEP,
+    SKC_CODEC_ANIMATION_DISPOSAL_RESTORE_BG_COLOR = raw.SKC_CODEC_ANIMATION_DISPOSAL_RESTORE_BG_COLOR,
+    SKC_CODEC_ANIMATION_DISPOSAL_RESTORE_PREVIOUS = raw.SKC_CODEC_ANIMATION_DISPOSAL_RESTORE_PREVIOUS,
+};
+pub const CodecAnimationBlend = enum(i32) {
+    SKC_CODEC_ANIMATION_BLEND_SRC_OVER = raw.SKC_CODEC_ANIMATION_BLEND_SRC_OVER,
+    SKC_CODEC_ANIMATION_BLEND_SRC = raw.SKC_CODEC_ANIMATION_BLEND_SRC,
+};
+pub const AndroidCodecExifOrientationBehavior = enum(i32) {
+    SKC_ANDROID_CODEC_EXIF_ORIENTATION_IGNORE = raw.SKC_ANDROID_CODEC_EXIF_ORIENTATION_IGNORE,
+    SKC_ANDROID_CODEC_EXIF_ORIENTATION_RESPECT = raw.SKC_ANDROID_CODEC_EXIF_ORIENTATION_RESPECT,
+};
+pub const SkslVersion = enum(i32) {
+    SKC_SKSL_VERSION_100 = raw.SKC_SKSL_VERSION_100,
+    SKC_SKSL_VERSION_300 = raw.SKC_SKSL_VERSION_300,
+};
+pub const GraphiteCallbackResult = enum(i32) {
+    SKC_GRAPHITE_CALLBACK_RESULT_SUCCESS = raw.SKC_GRAPHITE_CALLBACK_RESULT_SUCCESS,
+    SKC_GRAPHITE_CALLBACK_RESULT_FAILED = raw.SKC_GRAPHITE_CALLBACK_RESULT_FAILED,
+};
+pub const GraphiteInsertStatus = enum(i32) {
+    SKC_GRAPHITE_INSERT_STATUS_SUCCESS = raw.SKC_GRAPHITE_INSERT_STATUS_SUCCESS,
+    SKC_GRAPHITE_INSERT_STATUS_INVALID_RECORDING = raw.SKC_GRAPHITE_INSERT_STATUS_INVALID_RECORDING,
+    SKC_GRAPHITE_INSERT_STATUS_PROMISE_IMAGE_INSTANTIATION_FAILED = raw.SKC_GRAPHITE_INSERT_STATUS_PROMISE_IMAGE_INSTANTIATION_FAILED,
+    SKC_GRAPHITE_INSERT_STATUS_ADD_COMMANDS_FAILED = raw.SKC_GRAPHITE_INSERT_STATUS_ADD_COMMANDS_FAILED,
+    SKC_GRAPHITE_INSERT_STATUS_ASYNC_SHADER_COMPILES_FAILED = raw.SKC_GRAPHITE_INSERT_STATUS_ASYNC_SHADER_COMPILES_FAILED,
+    SKC_GRAPHITE_INSERT_STATUS_OUT_OF_ORDER_RECORDING = raw.SKC_GRAPHITE_INSERT_STATUS_OUT_OF_ORDER_RECORDING,
+};
+pub const PaintStyle = enum(i32) {
+    fill = 0,
+    stroke = 1,
+    stroke_and_fill = 2,
+};
+pub const StrokeCap = enum(i32) {
+    butt = 0,
+    round = 1,
+    square = 2,
+};
+pub const StrokeJoin = enum(i32) {
+    miter = 0,
+    round = 1,
+    bevel = 2,
+};
+pub const PathAddMode = enum(i32) {
+    append = 0,
+    extend = 1,
+};
+pub const PathOp = enum(i32) {
+    difference = 0,
+    intersect = 1,
+    @"union" = 2,
+    xor = 3,
+    reverse_difference = 4,
+};
+pub const SurfaceContentChangeMode = enum(i32) {
+    retain = 0,
+    discard = 1,
+};
+pub const StrokeRecInitStyle = enum(i32) {
+    hairline = 0,
+    fill = 1,
+};
+pub const StrokeRecStyle = enum(i32) {
+    hairline = 0,
+    fill = 1,
+    stroke = 2,
+    stroke_and_fill = 3,
+};
+pub const FontEdging = enum(i32) {
+    alias = 0,
+    anti_alias = 1,
+    subpixel_anti_alias = 2,
+};
+pub const PathEffectTrimMode = enum(i32) {
+    normal = 0,
+    inverted = 1,
+};
+pub const Path1DPathEffectStyle = enum(i32) {
+    translate = 0,
+    rotate = 1,
+    morph = 2,
+};
+pub const VertexMode = enum(i32) {
+    triangles = 0,
+    triangle_strip = 1,
+    triangle_fan = 2,
+};
+pub const RegionOp = enum(i32) {
+    difference = 0,
+    intersect = 1,
+    @"union" = 2,
+    xor = 3,
+    reverse_difference = 4,
+    replace = 5,
+};
+pub const SurfaceOrigin = enum(i32) {
+    top_left = 0,
+    bottom_left = 1,
+};
 
 pub const Version = struct {
     major: i32,
     minor: i32,
     patch: i32,
 };
+
+inline fn enumToI32(value: anytype) i32 {
+    return switch (@typeInfo(@TypeOf(value))) {
+        .@"enum" => @intFromEnum(value),
+        .int, .comptime_int => @intCast(value),
+        else => @compileError("expected enum or int"),
+    };
+}
 
 pub fn version() Version {
     return .{
@@ -100,7 +444,16 @@ pub fn cgCreateDataProvider(data: *const Data) ?*anyopaque {
 
 pub const CodecFrameInfo = raw.skc_codec_frame_info_t;
 pub const PngChunkReaderReadProc = raw.skc_png_chunk_reader_read_proc;
-pub const FlattenableType = raw.skc_flattenable_type_t;
+pub const FlattenableType = enum(i32) {
+    SKC_FLATTENABLE_TYPE_COLOR_FILTER = raw.SKC_FLATTENABLE_TYPE_COLOR_FILTER,
+    SKC_FLATTENABLE_TYPE_BLENDER = raw.SKC_FLATTENABLE_TYPE_BLENDER,
+    SKC_FLATTENABLE_TYPE_DRAWABLE = raw.SKC_FLATTENABLE_TYPE_DRAWABLE,
+    SKC_FLATTENABLE_TYPE_DRAW_LOOPER = raw.SKC_FLATTENABLE_TYPE_DRAW_LOOPER,
+    SKC_FLATTENABLE_TYPE_IMAGE_FILTER = raw.SKC_FLATTENABLE_TYPE_IMAGE_FILTER,
+    SKC_FLATTENABLE_TYPE_MASK_FILTER = raw.SKC_FLATTENABLE_TYPE_MASK_FILTER,
+    SKC_FLATTENABLE_TYPE_PATH_EFFECT = raw.SKC_FLATTENABLE_TYPE_PATH_EFFECT,
+    SKC_FLATTENABLE_TYPE_SHADER = raw.SKC_FLATTENABLE_TYPE_SHADER,
+};
 pub const FontGlyphPathProc = raw.skc_font_glyph_path_proc;
 pub const FontVariationCoord = raw.skc_font_variation_coord_t;
 pub const FontVariationAxis = raw.skc_font_variation_axis_t;
@@ -270,12 +623,12 @@ pub const Codec = struct {
         return raw.skc_codec_height(self.ptr);
     }
 
-    pub fn encodedFormat(self: *const Codec) i32 {
-        return raw.skc_codec_get_encoded_format(self.ptr);
+    pub fn encodedFormat(self: *const Codec) EncodedImageFormat {
+        return @enumFromInt(raw.skc_codec_get_encoded_format(self.ptr));
     }
 
-    pub fn origin(self: *const Codec) i32 {
-        return raw.skc_codec_get_origin(self.ptr);
+    pub fn origin(self: *const Codec) EncodedOrigin {
+        return @enumFromInt(raw.skc_codec_get_origin(self.ptr));
     }
 
     pub fn frameCount(self: *Codec) i32 {
@@ -286,8 +639,8 @@ pub const Codec = struct {
         return raw.skc_codec_get_frame_info(self.ptr, index, out_info);
     }
 
-    pub fn deferredImage(self: *Codec, has_alpha_type: bool, alpha_type: i32) ?Image {
-        const p = raw.skc_codec_deferred_image(self.ptr, has_alpha_type, alpha_type) orelse return null;
+    pub fn deferredImage(self: *Codec, has_alpha_type: bool, alpha_type: AlphaType) ?Image {
+        const p = raw.skc_codec_deferred_image(self.ptr, has_alpha_type, enumToI32(alpha_type)) orelse return null;
         return .{ .ptr = p };
     }
 
@@ -338,19 +691,19 @@ pub fn codecIsRaw(bytes: []const u8) bool {
     return raw.skc_codec_is_raw(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len);
 }
 
-pub fn encodedOriginSwapsWidthHeight(origin: i32) bool {
-    return raw.skc_encoded_origin_swaps_width_height(origin);
+pub fn encodedOriginSwapsWidthHeight(origin: EncodedOrigin) bool {
+    return raw.skc_encoded_origin_swaps_width_height(enumToI32(origin));
 }
 
-pub fn encodedOriginToMatrix(origin: i32, width: i32, height: i32) Matrix {
+pub fn encodedOriginToMatrix(origin: EncodedOrigin, width: i32, height: i32) Matrix {
     var out = Matrix.identity();
-    raw.skc_encoded_origin_to_matrix(origin, width, height, &out.value);
+    raw.skc_encoded_origin_to_matrix(enumToI32(origin), width, height, &out.value);
     return out;
 }
 
-pub fn encodedOriginToMatrixInverse(origin: i32, width: i32, height: i32) Matrix {
+pub fn encodedOriginToMatrixInverse(origin: EncodedOrigin, width: i32, height: i32) Matrix {
     var out = Matrix.identity();
-    raw.skc_encoded_origin_to_matrix_inverse(origin, width, height, &out.value);
+    raw.skc_encoded_origin_to_matrix_inverse(enumToI32(origin), width, height, &out.value);
     return out;
 }
 
@@ -361,7 +714,7 @@ pub fn pixmaputilsOrient(
     src_info: *const ImageInfo,
     src_pixels: []const u8,
     src_row_bytes: usize,
-    origin: i32,
+    origin: EncodedOrigin,
 ) bool {
     return raw.skc_pixmaputils_orient(
         &dst_info.value,
@@ -370,7 +723,7 @@ pub fn pixmaputilsOrient(
         &src_info.value,
         if (src_pixels.len == 0) null else @ptrCast(src_pixels.ptr),
         src_row_bytes,
-        origin,
+        enumToI32(origin),
     );
 }
 
@@ -408,26 +761,29 @@ pub const AndroidCodec = struct {
         return .{ .value = raw.skc_android_codec_get_info(self.ptr) };
     }
 
-    pub fn encodedFormat(self: *const AndroidCodec) i32 {
-        return raw.skc_android_codec_get_encoded_format(self.ptr);
+    pub fn encodedFormat(self: *const AndroidCodec) EncodedImageFormat {
+        return @enumFromInt(raw.skc_android_codec_get_encoded_format(self.ptr));
     }
 
-    pub fn computeOutputColorType(self: *AndroidCodec, requested_color_type: i32) i32 {
-        return raw.skc_android_codec_compute_output_color_type(self.ptr, requested_color_type);
+    pub fn computeOutputColorType(self: *AndroidCodec, requested_color_type: ColorType) ColorType {
+        return @enumFromInt(raw.skc_android_codec_compute_output_color_type(
+            self.ptr,
+            enumToI32(requested_color_type),
+        ));
     }
 
-    pub fn computeOutputAlphaType(self: *AndroidCodec, requested_unpremul: bool) i32 {
-        return raw.skc_android_codec_compute_output_alpha_type(self.ptr, requested_unpremul);
+    pub fn computeOutputAlphaType(self: *AndroidCodec, requested_unpremul: bool) AlphaType {
+        return @enumFromInt(raw.skc_android_codec_compute_output_alpha_type(self.ptr, requested_unpremul));
     }
 
     pub fn computeOutputColorSpace(
         self: *AndroidCodec,
-        output_color_type: i32,
+        output_color_type: ColorType,
         preferred_color_space: ?*const ColorSpace,
     ) ?ColorSpace {
         const p = raw.skc_android_codec_compute_output_color_space(
             self.ptr,
-            output_color_type,
+            enumToI32(output_color_type),
             if (preferred_color_space) |v| v.ptr else null,
         ) orelse return null;
         return .{ .ptr = p };
@@ -533,12 +889,12 @@ pub const AnimatedImage = struct {
         return raw.skc_animated_image_get_frame_count(self.ptr);
     }
 
-    pub fn setFilterMode(self: *AnimatedImage, filter_mode: i32) void {
-        raw.skc_animated_image_set_filter_mode(self.ptr, filter_mode);
+    pub fn setFilterMode(self: *AnimatedImage, filter_mode: FilterMode) void {
+        raw.skc_animated_image_set_filter_mode(self.ptr, enumToI32(filter_mode));
     }
 
-    pub fn filterMode(self: *const AnimatedImage) i32 {
-        return raw.skc_animated_image_get_filter_mode(self.ptr);
+    pub fn filterMode(self: *const AnimatedImage) FilterMode {
+        return @enumFromInt(raw.skc_animated_image_get_filter_mode(self.ptr));
     }
 };
 
@@ -921,7 +1277,7 @@ pub fn tiledDrawImageRect(
     src: *const Rect,
     dst: *const Rect,
     paint: ?*const Paint,
-    src_rect_constraint: i32,
+    src_rect_constraint: SrcRectConstraint,
 ) void {
     raw.skc_tiled_draw_image_rect(
         canvas.ptr,
@@ -929,7 +1285,7 @@ pub fn tiledDrawImageRect(
         &src.value,
         &dst.value,
         if (paint) |p| p.ptr else null,
-        src_rect_constraint,
+        enumToI32(src_rect_constraint),
     );
 }
 
@@ -975,8 +1331,8 @@ pub const YuvaInfo = struct {
         h: i32,
         plane_config: i32,
         subsampling: i32,
-        yuv_color_space: i32,
-        origin: i32,
+        yuv_color_space: YuvColorSpace,
+        origin: EncodedOrigin,
         siting_x: i32,
         siting_y: i32,
     ) ?YuvaInfo {
@@ -985,8 +1341,8 @@ pub const YuvaInfo = struct {
             h,
             plane_config,
             subsampling,
-            yuv_color_space,
-            origin,
+            enumToI32(yuv_color_space),
+            enumToI32(origin),
             siting_x,
             siting_y,
         ) orelse return null;
@@ -1063,8 +1419,10 @@ pub const YuvaPixmapInfo = struct {
         return .{ .ptr = p };
     }
 
-    pub fn createWithColorTypes(yuva_info: *const YuvaInfo, color_types: *const [4]i32, row_bytes: *const [4]usize) ?YuvaPixmapInfo {
-        const p = raw.skc_yuva_pixmap_info_create_with_color_types(yuva_info.ptr, color_types, row_bytes) orelse return null;
+    pub fn createWithColorTypes(yuva_info: *const YuvaInfo, color_types: *const [4]ColorType, row_bytes: *const [4]usize) ?YuvaPixmapInfo {
+        var raw_color_types: [4]i32 = undefined;
+        for (color_types, 0..) |ct, i| raw_color_types[i] = enumToI32(ct);
+        const p = raw.skc_yuva_pixmap_info_create_with_color_types(yuva_info.ptr, &raw_color_types, row_bytes) orelse return null;
         return .{ .ptr = p };
     }
 
@@ -1868,12 +2226,12 @@ pub const Paint = struct {
         return raw.skc_paint_get_alpha(self.ptr);
     }
 
-    pub fn setStyle(self: *Paint, s: i32) void {
-        raw.skc_paint_set_style(self.ptr, s);
+    pub fn setStyle(self: *Paint, s: PaintStyle) void {
+        raw.skc_paint_set_style(self.ptr, enumToI32(s));
     }
 
-    pub fn style(self: *const Paint) i32 {
-        return raw.skc_paint_get_style(self.ptr);
+    pub fn style(self: *const Paint) PaintStyle {
+        return @enumFromInt(raw.skc_paint_get_style(self.ptr));
     }
 
     pub fn setStrokeWidth(self: *Paint, w: f32) void {
@@ -1892,24 +2250,24 @@ pub const Paint = struct {
         return raw.skc_paint_get_stroke_miter(self.ptr);
     }
 
-    pub fn setStrokeCap(self: *Paint, cap: i32) void {
-        raw.skc_paint_set_stroke_cap(self.ptr, cap);
+    pub fn setStrokeCap(self: *Paint, cap: StrokeCap) void {
+        raw.skc_paint_set_stroke_cap(self.ptr, enumToI32(cap));
     }
 
-    pub fn strokeCap(self: *const Paint) i32 {
-        return raw.skc_paint_get_stroke_cap(self.ptr);
+    pub fn strokeCap(self: *const Paint) StrokeCap {
+        return @enumFromInt(raw.skc_paint_get_stroke_cap(self.ptr));
     }
 
-    pub fn setStrokeJoin(self: *Paint, join: i32) void {
-        raw.skc_paint_set_stroke_join(self.ptr, join);
+    pub fn setStrokeJoin(self: *Paint, join: StrokeJoin) void {
+        raw.skc_paint_set_stroke_join(self.ptr, enumToI32(join));
     }
 
-    pub fn strokeJoin(self: *const Paint) i32 {
-        return raw.skc_paint_get_stroke_join(self.ptr);
+    pub fn strokeJoin(self: *const Paint) StrokeJoin {
+        return @enumFromInt(raw.skc_paint_get_stroke_join(self.ptr));
     }
 
-    pub fn setBlendMode(self: *Paint, mode: i32) void {
-        raw.skc_paint_set_blend_mode(self.ptr, mode);
+    pub fn setBlendMode(self: *Paint, mode: BlendMode) void {
+        raw.skc_paint_set_blend_mode(self.ptr, enumToI32(mode));
     }
 
     pub fn setColor4f(self: *Paint, value: *const Color4f, color_space: ?*ColorSpace) void {
@@ -2081,12 +2439,12 @@ pub const Path = struct {
         return .{ .ptr = p };
     }
 
-    pub fn fillType(self: *const Path) i32 {
-        return raw.skc_path_get_fill_type(self.ptr);
+    pub fn fillType(self: *const Path) PathFillType {
+        return @enumFromInt(raw.skc_path_get_fill_type(self.ptr));
     }
 
-    pub fn setFillType(self: *Path, fill_type: i32) void {
-        raw.skc_path_set_fill_type(self.ptr, fill_type);
+    pub fn setFillType(self: *Path, fill_type: PathFillType) void {
+        raw.skc_path_set_fill_type(self.ptr, enumToI32(fill_type));
     }
 
     pub fn isInverseFillType(self: *const Path) bool {
@@ -2173,8 +2531,8 @@ pub const Path = struct {
         raw.skc_path_add_arc(self.ptr, x, y, w, h, start_degrees, sweep_degrees);
     }
 
-    pub fn addRRect(self: *Path, rrect: *const RRect, direction: i32) void {
-        raw.skc_path_add_rrect(self.ptr, &rrect.value, direction);
+    pub fn addRRect(self: *Path, rrect: *const RRect, direction: PathDirection) void {
+        raw.skc_path_add_rrect(self.ptr, &rrect.value, enumToI32(direction));
     }
 
     pub fn addPolygon(self: *Path, points: []const Point, close_poly: bool) void {
@@ -2186,16 +2544,16 @@ pub const Path = struct {
         );
     }
 
-    pub fn addPath(self: *Path, src: *const Path, add_mode: i32) void {
-        raw.skc_path_add_path(self.ptr, src.ptr, add_mode);
+    pub fn addPath(self: *Path, src: *const Path, add_mode: PathAddMode) void {
+        raw.skc_path_add_path(self.ptr, src.ptr, enumToI32(add_mode));
     }
 
-    pub fn addPathOffset(self: *Path, src: *const Path, dx: f32, dy: f32, add_mode: i32) void {
-        raw.skc_path_add_path_offset(self.ptr, src.ptr, dx, dy, add_mode);
+    pub fn addPathOffset(self: *Path, src: *const Path, dx: f32, dy: f32, add_mode: PathAddMode) void {
+        raw.skc_path_add_path_offset(self.ptr, src.ptr, dx, dy, enumToI32(add_mode));
     }
 
-    pub fn addPathMatrix(self: *Path, src: *const Path, matrix: *const Matrix, add_mode: i32) void {
-        raw.skc_path_add_path_matrix(self.ptr, src.ptr, &matrix.value, add_mode);
+    pub fn addPathMatrix(self: *Path, src: *const Path, matrix: *const Matrix, add_mode: PathAddMode) void {
+        raw.skc_path_add_path_matrix(self.ptr, src.ptr, &matrix.value, enumToI32(add_mode));
     }
 
     pub fn makeReversed(self: *const Path) ?Path {
@@ -2421,8 +2779,8 @@ pub const PathBuilder = struct {
         raw.skc_path_builder_add_arc(self.ptr, x, y, w, h, start_degrees, sweep_degrees);
     }
 
-    pub fn addRRect(self: *PathBuilder, rrect: *const RRect, direction: i32) void {
-        raw.skc_path_builder_add_rrect(self.ptr, &rrect.value, direction);
+    pub fn addRRect(self: *PathBuilder, rrect: *const RRect, direction: PathDirection) void {
+        raw.skc_path_builder_add_rrect(self.ptr, &rrect.value, enumToI32(direction));
     }
 
     pub fn addPolygon(self: *PathBuilder, points: []const Point, close_poly: bool) void {
@@ -2434,16 +2792,16 @@ pub const PathBuilder = struct {
         );
     }
 
-    pub fn addPath(self: *PathBuilder, path: *const Path, add_mode: i32) void {
-        raw.skc_path_builder_add_path(self.ptr, path.ptr, add_mode);
+    pub fn addPath(self: *PathBuilder, path: *const Path, add_mode: PathAddMode) void {
+        raw.skc_path_builder_add_path(self.ptr, path.ptr, enumToI32(add_mode));
     }
 
-    pub fn addPathOffset(self: *PathBuilder, path: *const Path, dx: f32, dy: f32, add_mode: i32) void {
-        raw.skc_path_builder_add_path_offset(self.ptr, path.ptr, dx, dy, add_mode);
+    pub fn addPathOffset(self: *PathBuilder, path: *const Path, dx: f32, dy: f32, add_mode: PathAddMode) void {
+        raw.skc_path_builder_add_path_offset(self.ptr, path.ptr, dx, dy, enumToI32(add_mode));
     }
 
-    pub fn addPathMatrix(self: *PathBuilder, path: *const Path, matrix: *const Matrix, add_mode: i32) void {
-        raw.skc_path_builder_add_path_matrix(self.ptr, path.ptr, &matrix.value, add_mode);
+    pub fn addPathMatrix(self: *PathBuilder, path: *const Path, matrix: *const Matrix, add_mode: PathAddMode) void {
+        raw.skc_path_builder_add_path_matrix(self.ptr, path.ptr, &matrix.value, enumToI32(add_mode));
     }
 
     pub fn addRaw(self: *PathBuilder, raw_path: ?*const raw.skc_path_raw_t) void {
@@ -2482,8 +2840,8 @@ pub const PathBuilder = struct {
 };
 
 pub const PathOps = struct {
-    pub fn op(one: *const Path, two: *const Path, op_kind: i32) ?Path {
-        const p = raw.skc_pathops_op(one.ptr, two.ptr, op_kind) orelse return null;
+    pub fn op(one: *const Path, two: *const Path, op_kind: PathOp) ?Path {
+        const p = raw.skc_pathops_op(one.ptr, two.ptr, enumToI32(op_kind)) orelse return null;
         return .{ .ptr = p };
     }
 
@@ -2511,8 +2869,8 @@ pub const OpBuilder = struct {
         self.* = undefined;
     }
 
-    pub fn add(self: *OpBuilder, path: *const Path, op_kind: i32) void {
-        raw.skc_op_builder_add(self.ptr, path.ptr, op_kind);
+    pub fn add(self: *OpBuilder, path: *const Path, op_kind: PathOp) void {
+        raw.skc_op_builder_add(self.ptr, path.ptr, enumToI32(op_kind));
     }
 
     pub fn resolve(self: *OpBuilder) ?Path {
@@ -2704,12 +3062,12 @@ pub const Image = struct {
         return raw.skc_image_has_mipmaps(self.ptr);
     }
 
-    pub fn alphaType(self: *const Image) i32 {
-        return raw.skc_image_alpha_type(self.ptr);
+    pub fn alphaType(self: *const Image) AlphaType {
+        return @enumFromInt(raw.skc_image_alpha_type(self.ptr));
     }
 
-    pub fn colorType(self: *const Image) i32 {
-        return raw.skc_image_color_type(self.ptr);
+    pub fn colorType(self: *const Image) ColorType {
+        return @enumFromInt(raw.skc_image_color_type(self.ptr));
     }
 
     pub fn isValid(self: *const Image) bool {
@@ -2734,13 +3092,13 @@ pub const Image = struct {
         );
     }
 
-    pub fn makeShader(self: *const Image, tile_mode_x: i32, tile_mode_y: i32, sampling: *const SamplingOptions, local_matrix: ?*const Matrix) ?Shader {
-        const p = raw.skc_image_make_shader(self.ptr, tile_mode_x, tile_mode_y, &sampling.value, if (local_matrix) |m| &m.value else null) orelse return null;
+    pub fn makeShader(self: *const Image, tile_mode_x: TileMode, tile_mode_y: TileMode, sampling: *const SamplingOptions, local_matrix: ?*const Matrix) ?Shader {
+        const p = raw.skc_image_make_shader(self.ptr, enumToI32(tile_mode_x), enumToI32(tile_mode_y), &sampling.value, if (local_matrix) |m| &m.value else null) orelse return null;
         return .{ .ptr = p };
     }
 
-    pub fn makeRawShader(self: *const Image, tile_mode_x: i32, tile_mode_y: i32, sampling: *const SamplingOptions, local_matrix: ?*const Matrix) ?Shader {
-        const p = raw.skc_image_make_raw_shader(self.ptr, tile_mode_x, tile_mode_y, &sampling.value, if (local_matrix) |m| &m.value else null) orelse return null;
+    pub fn makeRawShader(self: *const Image, tile_mode_x: TileMode, tile_mode_y: TileMode, sampling: *const SamplingOptions, local_matrix: ?*const Matrix) ?Shader {
+        const p = raw.skc_image_make_raw_shader(self.ptr, enumToI32(tile_mode_x), enumToI32(tile_mode_y), &sampling.value, if (local_matrix) |m| &m.value else null) orelse return null;
         return .{ .ptr = p };
     }
 
@@ -2749,8 +3107,8 @@ pub const Image = struct {
         return .{ .ptr = p };
     }
 
-    pub fn makeColorTypeAndColorSpace(self: *const Image, color_type: i32, color_space: ?*const ColorSpace) ?Image {
-        const p = raw.skc_image_make_color_type_and_color_space(self.ptr, color_type, if (color_space) |v| v.ptr else null) orelse return null;
+    pub fn makeColorTypeAndColorSpace(self: *const Image, color_type: ColorType, color_space: ?*const ColorSpace) ?Image {
+        const p = raw.skc_image_make_color_type_and_color_space(self.ptr, enumToI32(color_type), if (color_space) |v| v.ptr else null) orelse return null;
         return .{ .ptr = p };
     }
 
@@ -2813,8 +3171,8 @@ pub const Image = struct {
         self: *const Image,
         dst_info: *const ImageInfo,
         src_rect: *const IRect,
-        rescale_gamma: i32,
-        rescale_mode: i32,
+        rescale_gamma: RescaleGamma,
+        rescale_mode: RescaleMode,
         callback: AsyncReadResultProc,
         user_context: ?*anyopaque,
     ) void {
@@ -2822,8 +3180,8 @@ pub const Image = struct {
             self.ptr,
             &dst_info.value,
             &src_rect.value,
-            rescale_gamma,
-            rescale_mode,
+            enumToI32(rescale_gamma),
+            enumToI32(rescale_mode),
             callback,
             user_context,
         );
@@ -2831,23 +3189,23 @@ pub const Image = struct {
 
     pub fn asyncRescaleAndReadPixelsYuv420(
         self: *const Image,
-        yuv_color_space: i32,
+        yuv_color_space: YuvColorSpace,
         dst_color_space: ?*const ColorSpace,
         src_rect: *const IRect,
         dst_size: raw.skc_ipoint_t,
-        rescale_gamma: i32,
-        rescale_mode: i32,
+        rescale_gamma: RescaleGamma,
+        rescale_mode: RescaleMode,
         callback: AsyncReadResultProc,
         user_context: ?*anyopaque,
     ) void {
         raw.skc_image_async_rescale_and_read_pixels_yuv420(
             self.ptr,
-            yuv_color_space,
+            enumToI32(yuv_color_space),
             if (dst_color_space) |v| v.ptr else null,
             &src_rect.value,
             dst_size,
-            rescale_gamma,
-            rescale_mode,
+            enumToI32(rescale_gamma),
+            enumToI32(rescale_mode),
             callback,
             user_context,
         );
@@ -2855,44 +3213,44 @@ pub const Image = struct {
 
     pub fn asyncRescaleAndReadPixelsYuva420(
         self: *const Image,
-        yuv_color_space: i32,
+        yuv_color_space: YuvColorSpace,
         dst_color_space: ?*const ColorSpace,
         src_rect: *const IRect,
         dst_size: raw.skc_ipoint_t,
-        rescale_gamma: i32,
-        rescale_mode: i32,
+        rescale_gamma: RescaleGamma,
+        rescale_mode: RescaleMode,
         callback: AsyncReadResultProc,
         user_context: ?*anyopaque,
     ) void {
         raw.skc_image_async_rescale_and_read_pixels_yuva420(
             self.ptr,
-            yuv_color_space,
+            enumToI32(yuv_color_space),
             if (dst_color_space) |v| v.ptr else null,
             &src_rect.value,
             dst_size,
-            rescale_gamma,
-            rescale_mode,
+            enumToI32(rescale_gamma),
+            enumToI32(rescale_mode),
             callback,
             user_context,
         );
     }
 
-    pub fn deferredFromAndroidHardwareBuffer(hardware_buffer: ?*anyopaque, alpha_type: i32) ?Image {
-        const p = raw.skc_image_deferred_from_android_hardware_buffer(hardware_buffer, alpha_type) orelse return null;
+    pub fn deferredFromAndroidHardwareBuffer(hardware_buffer: ?*anyopaque, alpha_type: AlphaType) ?Image {
+        const p = raw.skc_image_deferred_from_android_hardware_buffer(hardware_buffer, enumToI32(alpha_type)) orelse return null;
         return .{ .ptr = p };
     }
 
     pub fn deferredFromAndroidHardwareBufferWithColorSpace(
         hardware_buffer: ?*anyopaque,
-        alpha_type: i32,
+        alpha_type: AlphaType,
         color_space: ?*const ColorSpace,
-        surface_origin: i32,
+        surface_origin: SurfaceOrigin,
     ) ?Image {
         const p = raw.skc_image_deferred_from_android_hardware_buffer_with_colorspace(
             hardware_buffer,
-            alpha_type,
+            enumToI32(alpha_type),
             if (color_space) |cs| cs.ptr else null,
-            surface_origin,
+            enumToI32(surface_origin),
         ) orelse return null;
         return .{ .ptr = p };
     }
@@ -2903,7 +3261,7 @@ pub const Image = struct {
         pixmap_pixels: []const u8,
         pixmap_row_bytes: usize,
         hardware_buffer: ?*anyopaque,
-        surface_origin: i32,
+        surface_origin: SurfaceOrigin,
     ) ?Image {
         const p = raw.skc_image_texture_from_android_hardware_buffer_with_data(
             context.ptr,
@@ -2911,7 +3269,7 @@ pub const Image = struct {
             if (pixmap_pixels.len == 0) null else @ptrCast(pixmap_pixels.ptr),
             pixmap_row_bytes,
             hardware_buffer,
-            surface_origin,
+            enumToI32(surface_origin),
         ) orelse return null;
         return .{ .ptr = p };
     }
@@ -2929,17 +3287,17 @@ pub const Image = struct {
     pub fn adoptTextureFrom(
         context: *const GrRecordingContext,
         backend_texture: *const GrBackendTexture,
-        texture_origin: i32,
-        color_type: i32,
-        alpha_type: i32,
+        texture_origin: SurfaceOrigin,
+        color_type: ColorType,
+        alpha_type: AlphaType,
         color_space: ?*const ColorSpace,
     ) ?Image {
         const p = raw.skc_image_adopt_texture_from(
             context.ptr,
             backend_texture.ptr,
-            texture_origin,
-            color_type,
-            alpha_type,
+            enumToI32(texture_origin),
+            enumToI32(color_type),
+            enumToI32(alpha_type),
             if (color_space) |cs| cs.ptr else null,
         ) orelse return null;
         return .{ .ptr = p };
@@ -2948,9 +3306,9 @@ pub const Image = struct {
     pub fn borrowTextureFrom(
         context: *const GrRecordingContext,
         backend_texture: *const GrBackendTexture,
-        texture_origin: i32,
-        color_type: i32,
-        alpha_type: i32,
+        texture_origin: SurfaceOrigin,
+        color_type: ColorType,
+        alpha_type: AlphaType,
         color_space: ?*const ColorSpace,
         release_proc: GrTextureReleaseProc,
         user_context: ?*anyopaque,
@@ -2958,9 +3316,9 @@ pub const Image = struct {
         const p = raw.skc_image_borrow_texture_from(
             context.ptr,
             backend_texture.ptr,
-            texture_origin,
-            color_type,
-            alpha_type,
+            enumToI32(texture_origin),
+            enumToI32(color_type),
+            enumToI32(alpha_type),
             if (color_space) |cs| cs.ptr else null,
             release_proc,
             user_context,
@@ -2976,14 +3334,14 @@ pub const Image = struct {
     pub fn getBackendTexture(
         self: *const Image,
         flush_pending_io: bool,
-    ) ?struct { texture: GrBackendTexture, origin: i32 } {
+    ) ?struct { texture: GrBackendTexture, origin: SurfaceOrigin } {
         var texture = GrBackendTexture.init() orelse return null;
         var origin: i32 = 0;
         if (!raw.skc_image_get_backend_texture_from_image(self.ptr, texture.ptr, flush_pending_io, &origin)) {
             texture.deinit();
             return null;
         }
-        return .{ .texture = texture, .origin = origin };
+        return .{ .texture = texture, .origin = @enumFromInt(origin) };
     }
 
     pub fn makeBackendTexture(
@@ -3024,8 +3382,8 @@ pub const Image = struct {
     pub fn textureFromCompressedTexture(
         context: *const GrRecordingContext,
         backend_texture: *const GrBackendTexture,
-        origin: i32,
-        alpha_type: i32,
+        origin: SurfaceOrigin,
+        alpha_type: AlphaType,
         color_space: ?*const ColorSpace,
         release_proc: GrTextureReleaseProc,
         user_context: ?*anyopaque,
@@ -3033,8 +3391,8 @@ pub const Image = struct {
         const p = raw.skc_image_texture_from_compressed_texture(
             context.ptr,
             backend_texture.ptr,
-            origin,
-            alpha_type,
+            enumToI32(origin),
+            enumToI32(alpha_type),
             if (color_space) |cs| cs.ptr else null,
             release_proc,
             user_context,
@@ -3151,8 +3509,8 @@ pub const AsyncReadResult = struct {
 pub const ImageGenerator = struct {
     ptr: *raw.skc_image_generator_t,
 
-    pub fn makeFromEncoded(encoded_data: *const Data, has_alpha_type: bool, alpha_type: i32) ?ImageGenerator {
-        const p = raw.skc_image_generator_make_from_encoded(encoded_data.ptr, has_alpha_type, alpha_type) orelse return null;
+    pub fn makeFromEncoded(encoded_data: *const Data, has_alpha_type: bool, alpha_type: AlphaType) ?ImageGenerator {
+        const p = raw.skc_image_generator_make_from_encoded(encoded_data.ptr, has_alpha_type, enumToI32(alpha_type)) orelse return null;
         return .{ .ptr = p };
     }
 
@@ -3244,12 +3602,12 @@ pub const Canvas = struct {
         raw.skc_canvas_clear(self.ptr, color);
     }
 
-    pub fn drawColor(self: *Canvas, color: Color, blend_mode: i32) void {
-        raw.skc_canvas_draw_color(self.ptr, color, blend_mode);
+    pub fn drawColor(self: *Canvas, color: Color, blend_mode: BlendMode) void {
+        raw.skc_canvas_draw_color(self.ptr, color, enumToI32(blend_mode));
     }
 
-    pub fn drawColor4f(self: *Canvas, color: *const Color4f, blend_mode: i32) void {
-        raw.skc_canvas_draw_color4f(self.ptr, &color.value, blend_mode);
+    pub fn drawColor4f(self: *Canvas, color: *const Color4f, blend_mode: BlendMode) void {
+        raw.skc_canvas_draw_color4f(self.ptr, &color.value, enumToI32(blend_mode));
     }
 
     pub fn translate(self: *Canvas, dx: f32, dy: f32) void {
@@ -3298,24 +3656,24 @@ pub const Canvas = struct {
         return .{ .value = out };
     }
 
-    pub fn clipRect(self: *Canvas, rect: *const Rect, clip_op: i32, do_aa: bool) void {
-        raw.skc_canvas_clip_rect(self.ptr, &rect.value, clip_op, do_aa);
+    pub fn clipRect(self: *Canvas, rect: *const Rect, clip_op: ClipOp, do_aa: bool) void {
+        raw.skc_canvas_clip_rect(self.ptr, &rect.value, enumToI32(clip_op), do_aa);
     }
 
-    pub fn clipRRect(self: *Canvas, rrect: *const RRect, clip_op: i32, do_aa: bool) void {
-        raw.skc_canvas_clip_rrect(self.ptr, &rrect.value, clip_op, do_aa);
+    pub fn clipRRect(self: *Canvas, rrect: *const RRect, clip_op: ClipOp, do_aa: bool) void {
+        raw.skc_canvas_clip_rrect(self.ptr, &rrect.value, enumToI32(clip_op), do_aa);
     }
 
-    pub fn clipPath(self: *Canvas, path: *const Path, clip_op: i32, do_aa: bool) void {
-        raw.skc_canvas_clip_path(self.ptr, path.ptr, clip_op, do_aa);
+    pub fn clipPath(self: *Canvas, path: *const Path, clip_op: ClipOp, do_aa: bool) void {
+        raw.skc_canvas_clip_path(self.ptr, path.ptr, enumToI32(clip_op), do_aa);
     }
 
-    pub fn clipShader(self: *Canvas, shader: *Shader, clip_op: i32) void {
-        raw.skc_canvas_clip_shader(self.ptr, shader.ptr, clip_op);
+    pub fn clipShader(self: *Canvas, shader: *Shader, clip_op: ClipOp) void {
+        raw.skc_canvas_clip_shader(self.ptr, shader.ptr, enumToI32(clip_op));
     }
 
-    pub fn clipRegion(self: *Canvas, region: *const Region, clip_op: i32) void {
-        raw.skc_canvas_clip_region(self.ptr, region.ptr, clip_op);
+    pub fn clipRegion(self: *Canvas, region: *const Region, clip_op: ClipOp) void {
+        raw.skc_canvas_clip_region(self.ptr, region.ptr, enumToI32(clip_op));
     }
 
     pub fn quickRejectRect(self: *const Canvas, rect: *const Rect) bool {
@@ -3431,10 +3789,10 @@ pub const Canvas = struct {
         raw.skc_canvas_draw_point(self.ptr, x, y, paint.ptr);
     }
 
-    pub fn drawPoints(self: *Canvas, mode: i32, pts: []const Point, paint: *const Paint) void {
+    pub fn drawPoints(self: *Canvas, mode: PointMode, pts: []const Point, paint: *const Paint) void {
         raw.skc_canvas_draw_points(
             self.ptr,
-            mode,
+            enumToI32(mode),
             pts.len,
             if (pts.len == 0) null else @ptrCast(pts.ptr),
             paint.ptr,
@@ -3476,7 +3834,7 @@ pub const Canvas = struct {
         dst: *const Rect,
         sampling: *const SamplingOptions,
         paint: ?*const Paint,
-        constraint: i32,
+        constraint: SrcRectConstraint,
     ) void {
         raw.skc_canvas_draw_image_rect_opts(
             self.ptr,
@@ -3485,7 +3843,7 @@ pub const Canvas = struct {
             &dst.value,
             &sampling.value,
             if (paint) |p| p.ptr else null,
-            constraint,
+            enumToI32(constraint),
         );
     }
 
@@ -3494,7 +3852,7 @@ pub const Canvas = struct {
         image: *const Image,
         center: *const IRect,
         dst: *const Rect,
-        filter: i32,
+        filter: FilterMode,
         paint: ?*const Paint,
     ) void {
         raw.skc_canvas_draw_image_nine(
@@ -3502,7 +3860,7 @@ pub const Canvas = struct {
             image.ptr,
             &center.value,
             &dst.value,
-            filter,
+            enumToI32(filter),
             if (paint) |p| p.ptr else null,
         );
     }
@@ -3512,7 +3870,7 @@ pub const Canvas = struct {
         image: *const Image,
         lattice: *const Lattice,
         dst: *const Rect,
-        filter: i32,
+        filter: FilterMode,
         paint: ?*const Paint,
     ) void {
         raw.skc_canvas_draw_image_lattice(
@@ -3520,7 +3878,7 @@ pub const Canvas = struct {
             image.ptr,
             lattice,
             &dst.value,
-            filter,
+            enumToI32(filter),
             if (paint) |p| p.ptr else null,
         );
     }
@@ -3531,7 +3889,7 @@ pub const Canvas = struct {
         xforms: []const RSXform,
         tex: []const Rect,
         colors: ?[]const Color,
-        mode: i32,
+        mode: BlendMode,
         sampling: *const SamplingOptions,
         cull_rect: ?*const Rect,
         paint: ?*const Paint,
@@ -3547,18 +3905,18 @@ pub const Canvas = struct {
             if (tex.len == 0) null else @ptrCast(tex.ptr),
             if (colors) |c| if (c.len == 0) null else c.ptr else null,
             @intCast(xforms.len),
-            mode,
+            enumToI32(mode),
             &sampling.value,
             if (cull_rect) |r| &r.value else null,
             if (paint) |p| p.ptr else null,
         );
     }
 
-    pub fn drawVertices(self: *Canvas, vertices: *const Vertices, mode: i32, paint: ?*const Paint) void {
+    pub fn drawVertices(self: *Canvas, vertices: *const Vertices, mode: BlendMode, paint: ?*const Paint) void {
         raw.skc_canvas_draw_vertices(
             self.ptr,
             vertices.ptr,
-            mode,
+            enumToI32(mode),
             if (paint) |p| p.ptr else null,
         );
     }
@@ -3577,7 +3935,7 @@ pub const Canvas = struct {
         cubics: *const [12]Point,
         colors: ?*const [4]Color,
         tex_coords: ?*const [4]Point,
-        mode: i32,
+        mode: BlendMode,
         paint: ?*const Paint,
     ) void {
         raw.skc_canvas_draw_patch(
@@ -3585,7 +3943,7 @@ pub const Canvas = struct {
             @ptrCast(cubics),
             if (colors) |c| c else null,
             if (tex_coords) |tc| @ptrCast(tc) else null,
-            mode,
+            enumToI32(mode),
             if (paint) |p| p.ptr else null,
         );
     }
@@ -3602,12 +3960,12 @@ pub const Canvas = struct {
         raw.skc_canvas_draw_drawable(self.ptr, drawable.ptr, if (matrix) |m| &m.value else null);
     }
 
-    pub fn drawSimpleText(self: *Canvas, text: []const u8, encoding: i32, x: f32, y: f32, font: *const Font, paint: ?*const Paint) void {
+    pub fn drawSimpleText(self: *Canvas, text: []const u8, encoding: TextEncoding, x: f32, y: f32, font: *const Font, paint: ?*const Paint) void {
         raw.skc_canvas_draw_simple_text(
             self.ptr,
             if (text.len == 0) null else @ptrCast(text.ptr),
             text.len,
-            encoding,
+            enumToI32(encoding),
             x,
             y,
             font.ptr,
@@ -3713,17 +4071,17 @@ pub const Canvas = struct {
         self: *Canvas,
         rect: *const Rect,
         clip: ?*const [4]Point,
-        aa_flags: i32,
+        aa_flags: QuadAAFlags,
         color: *const Color4f,
-        mode: i32,
+        mode: BlendMode,
     ) void {
         raw.skc_canvas_experimental_draw_edge_aa_quad(
             self.ptr,
             &rect.value,
             if (clip) |c| @ptrCast(c) else null,
-            aa_flags,
+            enumToI32(aa_flags),
             &color.value,
-            mode,
+            enumToI32(mode),
         );
     }
 
@@ -3734,7 +4092,7 @@ pub const Canvas = struct {
         pre_view_matrices: ?[*]const raw.skc_matrix_t,
         sampling: *const SamplingOptions,
         paint: ?*const Paint,
-        src_rect_constraint: i32,
+        src_rect_constraint: SrcRectConstraint,
     ) void {
         raw.skc_canvas_draw_edge_aa_image_set(
             self.ptr,
@@ -3744,7 +4102,7 @@ pub const Canvas = struct {
             @ptrCast(pre_view_matrices),
             &sampling.value,
             if (paint) |p| p.ptr else null,
-            src_rect_constraint,
+            enumToI32(src_rect_constraint),
         );
     }
 
@@ -3850,8 +4208,8 @@ pub const Surface = struct {
         return raw.skc_surface_generation_id(self.ptr);
     }
 
-    pub fn notifyContentWillChange(self: *Surface, mode: i32) void {
-        raw.skc_surface_notify_content_will_change(self.ptr, mode);
+    pub fn notifyContentWillChange(self: *Surface, mode: SurfaceContentChangeMode) void {
+        raw.skc_surface_notify_content_will_change(self.ptr, enumToI32(mode));
     }
 
     pub fn imageInfo(self: *const Surface) ?ImageInfo {
@@ -3944,8 +4302,8 @@ pub const Surface = struct {
         self: *const Surface,
         dst_info: *const ImageInfo,
         src_rect: *const IRect,
-        rescale_gamma: i32,
-        rescale_mode: i32,
+        rescale_gamma: RescaleGamma,
+        rescale_mode: RescaleMode,
         callback: AsyncReadResultProc,
         user_context: ?*anyopaque,
     ) void {
@@ -3953,8 +4311,8 @@ pub const Surface = struct {
             self.ptr,
             &dst_info.value,
             &src_rect.value,
-            rescale_gamma,
-            rescale_mode,
+            enumToI32(rescale_gamma),
+            enumToI32(rescale_mode),
             callback,
             user_context,
         );
@@ -3962,23 +4320,23 @@ pub const Surface = struct {
 
     pub fn asyncRescaleAndReadPixelsYuv420(
         self: *const Surface,
-        yuv_color_space: i32,
+        yuv_color_space: YuvColorSpace,
         dst_color_space: ?*const ColorSpace,
         src_rect: *const IRect,
         dst_size: raw.skc_ipoint_t,
-        rescale_gamma: i32,
-        rescale_mode: i32,
+        rescale_gamma: RescaleGamma,
+        rescale_mode: RescaleMode,
         callback: AsyncReadResultProc,
         user_context: ?*anyopaque,
     ) void {
         raw.skc_surface_async_rescale_and_read_pixels_yuv420(
             self.ptr,
-            yuv_color_space,
+            enumToI32(yuv_color_space),
             if (dst_color_space) |v| v.ptr else null,
             &src_rect.value,
             dst_size,
-            rescale_gamma,
-            rescale_mode,
+            enumToI32(rescale_gamma),
+            enumToI32(rescale_mode),
             callback,
             user_context,
         );
@@ -3986,23 +4344,23 @@ pub const Surface = struct {
 
     pub fn asyncRescaleAndReadPixelsYuva420(
         self: *const Surface,
-        yuv_color_space: i32,
+        yuv_color_space: YuvColorSpace,
         dst_color_space: ?*const ColorSpace,
         src_rect: *const IRect,
         dst_size: raw.skc_ipoint_t,
-        rescale_gamma: i32,
-        rescale_mode: i32,
+        rescale_gamma: RescaleGamma,
+        rescale_mode: RescaleMode,
         callback: AsyncReadResultProc,
         user_context: ?*anyopaque,
     ) void {
         raw.skc_surface_async_rescale_and_read_pixels_yuva420(
             self.ptr,
-            yuv_color_space,
+            enumToI32(yuv_color_space),
             if (dst_color_space) |v| v.ptr else null,
             &src_rect.value,
             dst_size,
-            rescale_gamma,
-            rescale_mode,
+            enumToI32(rescale_gamma),
+            enumToI32(rescale_mode),
             callback,
             user_context,
         );
@@ -4011,9 +4369,9 @@ pub const Surface = struct {
     pub fn wrapCaMetalLayer(
         context: *const GrRecordingContext,
         layer: ?*const anyopaque,
-        origin: i32,
+        origin: SurfaceOrigin,
         sample_count: i32,
-        color_type: i32,
+        color_type: ColorType,
         color_space: ?*const ColorSpace,
         surface_props: ?*const SurfaceProps,
         out_drawable: ?*?*const anyopaque,
@@ -4021,9 +4379,9 @@ pub const Surface = struct {
         const p = raw.skc_surface_wrap_ca_metal_layer(
             context.ptr,
             layer,
-            origin,
+            enumToI32(origin),
             sample_count,
-            color_type,
+            enumToI32(color_type),
             if (color_space) |cs| cs.ptr else null,
             if (surface_props) |sp| &sp.value else null,
             if (out_drawable) |v| @ptrCast(v) else null,
@@ -4034,18 +4392,18 @@ pub const Surface = struct {
     pub fn wrapMtkView(
         context: *const GrRecordingContext,
         mtk_view: ?*const anyopaque,
-        origin: i32,
+        origin: SurfaceOrigin,
         sample_count: i32,
-        color_type: i32,
+        color_type: ColorType,
         color_space: ?*const ColorSpace,
         surface_props: ?*const SurfaceProps,
     ) ?Surface {
         const p = raw.skc_surface_wrap_mtk_view(
             context.ptr,
             mtk_view,
-            origin,
+            enumToI32(origin),
             sample_count,
-            color_type,
+            enumToI32(color_type),
             if (color_space) |cs| cs.ptr else null,
             if (surface_props) |sp| &sp.value else null,
         ) orelse return null;
@@ -4055,7 +4413,7 @@ pub const Surface = struct {
     pub fn wrapAndroidHardwareBuffer(
         context: *const GrDirectContext,
         hardware_buffer: ?*anyopaque,
-        origin: i32,
+        origin: SurfaceOrigin,
         color_space: ?*const ColorSpace,
         surface_props: ?*const SurfaceProps,
         from_window: bool,
@@ -4063,7 +4421,7 @@ pub const Surface = struct {
         const p = raw.skc_surface_wrap_android_hardware_buffer(
             context.ptr,
             hardware_buffer,
-            origin,
+            enumToI32(origin),
             if (color_space) |cs| cs.ptr else null,
             if (surface_props) |sp| &sp.value else null,
             from_window,
@@ -4076,7 +4434,7 @@ pub const Surface = struct {
         budgeted: bool,
         image_info: *const ImageInfo,
         sample_count: i32,
-        surface_origin: i32,
+        surface_origin: SurfaceOrigin,
         surface_props: ?*const SurfaceProps,
         should_create_with_mips: bool,
         is_protected: bool,
@@ -4086,7 +4444,7 @@ pub const Surface = struct {
             budgeted,
             &image_info.value,
             sample_count,
-            surface_origin,
+            enumToI32(surface_origin),
             if (surface_props) |sp| &sp.value else null,
             should_create_with_mips,
             is_protected,
@@ -4097,9 +4455,9 @@ pub const Surface = struct {
     pub fn ganeshWrapBackendTexture(
         context: *const GrRecordingContext,
         backend_texture: *const GrBackendTexture,
-        origin: i32,
+        origin: SurfaceOrigin,
         sample_count: i32,
-        color_type: i32,
+        color_type: ColorType,
         color_space: ?*const ColorSpace,
         surface_props: ?*const SurfaceProps,
         release_proc: GrTextureReleaseProc,
@@ -4108,9 +4466,9 @@ pub const Surface = struct {
         const p = raw.skc_surface_ganesh_wrap_backend_texture(
             context.ptr,
             backend_texture.ptr,
-            origin,
+            enumToI32(origin),
             sample_count,
-            color_type,
+            enumToI32(color_type),
             if (color_space) |cs| cs.ptr else null,
             if (surface_props) |sp| &sp.value else null,
             release_proc,
@@ -4122,8 +4480,8 @@ pub const Surface = struct {
     pub fn ganeshWrapBackendRenderTarget(
         context: *const GrRecordingContext,
         backend_render_target: *const GrBackendRenderTarget,
-        origin: i32,
-        color_type: i32,
+        origin: SurfaceOrigin,
+        color_type: ColorType,
         color_space: ?*const ColorSpace,
         surface_props: ?*const SurfaceProps,
         release_proc: GrTextureReleaseProc,
@@ -4132,8 +4490,8 @@ pub const Surface = struct {
         const p = raw.skc_surface_ganesh_wrap_backend_render_target(
             context.ptr,
             backend_render_target.ptr,
-            origin,
-            color_type,
+            enumToI32(origin),
+            enumToI32(color_type),
             if (color_space) |cs| cs.ptr else null,
             if (surface_props) |sp| &sp.value else null,
             release_proc,
@@ -4294,42 +4652,46 @@ pub const Color4f = struct {
 
 pub const AndroidLinearGradientInfo = raw.skc_android_linear_gradient_info_t;
 
-pub fn blendModeAsCoeff(mode: i32) ?struct { src: i32, dst: i32 } {
+pub fn blendModeAsCoeff(mode: BlendMode) ?struct { src: i32, dst: i32 } {
     var src: i32 = 0;
     var dst: i32 = 0;
-    if (!raw.skc_blend_mode_as_coeff(mode, &src, &dst)) {
+    if (!raw.skc_blend_mode_as_coeff(enumToI32(mode), &src, &dst)) {
         return null;
     }
     return .{ .src = src, .dst = dst };
 }
 
-pub fn blendModeNameZ(mode: i32) ?[*:0]const u8 {
-    const ptr = raw.skc_blend_mode_name(mode);
+pub fn blendModeNameZ(mode: BlendMode) ?[*:0]const u8 {
+    const ptr = raw.skc_blend_mode_name(enumToI32(mode));
     if (ptr == null) {
         return null;
     }
     return @ptrCast(ptr);
 }
 
-pub fn colorTypeBytesPerPixel(color_type: i32) i32 {
-    return raw.skc_color_type_bytes_per_pixel(color_type);
+pub fn colorTypeBytesPerPixel(color_type: ColorType) i32 {
+    return raw.skc_color_type_bytes_per_pixel(enumToI32(color_type));
 }
 
-pub fn colorTypeIsAlwaysOpaque(color_type: i32) bool {
-    return raw.skc_color_type_is_always_opaque(color_type);
+pub fn colorTypeIsAlwaysOpaque(color_type: ColorType) bool {
+    return raw.skc_color_type_is_always_opaque(enumToI32(color_type));
 }
 
-pub fn colorTypeValidateAlphaType(color_type: i32, alpha_type: i32) struct {
+pub fn colorTypeValidateAlphaType(color_type: ColorType, alpha_type: AlphaType) struct {
     valid: bool,
-    canonical_alpha_type: i32,
+    canonical_alpha_type: AlphaType,
 } {
-    var canonical: i32 = alpha_type;
-    const valid = raw.skc_color_type_validate_alpha_type(color_type, alpha_type, &canonical);
-    return .{ .valid = valid, .canonical_alpha_type = canonical };
+    var canonical: i32 = @intCast(enumToI32(alpha_type));
+    const valid = raw.skc_color_type_validate_alpha_type(
+        enumToI32(color_type),
+        enumToI32(alpha_type),
+        &canonical,
+    );
+    return .{ .valid = valid, .canonical_alpha_type = @enumFromInt(canonical) };
 }
 
-pub fn yuvColorSpaceIsLimitedRange(yuv_color_space: i32) bool {
-    return raw.skc_yuv_color_space_is_limited_range(yuv_color_space);
+pub fn yuvColorSpaceIsLimitedRange(yuv_color_space: YuvColorSpace) bool {
+    return raw.skc_yuv_color_space_is_limited_range(enumToI32(yuv_color_space));
 }
 
 pub const Point3 = struct {
@@ -4518,8 +4880,8 @@ pub const Point = struct {
 pub const ImageInfo = struct {
     value: raw.skc_image_info_t,
 
-    pub fn init(width: i32, height: i32, color_type: i32, alpha_type: i32) ImageInfo {
-        return .{ .value = raw.skc_image_info_make(width, height, color_type, alpha_type) };
+    pub fn init(width: i32, height: i32, color_type: ColorType, alpha_type: AlphaType) ImageInfo {
+        return .{ .value = raw.skc_image_info_make(width, height, enumToI32(color_type), enumToI32(alpha_type)) };
     }
 
     pub fn n32Premul(width: i32, height: i32) ImageInfo {
@@ -4538,16 +4900,16 @@ pub const ImageInfo = struct {
 pub const ColorInfo = struct {
     value: raw.skc_color_info_t,
 
-    pub fn init(color_type: i32, alpha_type: i32) ColorInfo {
-        return .{ .value = raw.skc_color_info_make(color_type, alpha_type) };
+    pub fn init(color_type: ColorType, alpha_type: AlphaType) ColorInfo {
+        return .{ .value = raw.skc_color_info_make(enumToI32(color_type), enumToI32(alpha_type)) };
     }
 
-    pub fn colorType(self: *const ColorInfo) i32 {
-        return raw.skc_color_info_color_type(&self.value);
+    pub fn colorType(self: *const ColorInfo) ColorType {
+        return @enumFromInt(raw.skc_color_info_color_type(&self.value));
     }
 
-    pub fn alphaType(self: *const ColorInfo) i32 {
-        return raw.skc_color_info_alpha_type(&self.value);
+    pub fn alphaType(self: *const ColorInfo) AlphaType {
+        return @enumFromInt(raw.skc_color_info_alpha_type(&self.value));
     }
 
     pub fn isOpaque(self: *const ColorInfo) bool {
@@ -4728,13 +5090,13 @@ pub const PixelRef = struct {
 pub const StrokeRec = struct {
     ptr: *raw.skc_stroke_rec_t,
 
-    pub fn initWithStyle(init_style: i32) ?StrokeRec {
-        const p = raw.skc_stroke_rec_create_with_init_style(init_style) orelse return null;
+    pub fn initWithStyle(init_style: StrokeRecInitStyle) ?StrokeRec {
+        const p = raw.skc_stroke_rec_create_with_init_style(enumToI32(init_style)) orelse return null;
         return .{ .ptr = p };
     }
 
-    pub fn initFromPaint(paint: *const Paint, init_style: i32, res_scale: f32) ?StrokeRec {
-        const p = raw.skc_stroke_rec_create_from_paint(paint.ptr, init_style, res_scale) orelse return null;
+    pub fn initFromPaint(paint: *const Paint, init_style: StrokeRecInitStyle, res_scale: f32) ?StrokeRec {
+        const p = raw.skc_stroke_rec_create_from_paint(paint.ptr, enumToI32(init_style), res_scale) orelse return null;
         return .{ .ptr = p };
     }
 
@@ -4743,8 +5105,8 @@ pub const StrokeRec = struct {
         self.* = undefined;
     }
 
-    pub fn style(self: *const StrokeRec) i32 {
-        return raw.skc_stroke_rec_get_style(self.ptr);
+    pub fn style(self: *const StrokeRec) StrokeRecStyle {
+        return @enumFromInt(raw.skc_stroke_rec_get_style(self.ptr));
     }
 
     pub fn width(self: *const StrokeRec) f32 {
@@ -4755,12 +5117,12 @@ pub const StrokeRec = struct {
         return raw.skc_stroke_rec_get_miter(self.ptr);
     }
 
-    pub fn cap(self: *const StrokeRec) i32 {
-        return raw.skc_stroke_rec_get_cap(self.ptr);
+    pub fn cap(self: *const StrokeRec) StrokeCap {
+        return @enumFromInt(raw.skc_stroke_rec_get_cap(self.ptr));
     }
 
-    pub fn join(self: *const StrokeRec) i32 {
-        return raw.skc_stroke_rec_get_join(self.ptr);
+    pub fn join(self: *const StrokeRec) StrokeJoin {
+        return @enumFromInt(raw.skc_stroke_rec_get_join(self.ptr));
     }
 
     pub fn setFillStyle(self: *StrokeRec) void {
@@ -4775,8 +5137,8 @@ pub const StrokeRec = struct {
         raw.skc_stroke_rec_set_stroke_style(self.ptr, stroke_width, stroke_and_fill);
     }
 
-    pub fn setStrokeParams(self: *StrokeRec, cap_style: i32, join_style: i32, miter_limit: f32) void {
-        raw.skc_stroke_rec_set_stroke_params(self.ptr, cap_style, join_style, miter_limit);
+    pub fn setStrokeParams(self: *StrokeRec, cap_style: StrokeCap, join_style: StrokeJoin, miter_limit: f32) void {
+        raw.skc_stroke_rec_set_stroke_params(self.ptr, enumToI32(cap_style), enumToI32(join_style), miter_limit);
     }
 
     pub fn resScale(self: *const StrokeRec) f32 {
@@ -4803,8 +5165,8 @@ pub const StrokeRec = struct {
         return raw.skc_stroke_rec_get_inflation_radius(self.ptr);
     }
 
-    pub fn inflationRadiusForPaint(paint: *const Paint, init_style: i32) f32 {
-        return raw.skc_stroke_rec_get_inflation_radius_for_paint(paint.ptr, init_style);
+    pub fn inflationRadiusForPaint(paint: *const Paint, init_style: StrokeRecInitStyle) f32 {
+        return raw.skc_stroke_rec_get_inflation_radius_for_paint(paint.ptr, enumToI32(init_style));
     }
 
     pub fn hasEqualEffect(a: *const StrokeRec, b: *const StrokeRec) bool {
@@ -4867,9 +5229,9 @@ pub const Flattenable = struct {
         return .{ .ptr = p };
     }
 
-    pub fn deserialize(flattenable_type: i32, data: []const u8) ?Flattenable {
+    pub fn deserialize(flattenable_type: FlattenableType, data: []const u8) ?Flattenable {
         const p = raw.skc_flattenable_deserialize(
-            flattenable_type,
+            enumToI32(flattenable_type),
             if (data.len == 0) null else @ptrCast(data.ptr),
             data.len,
         ) orelse return null;
@@ -5240,8 +5602,8 @@ pub const Matrix = struct {
 pub const SamplingOptions = struct {
     value: raw.skc_sampling_options_t,
 
-    pub fn init(filter: i32, mipmap: i32) SamplingOptions {
-        return .{ .value = raw.skc_sampling_options_make(filter, mipmap) };
+    pub fn init(filter: FilterMode, mipmap: MipmapMode) SamplingOptions {
+        return .{ .value = raw.skc_sampling_options_make(enumToI32(filter), enumToI32(mipmap)) };
     }
 
     pub fn cubic(b: f32, c: f32) SamplingOptions {
@@ -5266,11 +5628,11 @@ pub const ColorMatrix = struct {
     pub fn makeScale(r: f32, g: f32, b: f32, a: f32) ColorMatrix {
         return .{ .value = raw.skc_color_matrix_make_scale(r, g, b, a) };
     }
-    pub fn rgbToYuv(yuv_color_space: i32) ColorMatrix {
-        return .{ .value = raw.skc_color_matrix_rgb_to_yuv(yuv_color_space) };
+    pub fn rgbToYuv(yuv_color_space: YuvColorSpace) ColorMatrix {
+        return .{ .value = raw.skc_color_matrix_rgb_to_yuv(enumToI32(yuv_color_space)) };
     }
-    pub fn yuvToRgb(yuv_color_space: i32) ColorMatrix {
-        return .{ .value = raw.skc_color_matrix_yuv_to_rgb(yuv_color_space) };
+    pub fn yuvToRgb(yuv_color_space: YuvColorSpace) ColorMatrix {
+        return .{ .value = raw.skc_color_matrix_yuv_to_rgb(enumToI32(yuv_color_space)) };
     }
     pub fn setIdentity(self: *ColorMatrix) void {
         raw.skc_color_matrix_set_identity(&self.value);
@@ -5341,12 +5703,12 @@ pub const PathEffect = struct {
         const p = raw.skc_path_effect_make_discrete(seg_length, deviation, seed_assist) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeTrim(start_t: f32, stop_t: f32, mode: i32) ?PathEffect {
-        const p = raw.skc_path_effect_make_trim(start_t, stop_t, mode) orelse return null;
+    pub fn makeTrim(start_t: f32, stop_t: f32, mode: PathEffectTrimMode) ?PathEffect {
+        const p = raw.skc_path_effect_make_trim(start_t, stop_t, enumToI32(mode)) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn make1dPath(path: *const Path, advance: f32, phase: f32, style: i32) ?PathEffect {
-        const p = raw.skc_path_effect_make_1d_path(path.ptr, advance, phase, style) orelse return null;
+    pub fn make1dPath(path: *const Path, advance: f32, phase: f32, style: Path1DPathEffectStyle) ?PathEffect {
+        const p = raw.skc_path_effect_make_1d_path(path.ptr, advance, phase, enumToI32(style)) orelse return null;
         return .{ .ptr = p };
     }
     pub fn makeLine2d(line_width: f32, matrix: *const Matrix) ?PathEffect {
@@ -5381,8 +5743,8 @@ pub const MaskFilter = struct {
         const p = raw.skc_mask_filter_make_shader(shader.ptr) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeBlur(style: i32, sigma: f32, respect_ctm: bool) ?MaskFilter {
-        const p = raw.skc_mask_filter_make_blur(style, sigma, respect_ctm) orelse return null;
+    pub fn makeBlur(style: BlurStyle, sigma: f32, respect_ctm: bool) ?MaskFilter {
+        const p = raw.skc_mask_filter_make_blur(enumToI32(style), sigma, respect_ctm) orelse return null;
         return .{ .ptr = p };
     }
     pub fn makeTable(table: *const [256]u8) ?MaskFilter {
@@ -5459,12 +5821,12 @@ pub const ColorFilter = struct {
         const p = raw.skc_color_filter_make_compose(outer.ptr, inner.ptr) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeBlend(color: Color, blend_mode: i32) ?ColorFilter {
-        const p = raw.skc_color_filter_make_blend(color, blend_mode) orelse return null;
+    pub fn makeBlend(color: Color, blend_mode: BlendMode) ?ColorFilter {
+        const p = raw.skc_color_filter_make_blend(color, enumToI32(blend_mode)) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeBlend4f(color: *const Color4f, color_space: ?*const ColorSpace, blend_mode: i32) ?ColorFilter {
-        const p = raw.skc_color_filter_make_blend4f(&color.value, if (color_space) |v| v.ptr else null, blend_mode) orelse return null;
+    pub fn makeBlend4f(color: *const Color4f, color_space: ?*const ColorSpace, blend_mode: BlendMode) ?ColorFilter {
+        const p = raw.skc_color_filter_make_blend4f(&color.value, if (color_space) |v| v.ptr else null, enumToI32(blend_mode)) orelse return null;
         return .{ .ptr = p };
     }
     pub fn makeTable(table: *const [256]u8) ?ColorFilter {
@@ -5503,8 +5865,8 @@ pub const Blender = struct {
         const p = raw.skc_blender_make_arithmetic(k1, k2, k3, k4, enforce_premul) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeMode(blend_mode: i32) ?Blender {
-        const p = raw.skc_blender_make_mode(blend_mode) orelse return null;
+    pub fn makeMode(blend_mode: BlendMode) ?Blender {
+        const p = raw.skc_blender_make_mode(enumToI32(blend_mode)) orelse return null;
         return .{ .ptr = p };
     }
 };
@@ -5519,8 +5881,8 @@ pub const ImageFilter = struct {
         raw.skc_image_filter_unref(self.ptr);
         self.* = undefined;
     }
-    pub fn makeBlur(sigma_x: f32, sigma_y: f32, tile_mode: i32, input: ?*const ImageFilter) ?ImageFilter {
-        const p = raw.skc_image_filter_make_blur(sigma_x, sigma_y, tile_mode, if (input) |v| v.ptr else null) orelse return null;
+    pub fn makeBlur(sigma_x: f32, sigma_y: f32, tile_mode: TileMode, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_blur(sigma_x, sigma_y, enumToI32(tile_mode), if (input) |v| v.ptr else null) orelse return null;
         return .{ .ptr = p };
     }
     pub fn makeDilate(radius_x: f32, radius_y: f32, input: ?*const ImageFilter) ?ImageFilter {
@@ -5551,8 +5913,8 @@ pub const ImageFilter = struct {
         const p = raw.skc_image_filter_make_compose(outer.ptr, inner.ptr) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeBlendMode(blend_mode: i32, background: ?*const ImageFilter, foreground: ?*const ImageFilter) ?ImageFilter {
-        const p = raw.skc_image_filter_make_blend_mode(blend_mode, if (background) |v| v.ptr else null, if (foreground) |v| v.ptr else null) orelse return null;
+    pub fn makeBlendMode(blend_mode: BlendMode, background: ?*const ImageFilter, foreground: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_blend_mode(enumToI32(blend_mode), if (background) |v| v.ptr else null, if (foreground) |v| v.ptr else null) orelse return null;
         return .{ .ptr = p };
     }
     pub fn makeBlendBlender(blender: ?*const Blender, background: ?*const ImageFilter, foreground: ?*const ImageFilter) ?ImageFilter {
@@ -5571,16 +5933,16 @@ pub const ImageFilter = struct {
         const p = raw.skc_image_filter_make_empty() orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeCrop(rect: *const Rect, tile_mode: i32, input: ?*const ImageFilter) ?ImageFilter {
-        const p = raw.skc_image_filter_make_crop(&rect.value, tile_mode, if (input) |v| v.ptr else null) orelse return null;
+    pub fn makeCrop(rect: *const Rect, tile_mode: TileMode, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_crop(&rect.value, enumToI32(tile_mode), if (input) |v| v.ptr else null) orelse return null;
         return .{ .ptr = p };
     }
     pub fn makeMagnifier(lens_bounds: *const Rect, zoom_amount: f32, inset: f32, sampling: *const SamplingOptions, input: ?*const ImageFilter) ?ImageFilter {
         const p = raw.skc_image_filter_make_magnifier(&lens_bounds.value, zoom_amount, inset, &sampling.value, if (input) |v| v.ptr else null) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeMatrixConvolution(kernel_width: i32, kernel_height: i32, kernel: []const f32, gain: f32, bias: f32, kernel_offset_x: i32, kernel_offset_y: i32, tile_mode: i32, convolve_alpha: bool, input: ?*const ImageFilter) ?ImageFilter {
-        const p = raw.skc_image_filter_make_matrix_convolution(kernel_width, kernel_height, if (kernel.len == 0) null else kernel.ptr, gain, bias, kernel_offset_x, kernel_offset_y, tile_mode, convolve_alpha, if (input) |v| v.ptr else null) orelse return null;
+    pub fn makeMatrixConvolution(kernel_width: i32, kernel_height: i32, kernel: []const f32, gain: f32, bias: f32, kernel_offset_x: i32, kernel_offset_y: i32, tile_mode: TileMode, convolve_alpha: bool, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_matrix_convolution(kernel_width, kernel_height, if (kernel.len == 0) null else kernel.ptr, gain, bias, kernel_offset_x, kernel_offset_y, enumToI32(tile_mode), convolve_alpha, if (input) |v| v.ptr else null) orelse return null;
         return .{ .ptr = p };
     }
     pub fn makeMatrixTransform(matrix: *const Matrix, sampling: *const SamplingOptions, input: ?*const ImageFilter) ?ImageFilter {
@@ -5718,8 +6080,8 @@ pub const Shader = struct {
         const p = raw.skc_shader_make_color4f(&color.value, if (color_space) |cs| cs.ptr else null) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeBlendMode(blend_mode: i32, dst: *const Shader, src: *const Shader) ?Shader {
-        const p = raw.skc_shader_make_blend_mode(blend_mode, dst.ptr, src.ptr) orelse return null;
+    pub fn makeBlendMode(blend_mode: BlendMode, dst: *const Shader, src: *const Shader) ?Shader {
+        const p = raw.skc_shader_make_blend_mode(enumToI32(blend_mode), dst.ptr, src.ptr) orelse return null;
         return .{ .ptr = p };
     }
     pub fn makeBlendBlender(blender: ?*const Blender, dst: *const Shader, src: *const Shader) ?Shader {
@@ -5730,44 +6092,44 @@ pub const Shader = struct {
         const p = raw.skc_shader_make_coord_clamp(shader.ptr, &subset.value) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeImage(image: *const Image, tile_mode_x: i32, tile_mode_y: i32, sampling: *const SamplingOptions, local_matrix: ?*const Matrix) ?Shader {
-        const p = raw.skc_shader_make_image(image.ptr, tile_mode_x, tile_mode_y, &sampling.value, if (local_matrix) |m| &m.value else null) orelse return null;
+    pub fn makeImage(image: *const Image, tile_mode_x: TileMode, tile_mode_y: TileMode, sampling: *const SamplingOptions, local_matrix: ?*const Matrix) ?Shader {
+        const p = raw.skc_shader_make_image(image.ptr, enumToI32(tile_mode_x), enumToI32(tile_mode_y), &sampling.value, if (local_matrix) |m| &m.value else null) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeRawImage(image: *const Image, tile_mode_x: i32, tile_mode_y: i32, sampling: *const SamplingOptions, local_matrix: ?*const Matrix) ?Shader {
-        const p = raw.skc_shader_make_raw_image(image.ptr, tile_mode_x, tile_mode_y, &sampling.value, if (local_matrix) |m| &m.value else null) orelse return null;
+    pub fn makeRawImage(image: *const Image, tile_mode_x: TileMode, tile_mode_y: TileMode, sampling: *const SamplingOptions, local_matrix: ?*const Matrix) ?Shader {
+        const p = raw.skc_shader_make_raw_image(image.ptr, enumToI32(tile_mode_x), enumToI32(tile_mode_y), &sampling.value, if (local_matrix) |m| &m.value else null) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeLinearGradient(points2: *const [2]Point, colors: []const u32, positions: ?[]const f32, tile_mode: i32) ?Shader {
-        const p = raw.skc_shader_make_linear_gradient(@ptrCast(points2), if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode) orelse return null;
+    pub fn makeLinearGradient(points2: *const [2]Point, colors: []const u32, positions: ?[]const f32, tile_mode: TileMode) ?Shader {
+        const p = raw.skc_shader_make_linear_gradient(@ptrCast(points2), if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), enumToI32(tile_mode)) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeRadialGradient(center: *const Point, radius: f32, colors: []const u32, positions: ?[]const f32, tile_mode: i32) ?Shader {
-        const p = raw.skc_shader_make_radial_gradient(@ptrCast(center), radius, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode) orelse return null;
+    pub fn makeRadialGradient(center: *const Point, radius: f32, colors: []const u32, positions: ?[]const f32, tile_mode: TileMode) ?Shader {
+        const p = raw.skc_shader_make_radial_gradient(@ptrCast(center), radius, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), enumToI32(tile_mode)) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeTwoPointConicalGradient(start: *const Point, start_radius: f32, end: *const Point, end_radius: f32, colors: []const u32, positions: ?[]const f32, tile_mode: i32) ?Shader {
-        const p = raw.skc_shader_make_two_point_conical_gradient(@ptrCast(start), start_radius, @ptrCast(end), end_radius, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode) orelse return null;
+    pub fn makeTwoPointConicalGradient(start: *const Point, start_radius: f32, end: *const Point, end_radius: f32, colors: []const u32, positions: ?[]const f32, tile_mode: TileMode) ?Shader {
+        const p = raw.skc_shader_make_two_point_conical_gradient(@ptrCast(start), start_radius, @ptrCast(end), end_radius, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), enumToI32(tile_mode)) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeSweepGradient(center: *const Point, start_angle: f32, end_angle: f32, colors: []const u32, positions: ?[]const f32, tile_mode: i32) ?Shader {
-        const p = raw.skc_shader_make_sweep_gradient(@ptrCast(center), start_angle, end_angle, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode) orelse return null;
+    pub fn makeSweepGradient(center: *const Point, start_angle: f32, end_angle: f32, colors: []const u32, positions: ?[]const f32, tile_mode: TileMode) ?Shader {
+        const p = raw.skc_shader_make_sweep_gradient(@ptrCast(center), start_angle, end_angle, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), enumToI32(tile_mode)) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeLinearGradientWithInterpolation(points2: *const [2]Point, colors: []const u32, positions: ?[]const f32, tile_mode: i32, interpolation_color_space: i32, interpolation_hue_method: i32, interpolation_in_premul: bool) ?Shader {
-        const p = raw.skc_shader_make_linear_gradient_with_interpolation(@ptrCast(points2), if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode, interpolation_color_space, interpolation_hue_method, interpolation_in_premul) orelse return null;
+    pub fn makeLinearGradientWithInterpolation(points2: *const [2]Point, colors: []const u32, positions: ?[]const f32, tile_mode: TileMode, interpolation_color_space: i32, interpolation_hue_method: i32, interpolation_in_premul: bool) ?Shader {
+        const p = raw.skc_shader_make_linear_gradient_with_interpolation(@ptrCast(points2), if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), enumToI32(tile_mode), interpolation_color_space, interpolation_hue_method, interpolation_in_premul) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeRadialGradientWithInterpolation(center: *const Point, radius: f32, colors: []const u32, positions: ?[]const f32, tile_mode: i32, interpolation_color_space: i32, interpolation_hue_method: i32, interpolation_in_premul: bool) ?Shader {
-        const p = raw.skc_shader_make_radial_gradient_with_interpolation(@ptrCast(center), radius, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode, interpolation_color_space, interpolation_hue_method, interpolation_in_premul) orelse return null;
+    pub fn makeRadialGradientWithInterpolation(center: *const Point, radius: f32, colors: []const u32, positions: ?[]const f32, tile_mode: TileMode, interpolation_color_space: i32, interpolation_hue_method: i32, interpolation_in_premul: bool) ?Shader {
+        const p = raw.skc_shader_make_radial_gradient_with_interpolation(@ptrCast(center), radius, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), enumToI32(tile_mode), interpolation_color_space, interpolation_hue_method, interpolation_in_premul) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeTwoPointConicalGradientWithInterpolation(start: *const Point, start_radius: f32, end: *const Point, end_radius: f32, colors: []const u32, positions: ?[]const f32, tile_mode: i32, interpolation_color_space: i32, interpolation_hue_method: i32, interpolation_in_premul: bool) ?Shader {
-        const p = raw.skc_shader_make_two_point_conical_gradient_with_interpolation(@ptrCast(start), start_radius, @ptrCast(end), end_radius, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode, interpolation_color_space, interpolation_hue_method, interpolation_in_premul) orelse return null;
+    pub fn makeTwoPointConicalGradientWithInterpolation(start: *const Point, start_radius: f32, end: *const Point, end_radius: f32, colors: []const u32, positions: ?[]const f32, tile_mode: TileMode, interpolation_color_space: i32, interpolation_hue_method: i32, interpolation_in_premul: bool) ?Shader {
+        const p = raw.skc_shader_make_two_point_conical_gradient_with_interpolation(@ptrCast(start), start_radius, @ptrCast(end), end_radius, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), enumToI32(tile_mode), interpolation_color_space, interpolation_hue_method, interpolation_in_premul) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeSweepGradientWithInterpolation(center: *const Point, start_angle: f32, end_angle: f32, colors: []const u32, positions: ?[]const f32, tile_mode: i32, interpolation_color_space: i32, interpolation_hue_method: i32, interpolation_in_premul: bool) ?Shader {
-        const p = raw.skc_shader_make_sweep_gradient_with_interpolation(@ptrCast(center), start_angle, end_angle, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode, interpolation_color_space, interpolation_hue_method, interpolation_in_premul) orelse return null;
+    pub fn makeSweepGradientWithInterpolation(center: *const Point, start_angle: f32, end_angle: f32, colors: []const u32, positions: ?[]const f32, tile_mode: TileMode, interpolation_color_space: i32, interpolation_hue_method: i32, interpolation_in_premul: bool) ?Shader {
+        const p = raw.skc_shader_make_sweep_gradient_with_interpolation(@ptrCast(center), start_angle, end_angle, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), enumToI32(tile_mode), interpolation_color_space, interpolation_hue_method, interpolation_in_premul) orelse return null;
         return .{ .ptr = p };
     }
 };
@@ -5775,12 +6137,12 @@ pub const Shader = struct {
 pub const RuntimeEffectUniform = raw.skc_runtime_effect_uniform_t;
 pub const RuntimeEffectChild = raw.skc_runtime_effect_child_t;
 
-pub fn skslVersionDefault() i32 {
-    return raw.skc_sksl_version_default();
+pub fn skslVersionDefault() SkslVersion {
+    return @enumFromInt(raw.skc_sksl_version_default());
 }
 
-pub fn skslVersionToStringZ(sksl_version: i32) ?[*:0]const u8 {
-    const p = raw.skc_sksl_version_to_string(sksl_version) orelse return null;
+pub fn skslVersionToStringZ(sksl_version: SkslVersion) ?[*:0]const u8 {
+    const p = raw.skc_sksl_version_to_string(enumToI32(sksl_version)) orelse return null;
     return @ptrCast(p);
 }
 
@@ -6634,9 +6996,9 @@ pub const GrDirectContext = struct {
         raw.skc_gr_direct_context_get_resource_cache_usage(self.ptr, &c, &b);
         return .{ .resource_count = c, .resource_bytes = b };
     }
-    pub fn defaultBackendFormat(self: *const GrDirectContext, color_type: i32, renderable: i32) ?GrBackendFormat {
+    pub fn defaultBackendFormat(self: *const GrDirectContext, color_type: ColorType, renderable: i32) ?GrBackendFormat {
         var out = GrBackendFormat.init() orelse return null;
-        if (!raw.skc_gr_direct_context_default_backend_format(self.ptr, color_type, renderable, out.ptr)) {
+        if (!raw.skc_gr_direct_context_default_backend_format(self.ptr, enumToI32(color_type), renderable, out.ptr)) {
             out.deinit();
             return null;
         }
@@ -6650,8 +7012,8 @@ pub const GrDirectContext = struct {
         }
         return out;
     }
-    pub fn maxSurfaceSampleCountForColorType(self: *const GrDirectContext, color_type: i32) i32 {
-        return raw.skc_gr_direct_context_max_surface_sample_count_for_color_type(self.ptr, color_type);
+    pub fn maxSurfaceSampleCountForColorType(self: *const GrDirectContext, color_type: ColorType) i32 {
+        return raw.skc_gr_direct_context_max_surface_sample_count_for_color_type(self.ptr, enumToI32(color_type));
     }
     pub fn resourceCachePurgeableBytes(self: *const GrDirectContext) usize {
         return raw.skc_gr_direct_context_get_resource_cache_purgeable_bytes(self.ptr);
@@ -6724,7 +7086,7 @@ pub const GrDirectContext = struct {
         self: *GrDirectContext,
         width: i32,
         height: i32,
-        color_type: i32,
+        color_type: ColorType,
         mipmapped: i32,
         renderable: i32,
         is_protected: i32,
@@ -6735,7 +7097,7 @@ pub const GrDirectContext = struct {
             self.ptr,
             width,
             height,
-            color_type,
+            enumToI32(color_type),
             mipmapped,
             renderable,
             is_protected,
@@ -6770,7 +7132,7 @@ pub const GrDirectContext = struct {
         self: *GrDirectContext,
         width: i32,
         height: i32,
-        color_type: i32,
+        color_type: ColorType,
         color: *const Color4f,
         mipmapped: i32,
         renderable: i32,
@@ -6782,7 +7144,7 @@ pub const GrDirectContext = struct {
             self.ptr,
             width,
             height,
-            color_type,
+            enumToI32(color_type),
             &color.value,
             mipmapped,
             renderable,
@@ -6826,13 +7188,13 @@ pub const GrDirectContext = struct {
     pub fn updateBackendTextureWithColorType(
         self: *GrDirectContext,
         texture: *const GrBackendTexture,
-        color_type: i32,
+        color_type: ColorType,
         color: *const Color4f,
     ) bool {
         return raw.skc_gr_direct_context_update_backend_texture_with_color_type(
             self.ptr,
             texture.ptr,
-            color_type,
+            enumToI32(color_type),
             &color.value,
         );
     }
@@ -6841,7 +7203,7 @@ pub const GrDirectContext = struct {
         info: *const ImageInfo,
         pixels: []const u8,
         row_bytes: usize,
-        texture_origin: i32,
+        texture_origin: SurfaceOrigin,
         renderable: i32,
         is_protected: i32,
         label: ?[:0]const u8,
@@ -6852,7 +7214,7 @@ pub const GrDirectContext = struct {
             &info.value,
             if (pixels.len == 0) null else @ptrCast(pixels.ptr),
             row_bytes,
-            texture_origin,
+            enumToI32(texture_origin),
             renderable,
             is_protected,
             if (label) |v| v.ptr else null,
@@ -6865,7 +7227,7 @@ pub const GrDirectContext = struct {
         info: *const ImageInfo,
         pixels: []const u8,
         row_bytes: usize,
-        texture_origin: i32,
+        texture_origin: SurfaceOrigin,
     ) bool {
         return raw.skc_gr_direct_context_update_backend_texture_from_pixmap(
             self.ptr,
@@ -6873,7 +7235,7 @@ pub const GrDirectContext = struct {
             &info.value,
             if (pixels.len == 0) null else @ptrCast(pixels.ptr),
             row_bytes,
-            texture_origin,
+            enumToI32(texture_origin),
         );
     }
     pub fn deleteBackendTexture(self: *GrDirectContext, texture: *const GrBackendTexture) void {
@@ -6948,12 +7310,12 @@ pub const GrContextThreadsafeProxy = struct {
     pub fn isValid(self: *const GrContextThreadsafeProxy) bool {
         return raw.skc_gr_context_threadsafe_proxy_is_valid(self.ptr);
     }
-    pub fn maxSurfaceSampleCountForColorType(self: *const GrContextThreadsafeProxy, color_type: i32) i32 {
-        return raw.skc_gr_context_threadsafe_proxy_max_surface_sample_count_for_color_type(self.ptr, color_type);
+    pub fn maxSurfaceSampleCountForColorType(self: *const GrContextThreadsafeProxy, color_type: ColorType) i32 {
+        return raw.skc_gr_context_threadsafe_proxy_max_surface_sample_count_for_color_type(self.ptr, enumToI32(color_type));
     }
-    pub fn defaultBackendFormat(self: *const GrContextThreadsafeProxy, color_type: i32, renderable: i32) ?GrBackendFormat {
+    pub fn defaultBackendFormat(self: *const GrContextThreadsafeProxy, color_type: ColorType, renderable: i32) ?GrBackendFormat {
         var out = GrBackendFormat.init() orelse return null;
-        if (!raw.skc_gr_context_threadsafe_proxy_default_backend_format(self.ptr, color_type, renderable, out.ptr)) {
+        if (!raw.skc_gr_context_threadsafe_proxy_default_backend_format(self.ptr, enumToI32(color_type), renderable, out.ptr)) {
             out.deinit();
             return null;
         }
@@ -6973,7 +7335,7 @@ pub const GrContextThreadsafeProxy = struct {
         image_info: *const ImageInfo,
         backend_format: ?*const GrBackendFormat,
         sample_count: i32,
-        origin: i32,
+        origin: SurfaceOrigin,
         surface_props: ?*const SurfaceProps,
         mipmapped: i32,
         will_use_gl_fbo0: bool,
@@ -6989,7 +7351,7 @@ pub const GrContextThreadsafeProxy = struct {
             &image_info.value,
             if (backend_format) |v| v.ptr else null,
             sample_count,
-            origin,
+            enumToI32(origin),
             if (surface_props) |v| &v.value else null,
             mipmapped,
             will_use_gl_fbo0,
@@ -7016,8 +7378,8 @@ pub const GrRecordingContext = struct {
     pub fn abandoned(self: *const GrRecordingContext) bool {
         return raw.skc_gr_recording_context_abandoned(self.ptr);
     }
-    pub fn colorTypeSupportedAsSurface(self: *const GrRecordingContext, color_type: i32) bool {
-        return raw.skc_gr_recording_context_color_type_supported_as_surface(self.ptr, color_type);
+    pub fn colorTypeSupportedAsSurface(self: *const GrRecordingContext, color_type: ColorType) bool {
+        return raw.skc_gr_recording_context_color_type_supported_as_surface(self.ptr, enumToI32(color_type));
     }
     pub fn maxTextureSize(self: *const GrRecordingContext) i32 {
         return raw.skc_gr_recording_context_max_texture_size(self.ptr);
@@ -7025,14 +7387,14 @@ pub const GrRecordingContext = struct {
     pub fn maxRenderTargetSize(self: *const GrRecordingContext) i32 {
         return raw.skc_gr_recording_context_max_render_target_size(self.ptr);
     }
-    pub fn colorTypeSupportedAsImage(self: *const GrRecordingContext, color_type: i32) bool {
-        return raw.skc_gr_recording_context_color_type_supported_as_image(self.ptr, color_type);
+    pub fn colorTypeSupportedAsImage(self: *const GrRecordingContext, color_type: ColorType) bool {
+        return raw.skc_gr_recording_context_color_type_supported_as_image(self.ptr, enumToI32(color_type));
     }
     pub fn supportsProtectedContent(self: *const GrRecordingContext) bool {
         return raw.skc_gr_recording_context_supports_protected_content(self.ptr);
     }
-    pub fn maxSurfaceSampleCountForColorType(self: *const GrRecordingContext, color_type: i32) i32 {
-        return raw.skc_gr_recording_context_max_surface_sample_count_for_color_type(self.ptr, color_type);
+    pub fn maxSurfaceSampleCountForColorType(self: *const GrRecordingContext, color_type: ColorType) i32 {
+        return raw.skc_gr_recording_context_max_surface_sample_count_for_color_type(self.ptr, enumToI32(color_type));
     }
     pub fn asRecorder(self: *const GrRecordingContext) ?*anyopaque {
         return raw.skc_gr_recording_context_as_recorder(self.ptr);
@@ -7050,14 +7412,14 @@ pub const GrYuvaBackendTextureInfo = struct {
         yuva_info: *const YuvaInfo,
         plane_formats: *const [4]?*const GrBackendFormat,
         mipmapped: bool,
-        texture_origin: i32,
+        texture_origin: SurfaceOrigin,
     ) ?GrYuvaBackendTextureInfo {
         var arr: [4]?*const raw.skc_gr_backend_format_t = .{ null, null, null, null };
         var i: usize = 0;
         while (i < 4) : (i += 1) {
             arr[i] = if (plane_formats[i]) |f| f.ptr else null;
         }
-        const p = raw.skc_gr_yuva_backend_texture_info_create(yuva_info.ptr, @ptrCast(&arr), mipmapped, texture_origin) orelse return null;
+        const p = raw.skc_gr_yuva_backend_texture_info_create(yuva_info.ptr, @ptrCast(&arr), mipmapped, enumToI32(texture_origin)) orelse return null;
         return .{ .ptr = p };
     }
     pub fn deinit(self: *GrYuvaBackendTextureInfo) void {
@@ -7070,8 +7432,8 @@ pub const GrYuvaBackendTextureInfo = struct {
     pub fn numPlanes(self: *const GrYuvaBackendTextureInfo) i32 {
         return raw.skc_gr_yuva_backend_texture_info_num_planes(self.ptr);
     }
-    pub fn textureOrigin(self: *const GrYuvaBackendTextureInfo) i32 {
-        return raw.skc_gr_yuva_backend_texture_info_texture_origin(self.ptr);
+    pub fn textureOrigin(self: *const GrYuvaBackendTextureInfo) SurfaceOrigin {
+        return @enumFromInt(raw.skc_gr_yuva_backend_texture_info_texture_origin(self.ptr));
     }
     pub fn planeFormat(self: *const GrYuvaBackendTextureInfo, plane: i32) ?GrBackendFormat {
         var out = GrBackendFormat.init() orelse return null;
@@ -7089,14 +7451,14 @@ pub const GrYuvaBackendTextures = struct {
     pub fn init(
         yuva_info: *const YuvaInfo,
         textures: *const [4]?*const GrBackendTexture,
-        texture_origin: i32,
+        texture_origin: SurfaceOrigin,
     ) ?GrYuvaBackendTextures {
         var arr: [4]?*const raw.skc_gr_backend_texture_t = .{ null, null, null, null };
         var i: usize = 0;
         while (i < 4) : (i += 1) {
             arr[i] = if (textures[i]) |t| t.ptr else null;
         }
-        const p = raw.skc_gr_yuva_backend_textures_create(yuva_info.ptr, @ptrCast(&arr), texture_origin) orelse return null;
+        const p = raw.skc_gr_yuva_backend_textures_create(yuva_info.ptr, @ptrCast(&arr), enumToI32(texture_origin)) orelse return null;
         return .{ .ptr = p };
     }
     pub fn deinit(self: *GrYuvaBackendTextures) void {
@@ -7109,8 +7471,8 @@ pub const GrYuvaBackendTextures = struct {
     pub fn numPlanes(self: *const GrYuvaBackendTextures) i32 {
         return raw.skc_gr_yuva_backend_textures_num_planes(self.ptr);
     }
-    pub fn textureOrigin(self: *const GrYuvaBackendTextures) i32 {
-        return raw.skc_gr_yuva_backend_textures_texture_origin(self.ptr);
+    pub fn textureOrigin(self: *const GrYuvaBackendTextures) SurfaceOrigin {
+        return @enumFromInt(raw.skc_gr_yuva_backend_textures_texture_origin(self.ptr));
     }
     pub fn texture(self: *const GrYuvaBackendTextures, plane: i32) ?GrBackendTexture {
         var out = GrBackendTexture.init() orelse return null;
@@ -7398,8 +7760,8 @@ pub const GraphiteContext = struct {
         src: *const Image,
         dst_info: *const ImageInfo,
         src_rect: *const IRect,
-        rescale_gamma: i32,
-        rescale_mode: i32,
+        rescale_gamma: RescaleGamma,
+        rescale_mode: RescaleMode,
         callback: raw.skc_async_read_result_proc,
         user_context: ?*anyopaque,
     ) void {
@@ -7408,8 +7770,8 @@ pub const GraphiteContext = struct {
             src.ptr,
             &dst_info.value,
             &src_rect.value,
-            rescale_gamma,
-            rescale_mode,
+            enumToI32(rescale_gamma),
+            enumToI32(rescale_mode),
             callback,
             user_context,
         );
@@ -7419,8 +7781,8 @@ pub const GraphiteContext = struct {
         src: *const Surface,
         dst_info: *const ImageInfo,
         src_rect: *const IRect,
-        rescale_gamma: i32,
-        rescale_mode: i32,
+        rescale_gamma: RescaleGamma,
+        rescale_mode: RescaleMode,
         callback: raw.skc_async_read_result_proc,
         user_context: ?*anyopaque,
     ) void {
@@ -7429,8 +7791,8 @@ pub const GraphiteContext = struct {
             src.ptr,
             &dst_info.value,
             &src_rect.value,
-            rescale_gamma,
-            rescale_mode,
+            enumToI32(rescale_gamma),
+            enumToI32(rescale_mode),
             callback,
             user_context,
         );
@@ -7438,24 +7800,24 @@ pub const GraphiteContext = struct {
     pub fn asyncRescaleAndReadPixelsYuv420Image(
         self: *GraphiteContext,
         src: *const Image,
-        yuv_color_space: i32,
+        yuv_color_space: YuvColorSpace,
         dst_color_space: ?*const ColorSpace,
         src_rect: *const IRect,
         dst_size: raw.skc_ipoint_t,
-        rescale_gamma: i32,
-        rescale_mode: i32,
+        rescale_gamma: RescaleGamma,
+        rescale_mode: RescaleMode,
         callback: raw.skc_async_read_result_proc,
         user_context: ?*anyopaque,
     ) void {
         raw.skc_graphite_context_async_rescale_and_read_pixels_yuv420_image(
             self.ptr,
             src.ptr,
-            yuv_color_space,
+            enumToI32(yuv_color_space),
             if (dst_color_space) |v| v.ptr else null,
             &src_rect.value,
             dst_size,
-            rescale_gamma,
-            rescale_mode,
+            enumToI32(rescale_gamma),
+            enumToI32(rescale_mode),
             callback,
             user_context,
         );
@@ -7463,24 +7825,24 @@ pub const GraphiteContext = struct {
     pub fn asyncRescaleAndReadPixelsYuv420Surface(
         self: *GraphiteContext,
         src: *const Surface,
-        yuv_color_space: i32,
+        yuv_color_space: YuvColorSpace,
         dst_color_space: ?*const ColorSpace,
         src_rect: *const IRect,
         dst_size: raw.skc_ipoint_t,
-        rescale_gamma: i32,
-        rescale_mode: i32,
+        rescale_gamma: RescaleGamma,
+        rescale_mode: RescaleMode,
         callback: raw.skc_async_read_result_proc,
         user_context: ?*anyopaque,
     ) void {
         raw.skc_graphite_context_async_rescale_and_read_pixels_yuv420_surface(
             self.ptr,
             src.ptr,
-            yuv_color_space,
+            enumToI32(yuv_color_space),
             if (dst_color_space) |v| v.ptr else null,
             &src_rect.value,
             dst_size,
-            rescale_gamma,
-            rescale_mode,
+            enumToI32(rescale_gamma),
+            enumToI32(rescale_mode),
             callback,
             user_context,
         );
@@ -7925,8 +8287,8 @@ pub const GraphitePrecompileBlender = struct {
         const p = raw.skc_graphite_precompile_blender_arithmetic() orelse return null;
         return .{ .ptr = p };
     }
-    pub fn mode(blend_mode: i32) ?GraphitePrecompileBlender {
-        const p = raw.skc_graphite_precompile_blender_mode(blend_mode) orelse return null;
+    pub fn mode(blend_mode: BlendMode) ?GraphitePrecompileBlender {
+        const p = raw.skc_graphite_precompile_blender_mode(enumToI32(blend_mode)) orelse return null;
         return .{ .ptr = p };
     }
 };
@@ -7987,10 +8349,13 @@ pub const GraphitePrecompileColorFilter = struct {
         ) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn blendModes(blend_modes: []const i32) ?GraphitePrecompileColorFilter {
+    pub fn blendModes(blend_modes: []const BlendMode) ?GraphitePrecompileColorFilter {
+        var raw_modes = std.ArrayList(i32).empty;
+        defer raw_modes.deinit(std.heap.page_allocator);
+        for (blend_modes) |mode| raw_modes.append(std.heap.page_allocator, enumToI32(mode)) catch return null;
         const p = raw.skc_graphite_precompile_color_filter_blend_modes(
-            if (blend_modes.len == 0) null else blend_modes.ptr,
-            @intCast(blend_modes.len),
+            if (raw_modes.items.len == 0) null else raw_modes.items.ptr,
+            @intCast(raw_modes.items.len),
         ) orelse return null;
         return .{ .ptr = p };
     }
@@ -8081,19 +8446,22 @@ pub const GraphitePrecompileShader = struct {
         return .{ .ptr = p };
     }
     pub fn blendModes(
-        blend_modes: []const i32,
+        blend_modes: []const BlendMode,
         dsts: []const *const GraphitePrecompileShader,
         srcs: []const *const GraphitePrecompileShader,
     ) ?GraphitePrecompileShader {
+        var raw_modes = std.ArrayList(i32).empty;
+        defer raw_modes.deinit(std.heap.page_allocator);
         var dst_raw = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).empty;
         defer dst_raw.deinit(std.heap.page_allocator);
         var src_raw = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).empty;
         defer src_raw.deinit(std.heap.page_allocator);
+        for (blend_modes) |mode| raw_modes.append(std.heap.page_allocator, enumToI32(mode)) catch return null;
         for (dsts) |v| dst_raw.append(std.heap.page_allocator, v.ptr) catch return null;
         for (srcs) |v| src_raw.append(std.heap.page_allocator, v.ptr) catch return null;
         const p = raw.skc_graphite_precompile_shader_blend_modes(
-            if (blend_modes.len == 0) null else blend_modes.ptr,
-            @intCast(blend_modes.len),
+            if (raw_modes.items.len == 0) null else raw_modes.items.ptr,
+            @intCast(raw_modes.items.len),
             if (dst_raw.items.len == 0) null else @ptrCast(dst_raw.items.ptr),
             @intCast(dst_raw.items.len),
             if (src_raw.items.len == 0) null else @ptrCast(src_raw.items.ptr),
@@ -8135,44 +8503,53 @@ pub const GraphitePrecompileShader = struct {
         ) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn image(shader_flags: u16, image_infos: []const ImageInfo, color_spaces: []const ?*const ColorSpace, tile_modes: []const i32) ?GraphitePrecompileShader {
+    pub fn image(shader_flags: u16, image_infos: []const ImageInfo, color_spaces: []const ?*const ColorSpace, tile_modes: []const TileMode) ?GraphitePrecompileShader {
         var cs_raw = std.ArrayList(?*const raw.skc_color_space_t).empty;
         defer cs_raw.deinit(std.heap.page_allocator);
+        var raw_modes = std.ArrayList(i32).empty;
+        defer raw_modes.deinit(std.heap.page_allocator);
         for (color_spaces) |v| cs_raw.append(std.heap.page_allocator, if (v) |cs| cs.ptr else null) catch return null;
+        for (tile_modes) |mode| raw_modes.append(std.heap.page_allocator, enumToI32(mode)) catch return null;
         const p = raw.skc_graphite_precompile_shader_image(
             shader_flags,
             if (image_infos.len == 0) null else @ptrCast(image_infos.ptr),
             if (cs_raw.items.len == 0) null else @ptrCast(cs_raw.items.ptr),
             @intCast(cs_raw.items.len),
-            if (tile_modes.len == 0) null else tile_modes.ptr,
-            @intCast(tile_modes.len),
+            if (raw_modes.items.len == 0) null else raw_modes.items.ptr,
+            @intCast(raw_modes.items.len),
         ) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn imageDeprecated(image_infos: []const ImageInfo, color_spaces: []const ?*const ColorSpace, tile_modes: []const i32) ?GraphitePrecompileShader {
+    pub fn imageDeprecated(image_infos: []const ImageInfo, color_spaces: []const ?*const ColorSpace, tile_modes: []const TileMode) ?GraphitePrecompileShader {
         var cs_raw = std.ArrayList(?*const raw.skc_color_space_t).empty;
         defer cs_raw.deinit(std.heap.page_allocator);
+        var raw_modes = std.ArrayList(i32).empty;
+        defer raw_modes.deinit(std.heap.page_allocator);
         for (color_spaces) |v| cs_raw.append(std.heap.page_allocator, if (v) |cs| cs.ptr else null) catch return null;
+        for (tile_modes) |mode| raw_modes.append(std.heap.page_allocator, enumToI32(mode)) catch return null;
         const p = raw.skc_graphite_precompile_shader_image_deprecated(
             if (image_infos.len == 0) null else @ptrCast(image_infos.ptr),
             if (cs_raw.items.len == 0) null else @ptrCast(cs_raw.items.ptr),
             @intCast(cs_raw.items.len),
-            if (tile_modes.len == 0) null else tile_modes.ptr,
-            @intCast(tile_modes.len),
+            if (raw_modes.items.len == 0) null else raw_modes.items.ptr,
+            @intCast(raw_modes.items.len),
         ) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn rawImage(shader_flags: u16, image_infos: []const ImageInfo, color_spaces: []const ?*const ColorSpace, tile_modes: []const i32) ?GraphitePrecompileShader {
+    pub fn rawImage(shader_flags: u16, image_infos: []const ImageInfo, color_spaces: []const ?*const ColorSpace, tile_modes: []const TileMode) ?GraphitePrecompileShader {
         var cs_raw = std.ArrayList(?*const raw.skc_color_space_t).empty;
         defer cs_raw.deinit(std.heap.page_allocator);
+        var raw_modes = std.ArrayList(i32).empty;
+        defer raw_modes.deinit(std.heap.page_allocator);
         for (color_spaces) |v| cs_raw.append(std.heap.page_allocator, if (v) |cs| cs.ptr else null) catch return null;
+        for (tile_modes) |mode| raw_modes.append(std.heap.page_allocator, enumToI32(mode)) catch return null;
         const p = raw.skc_graphite_precompile_shader_raw_image(
             shader_flags,
             if (image_infos.len == 0) null else @ptrCast(image_infos.ptr),
             if (cs_raw.items.len == 0) null else @ptrCast(cs_raw.items.ptr),
             @intCast(cs_raw.items.len),
-            if (tile_modes.len == 0) null else tile_modes.ptr,
-            @intCast(tile_modes.len),
+            if (raw_modes.items.len == 0) null else raw_modes.items.ptr,
+            @intCast(raw_modes.items.len),
         ) orelse return null;
         return .{ .ptr = p };
     }
@@ -8289,19 +8666,22 @@ pub const GraphitePrecompileShader = struct {
         shader_flags: u16,
         image_infos: []const ImageInfo,
         color_spaces: []const ?*const ColorSpace,
-        tile_modes: []const i32,
+        tile_modes: []const TileMode,
     ) ?GraphitePrecompileShader {
         var cs_raw = std.ArrayList(?*const raw.skc_color_space_t).empty;
         defer cs_raw.deinit(std.heap.page_allocator);
+        var raw_modes = std.ArrayList(i32).empty;
+        defer raw_modes.deinit(std.heap.page_allocator);
         for (color_spaces) |v| cs_raw.append(std.heap.page_allocator, if (v) |cs| cs.ptr else null) catch return null;
+        for (tile_modes) |mode| raw_modes.append(std.heap.page_allocator, enumToI32(mode)) catch return null;
         const p = raw.skc_graphite_precompile_shader_vulkan_ycbcr_image(
             vk_ycbcr_conversion_info,
             shader_flags,
             if (image_infos.len == 0) null else @ptrCast(image_infos.ptr),
             if (cs_raw.items.len == 0) null else @ptrCast(cs_raw.items.ptr),
             @intCast(cs_raw.items.len),
-            if (tile_modes.len == 0) null else tile_modes.ptr,
-            @intCast(tile_modes.len),
+            if (raw_modes.items.len == 0) null else raw_modes.items.ptr,
+            @intCast(raw_modes.items.len),
         ) orelse return null;
         return .{ .ptr = p };
     }
@@ -8325,8 +8705,8 @@ pub const GraphitePrecompileImageFilter = struct {
         const p = raw.skc_graphite_precompile_image_filter_arithmetic(if (background) |v| v.ptr else null, if (foreground) |v| v.ptr else null) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn blendMode(blend_mode: i32, background: ?*const GraphitePrecompileImageFilter, foreground: ?*const GraphitePrecompileImageFilter) ?GraphitePrecompileImageFilter {
-        const p = raw.skc_graphite_precompile_image_filter_blend_mode(blend_mode, if (background) |v| v.ptr else null, if (foreground) |v| v.ptr else null) orelse return null;
+    pub fn blendMode(blend_mode: BlendMode, background: ?*const GraphitePrecompileImageFilter, foreground: ?*const GraphitePrecompileImageFilter) ?GraphitePrecompileImageFilter {
+        const p = raw.skc_graphite_precompile_image_filter_blend_mode(enumToI32(blend_mode), if (background) |v| v.ptr else null, if (foreground) |v| v.ptr else null) orelse return null;
         return .{ .ptr = p };
     }
     pub fn blendBlender(
@@ -8449,8 +8829,11 @@ pub const GraphitePaintOptions = struct {
         for (color_filters) |v| raw_f.append(std.heap.page_allocator, v.ptr) catch return;
         raw.skc_graphite_paint_options_set_color_filters(self.ptr, if (raw_f.items.len == 0) null else @ptrCast(raw_f.items.ptr), @intCast(raw_f.items.len));
     }
-    pub fn setBlendModes(self: *GraphitePaintOptions, blend_modes: []const i32) void {
-        raw.skc_graphite_paint_options_set_blend_modes(self.ptr, if (blend_modes.len == 0) null else blend_modes.ptr, @intCast(blend_modes.len));
+    pub fn setBlendModes(self: *GraphitePaintOptions, blend_modes: []const BlendMode) void {
+        var raw_modes = std.ArrayList(i32).empty;
+        defer raw_modes.deinit(std.heap.page_allocator);
+        for (blend_modes) |mode| raw_modes.append(std.heap.page_allocator, enumToI32(mode)) catch return;
+        raw.skc_graphite_paint_options_set_blend_modes(self.ptr, if (raw_modes.items.len == 0) null else raw_modes.items.ptr, @intCast(raw_modes.items.len));
     }
     pub fn setBlenders(self: *GraphitePaintOptions, blenders: []const *const GraphitePrecompileBlender) void {
         var raw_b = std.ArrayList(*const raw.skc_graphite_precompile_blender_t).empty;
@@ -8492,10 +8875,10 @@ pub const GraphiteImage = struct {
     pub fn wrapTexture(
         recorder: ?*anyopaque,
         backend_texture: *const GraphiteBackendTexture,
-        color_type: i32,
-        alpha_type: i32,
+        color_type: ColorType,
+        alpha_type: AlphaType,
         color_space: ?*const ColorSpace,
-        origin: i32,
+        origin: SurfaceOrigin,
         generate_mipmaps_from_base: bool,
         release_proc: GrTextureReleaseProc,
         user_context: ?*anyopaque,
@@ -8504,10 +8887,10 @@ pub const GraphiteImage = struct {
         const p = raw.skc_graphite_image_wrap_texture(
             recorder,
             backend_texture.ptr,
-            color_type,
-            alpha_type,
+            enumToI32(color_type),
+            enumToI32(alpha_type),
             if (color_space) |cs| cs.ptr else null,
-            origin,
+            enumToI32(origin),
             generate_mipmaps_from_base,
             release_proc,
             user_context,
@@ -8519,10 +8902,10 @@ pub const GraphiteImage = struct {
     pub fn wrapTextureTyped(
         recorder: ?*anyopaque,
         backend_texture: *const GraphiteBackendTexture,
-        color_type: i32,
-        alpha_type: i32,
+        color_type: ColorType,
+        alpha_type: AlphaType,
         color_space: ?*const ColorSpace,
-        origin: i32,
+        origin: SurfaceOrigin,
         generate_mipmaps_from_base: bool,
         release_proc: GrTextureReleaseProc,
         user_context: ?*anyopaque,
@@ -8532,10 +8915,10 @@ pub const GraphiteImage = struct {
         const p = raw.skc_graphite_image_wrap_texture_typed(
             r,
             backend_texture.ptr,
-            color_type,
-            alpha_type,
+            enumToI32(color_type),
+            enumToI32(alpha_type),
             if (color_space) |cs| cs.ptr else null,
-            origin,
+            enumToI32(origin),
             generate_mipmaps_from_base,
             release_proc,
             user_context,
@@ -8743,10 +9126,10 @@ pub const GraphiteImage = struct {
         w: i32,
         h: i32,
         texture_info: *const GraphiteTextureInfo,
-        color_type: i32,
-        alpha_type: i32,
+        color_type: ColorType,
+        alpha_type: AlphaType,
         color_space: ?*const ColorSpace,
-        origin: i32,
+        origin: SurfaceOrigin,
         is_volatile: bool,
         fulfill_proc: GraphitePromiseTextureFulfillProc,
         image_release_proc: GraphitePromiseImageReleaseProc,
@@ -8759,10 +9142,10 @@ pub const GraphiteImage = struct {
             w,
             h,
             texture_info.ptr,
-            color_type,
-            alpha_type,
+            enumToI32(color_type),
+            enumToI32(alpha_type),
             if (color_space) |cs| cs.ptr else null,
-            origin,
+            enumToI32(origin),
             is_volatile,
             fulfill_proc,
             image_release_proc,
@@ -8778,10 +9161,10 @@ pub const GraphiteImage = struct {
         w: i32,
         h: i32,
         texture_info: *const GraphiteTextureInfo,
-        color_type: i32,
-        alpha_type: i32,
+        color_type: ColorType,
+        alpha_type: AlphaType,
         color_space: ?*const ColorSpace,
-        origin: i32,
+        origin: SurfaceOrigin,
         is_volatile: bool,
         fulfill_proc: GraphitePromiseTextureFulfillProc,
         image_release_proc: GraphitePromiseImageReleaseProc,
@@ -8795,10 +9178,10 @@ pub const GraphiteImage = struct {
             w,
             h,
             texture_info.ptr,
-            color_type,
-            alpha_type,
+            enumToI32(color_type),
+            enumToI32(alpha_type),
             if (color_space) |cs| cs.ptr else null,
-            origin,
+            enumToI32(origin),
             is_volatile,
             fulfill_proc,
             image_release_proc,
@@ -8921,7 +9304,7 @@ pub const GraphiteSurface = struct {
     pub fn wrapBackendTextureWithColorType(
         recorder: ?*anyopaque,
         backend_texture: *const GraphiteBackendTexture,
-        color_type: i32,
+        color_type: ColorType,
         color_space: ?*const ColorSpace,
         surface_props: ?*const SurfaceProps,
         release_proc: GrTextureReleaseProc,
@@ -8931,7 +9314,7 @@ pub const GraphiteSurface = struct {
         const p = raw.skc_graphite_surface_wrap_backend_texture_with_color_type(
             recorder,
             backend_texture.ptr,
-            color_type,
+            enumToI32(color_type),
             if (color_space) |cs| cs.ptr else null,
             if (surface_props) |sp| &sp.value else null,
             release_proc,
@@ -8944,7 +9327,7 @@ pub const GraphiteSurface = struct {
     pub fn wrapBackendTextureWithColorTypeTyped(
         recorder: ?*anyopaque,
         backend_texture: *const GraphiteBackendTexture,
-        color_type: i32,
+        color_type: ColorType,
         color_space: ?*const ColorSpace,
         surface_props: ?*const SurfaceProps,
         release_proc: GrTextureReleaseProc,
@@ -8955,7 +9338,7 @@ pub const GraphiteSurface = struct {
         const p = raw.skc_graphite_surface_wrap_backend_texture_with_color_type_typed(
             r,
             backend_texture.ptr,
-            color_type,
+            enumToI32(color_type),
             if (color_space) |cs| cs.ptr else null,
             if (surface_props) |sp| &sp.value else null,
             release_proc,
@@ -9033,13 +9416,13 @@ pub const GraphiteSurface = struct {
 pub const SurfaceProps = struct {
     value: raw.skc_surface_props_t,
 
-    pub fn init(flags: u32, pixel_geometry: i32) SurfaceProps {
-        return .{ .value = raw.skc_surface_props_make(flags, pixel_geometry) };
+    pub fn init(flags: u32, pixel_geometry: PixelGeometry) SurfaceProps {
+        return .{ .value = raw.skc_surface_props_make(flags, enumToI32(pixel_geometry)) };
     }
 
-    pub fn initEx(flags: u32, pixel_geometry: i32, text_contrast: f32, text_gamma: f32) SurfaceProps {
+    pub fn initEx(flags: u32, pixel_geometry: PixelGeometry, text_contrast: f32, text_gamma: f32) SurfaceProps {
         return .{
-            .value = raw.skc_surface_props_make_ex(flags, pixel_geometry, text_contrast, text_gamma),
+            .value = raw.skc_surface_props_make_ex(flags, enumToI32(pixel_geometry), text_contrast, text_gamma),
         };
     }
 
@@ -9467,13 +9850,6 @@ pub const CustomTypefaceBuilder = struct {
     }
 };
 
-pub const TextEncoding = enum(i32) {
-    utf8 = 0,
-    utf16 = 1,
-    utf32 = 2,
-    glyph_id = 3,
-};
-
 pub const TextAlign = enum(i32) {
     left = 0,
     center = 1,
@@ -9833,12 +10209,12 @@ pub const Font = struct {
         raw.skc_font_set_baseline_snap(self.ptr, value);
     }
 
-    pub fn edging(self: *const Font) i32 {
-        return raw.skc_font_get_edging(self.ptr);
+    pub fn edging(self: *const Font) FontEdging {
+        return @enumFromInt(raw.skc_font_get_edging(self.ptr));
     }
 
-    pub fn setEdging(self: *Font, value: i32) void {
-        raw.skc_font_set_edging(self.ptr, value);
+    pub fn setEdging(self: *Font, value: FontEdging) void {
+        raw.skc_font_set_edging(self.ptr, enumToI32(value));
     }
 
     pub fn measureText(
@@ -9852,7 +10228,7 @@ pub const Font = struct {
             self.ptr,
             if (text.len == 0) null else @ptrCast(text.ptr),
             text.len,
-            @intFromEnum(encoding),
+            enumToI32(encoding),
             if (bounds != null) &out_bounds else null,
         );
         if (bounds) |b| {
@@ -9870,7 +10246,7 @@ pub const Font = struct {
             self.ptr,
             if (text.len == 0) null else @ptrCast(text.ptr),
             text.len,
-            @intFromEnum(encoding),
+            enumToI32(encoding),
         );
     }
 
@@ -9888,7 +10264,7 @@ pub const Font = struct {
             self.ptr,
             if (text.len == 0) null else @ptrCast(text.ptr),
             text.len,
-            @intFromEnum(encoding),
+            enumToI32(encoding),
             if (glyphs.len == 0) null else glyphs.ptr,
             glyphs.len,
         );
@@ -9992,7 +10368,7 @@ pub const TextUtils = struct {
             canvas.ptr,
             if (text.len == 0) null else @ptrCast(text.ptr),
             text.len,
-            @intFromEnum(encoding),
+            enumToI32(encoding),
             x,
             y,
             font.ptr,
@@ -10032,7 +10408,7 @@ pub const TextUtils = struct {
         return raw.skc_text_utils_get_path(
             if (text.len == 0) null else @ptrCast(text.ptr),
             text.len,
-            @intFromEnum(encoding),
+            enumToI32(encoding),
             x,
             y,
             font.ptr,
@@ -10116,13 +10492,13 @@ pub const TextBlob = struct {
             if (text.len == 0) null else @ptrCast(text.ptr),
             text.len,
             font.ptr,
-            @intFromEnum(encoding),
+            enumToI32(encoding),
         ) orelse return null;
         return .{ .ptr = p };
     }
 
     pub fn makeFromStringZ(text: [:0]const u8, font: *const Font, encoding: TextEncoding) ?TextBlob {
-        const p = raw.skc_text_blob_make_from_string(text.ptr, font.ptr, @intFromEnum(encoding)) orelse return null;
+        const p = raw.skc_text_blob_make_from_string(text.ptr, font.ptr, enumToI32(encoding)) orelse return null;
         return .{ .ptr = p };
     }
 
@@ -10139,7 +10515,7 @@ pub const TextBlob = struct {
             if (xpos.len == 0) null else xpos.ptr,
             const_y,
             font.ptr,
-            @intFromEnum(encoding),
+            enumToI32(encoding),
         ) orelse return null;
         return .{ .ptr = p };
     }
@@ -10155,7 +10531,7 @@ pub const TextBlob = struct {
             text.len,
             if (pos.len == 0) null else @ptrCast(pos.ptr),
             font.ptr,
-            @intFromEnum(encoding),
+            enumToI32(encoding),
         ) orelse return null;
         return .{ .ptr = p };
     }
@@ -10171,7 +10547,7 @@ pub const TextBlob = struct {
             text.len,
             if (xform.len == 0) null else @ptrCast(xform.ptr),
             font.ptr,
-            @intFromEnum(encoding),
+            enumToI32(encoding),
         ) orelse return null;
         return .{ .ptr = p };
     }
@@ -10508,7 +10884,7 @@ pub const Mesh = struct {
 
     pub fn make(
         spec: *MeshSpecification,
-        mode: i32,
+        mode: VertexMode,
         vertex_buffer: *MeshVertexBuffer,
         vertex_count: usize,
         vertex_offset: usize,
@@ -10516,7 +10892,7 @@ pub const Mesh = struct {
     ) ?Mesh {
         const p = raw.skc_mesh_make(
             spec.ptr,
-            mode,
+            enumToI32(mode),
             vertex_buffer.ptr,
             vertex_count,
             vertex_offset,
@@ -10527,7 +10903,7 @@ pub const Mesh = struct {
 
     pub fn makeIndexed(
         spec: *MeshSpecification,
-        mode: i32,
+        mode: VertexMode,
         vertex_buffer: *MeshVertexBuffer,
         vertex_count: usize,
         vertex_offset: usize,
@@ -10538,7 +10914,7 @@ pub const Mesh = struct {
     ) ?Mesh {
         const p = raw.skc_mesh_make_indexed(
             spec.ptr,
-            mode,
+            enumToI32(mode),
             vertex_buffer.ptr,
             vertex_count,
             vertex_offset,
@@ -10748,14 +11124,14 @@ pub const Vertices = struct {
     ptr: *raw.skc_vertices_t,
 
     pub fn makeCopy(
-        mode: i32,
+        mode: VertexMode,
         positions: []const Point,
         texs: ?[]const Point,
         colors: ?[]const Color,
         indices: ?[]const u16,
     ) ?Vertices {
         const p = raw.skc_vertices_make_copy(
-            mode,
+            enumToI32(mode),
             @intCast(positions.len),
             if (positions.len == 0) null else @ptrCast(positions.ptr),
             if (texs) |t| if (t.len == 0) null else @ptrCast(t.ptr) else null,
@@ -10794,8 +11170,8 @@ pub const Vertices = struct {
 pub const VerticesBuilder = struct {
     ptr: *raw.skc_vertices_builder_t,
 
-    pub fn init(mode: i32, vertex_count: i32, index_count: i32, flags: u32) ?VerticesBuilder {
-        const p = raw.skc_vertices_builder_create(mode, vertex_count, index_count, flags) orelse return null;
+    pub fn init(mode: VertexMode, vertex_count: i32, index_count: i32, flags: u32) ?VerticesBuilder {
+        const p = raw.skc_vertices_builder_create(enumToI32(mode), vertex_count, index_count, flags) orelse return null;
         return .{ .ptr = p };
     }
 
@@ -10929,12 +11305,12 @@ pub const Region = struct {
         raw.skc_region_translate(self.ptr, dx, dy, out_region.ptr);
     }
 
-    pub fn opRect(self: *Region, rect: *const IRect, op: i32) bool {
-        return raw.skc_region_op_rect(self.ptr, &rect.value, op);
+    pub fn opRect(self: *Region, rect: *const IRect, op: RegionOp) bool {
+        return raw.skc_region_op_rect(self.ptr, &rect.value, enumToI32(op));
     }
 
-    pub fn opRegion(self: *Region, other: *const Region, op: i32) bool {
-        return raw.skc_region_op_region(self.ptr, other.ptr, op);
+    pub fn opRegion(self: *Region, other: *const Region, op: RegionOp) bool {
+        return raw.skc_region_op_region(self.ptr, other.ptr, enumToI32(op));
     }
 };
 
@@ -11142,7 +11518,7 @@ pub const ContourMeasureIter = struct {
 };
 
 pub const PathIterRec = struct {
-    verb: i32,
+    verb: PathVerb,
     points: [4]Point,
     point_count: i32,
     conic_weight: f32,
@@ -11170,7 +11546,7 @@ pub const PathIter = struct {
             return null;
         }
         return .{
-            .verb = verb,
+            .verb = @enumFromInt(verb),
             .points = .{
                 .{ .x = out_points[0].x, .y = out_points[0].y },
                 .{ .x = out_points[1].x, .y = out_points[1].y },
@@ -11184,7 +11560,7 @@ pub const PathIter = struct {
 };
 
 pub const PathLegacyIterRec = struct {
-    verb: i32,
+    verb: PathVerb,
     points: [4]Point,
     point_count: i32,
 };
@@ -11214,7 +11590,7 @@ pub const PathLegacyIter = struct {
             return null;
         }
         return .{
-            .verb = verb,
+            .verb = @enumFromInt(verb),
             .points = .{
                 .{ .x = out_points[0].x, .y = out_points[0].y },
                 .{ .x = out_points[1].x, .y = out_points[1].y },
@@ -11263,7 +11639,7 @@ pub const PathRawIter = struct {
             return null;
         }
         return .{
-            .verb = verb,
+            .verb = @enumFromInt(verb),
             .points = .{
                 .{ .x = out_points[0].x, .y = out_points[0].y },
                 .{ .x = out_points[1].x, .y = out_points[1].y },
@@ -11274,8 +11650,8 @@ pub const PathRawIter = struct {
         };
     }
 
-    pub fn peek(self: *const PathRawIter) i32 {
-        return raw.skc_path_raw_iter_peek(self.ptr);
+    pub fn peek(self: *const PathRawIter) PathVerb {
+        return @enumFromInt(raw.skc_path_raw_iter_peek(self.ptr));
     }
 
     pub fn conicWeight(self: *const PathRawIter) f32 {
