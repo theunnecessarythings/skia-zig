@@ -29,13 +29,13 @@ pub fn draw(
     canvas.clear(0xFF0E141B);
 
     paint.setAntiAlias(true);
-    paint.setStyle(0);
+    paint.setStyle(.fill);
     paint.setColor(0xFF182635);
     var panel = skia.Rect.xywh(24.0, 24.0, @as(f32, @floatFromInt(width - 48)), @as(f32, @floatFromInt(height - 48)));
     canvas.drawRect(&panel, paint);
 
     var clip = skia.Rect.xywh(40.0, 40.0, @as(f32, @floatFromInt(width - 80)), @as(f32, @floatFromInt(height - 80)));
-    canvas.clipRect(&clip, 1, true);
+    canvas.clipRect(&clip, .SKC_CLIP_OP_INTERSECT, true);
 
     if (skia.PathBuilder.init()) |pb_val| {
         var pb = pb_val;
@@ -60,10 +60,10 @@ pub fn draw(
             defer path.deinit();
 
             paint.setColor(0xFF31D27C);
-            paint.setStyle(0);
+            paint.setStyle(.fill);
             canvas.drawPath(&path, paint);
 
-            paint.setStyle(1);
+            paint.setStyle(.stroke);
             paint.setStrokeWidth(3.0);
             paint.setColor(0xFFE6FF78);
             canvas.drawPath(&path, paint);
@@ -73,12 +73,12 @@ pub fn draw(
     if (checker) |img| {
         var src = skia.Rect.xywh(0.0, 0.0, 64.0, 64.0);
         var dst = skia.Rect.xywh(56.0, @as(f32, @floatFromInt(height)) - 184.0, 128.0, 128.0);
-        paint.setStyle(0);
+        paint.setStyle(.fill);
         canvas.drawImageRect(img, &src, &dst, paint);
 
         var nine_center = skia.IRect.xywh(16, 16, 32, 32);
         var nine_dst = skia.Rect.xywh(208.0, @as(f32, @floatFromInt(height)) - 184.0, 168.0, 128.0);
-        canvas.drawImageNine(img, &nine_center, &nine_dst, @intCast(skia.c_api.SKC_FILTER_MODE_LINEAR), paint);
+        canvas.drawImageNine(img, &nine_center, &nine_dst, .SKC_FILTER_MODE_LINEAR, paint);
 
         var xforms = [_]skia.RSXform{
             skia.RSXform.fromRadians(1.0, t_seconds * 0.8, 470.0, @as(f32, @floatFromInt(height)) - 120.0, 32.0, 32.0),
@@ -89,15 +89,15 @@ pub fn draw(
             skia.Rect.xywh(0.0, 0.0, 64.0, 64.0),
         };
         var sampling = skia.SamplingOptions.init(
-            @intCast(skia.c_api.SKC_FILTER_MODE_LINEAR),
-            @intCast(skia.c_api.SKC_MIPMAP_MODE_NONE),
+            .SKC_FILTER_MODE_LINEAR,
+            .SKC_MIPMAP_MODE_NONE,
         );
         canvas.drawAtlas(
             img,
             xforms[0..],
             tex[0..],
             null,
-            @intCast(skia.c_api.SKC_BLEND_MODE_SRC_OVER),
+            .SKC_BLEND_MODE_SRC_OVER,
             &sampling,
             null,
             paint,

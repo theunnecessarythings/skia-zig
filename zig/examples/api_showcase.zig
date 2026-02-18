@@ -17,7 +17,7 @@ pub fn main() !void {
     paint.setColor(0xFF1E2A36);
     paint.setDither(true);
     paint.setAlphaF(0.95);
-    paint.setStyle(0);
+    paint.setStyle(.fill);
 
     canvas.clear(0xFF0E141B);
     var panel = skia.Rect.xywh(20, 20, 280, 200);
@@ -40,7 +40,7 @@ pub fn main() !void {
     paint.setColor(0xFF4CC2FF);
     canvas.drawPath(&path, &paint);
 
-    paint.setStyle(1);
+    paint.setStyle(.stroke);
     paint.setStrokeWidth(2.0);
     paint.setColor(0xFFE6FF78);
     canvas.drawPath(&path, &paint);
@@ -80,7 +80,7 @@ pub fn main() !void {
     var f = skia.Font.init() orelse return error.MakeFontFailed;
     defer f.deinit();
     f.setSize(20);
-    _ = f.countText("Skia Zig", .utf8);
+    _ = f.countText("Skia Zig", .SKC_TEXT_ENCODING_UTF8);
     const unicodes = [_]i32{ 'S', 'k', 'i', 'a' };
     var glyphs: [unicodes.len]u16 = undefined;
     f.unicharsToGlyphs(unicodes[0..], glyphs[0..]);

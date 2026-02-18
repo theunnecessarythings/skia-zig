@@ -5215,8 +5215,8 @@ pub const Flattenable = struct {
         self.* = undefined;
     }
 
-    pub fn flattenableType(self: *const Flattenable) i32 {
-        return raw.skc_flattenable_get_type(self.ptr);
+    pub fn flattenableType(self: *const Flattenable) FlattenableType {
+        return @enumFromInt(raw.skc_flattenable_get_type(self.ptr));
     }
 
     pub fn typeNameZ(self: *const Flattenable) ?[*:0]const u8 {

@@ -7,9 +7,6 @@ const c = @cImport({
     @cInclude("SDL2/SDL_opengl.h");
 });
 
-const SKC_COLOR_TYPE_RGBA_8888: i32 = @intCast(skia.c_api.SKC_COLOR_TYPE_RGBA_8888);
-const SKC_SURFACE_ORIGIN_BOTTOM_LEFT: i32 = 1;
-
 fn sdlGlGetProc(_: ?*anyopaque, name: [*c]const u8) callconv(.c) ?*anyopaque {
     return @ptrCast(c.SDL_GL_GetProcAddress(name));
 }
@@ -123,8 +120,8 @@ pub fn main() !void {
         var surface = skia.Surface.ganeshWrapBackendRenderTarget(
             &rec_ctx,
             &rt,
-            SKC_SURFACE_ORIGIN_BOTTOM_LEFT,
-            SKC_COLOR_TYPE_RGBA_8888,
+            .bottom_left,
+            .SKC_COLOR_TYPE_RGBA_8888,
             null,
             null,
             null,
