@@ -8,17 +8,26 @@
 #include "skia/c/svg.h"
 
 #include "include/android/SkAnimatedImage.h"
+#include "include/android/AHardwareBufferUtils.h"
+#include "include/android/GrAHardwareBufferUtils.h"
+#include "include/android/SkAndroidFrameworkUtils.h"
+#include "include/android/SkCanvasAndroid.h"
 #include "include/android/SkImageAndroid.h"
 #include "include/android/SkSurfaceAndroid.h"
 #include "include/android/graphite/SurfaceAndroid.h"
+#include "include/android/vk/AndroidVulkanMemoryAllocator.h"
 #include "include/codec/SkAndroidCodec.h"
 #include "include/codec/SkAvifDecoder.h"
+#include "include/codec/SkCodecAnimation.h"
 #include "include/codec/SkBmpDecoder.h"
 #include "include/codec/SkCodec.h"
+#include "include/codec/SkEncodedImageFormat.h"
+#include "include/codec/SkEncodedOrigin.h"
 #include "include/codec/SkGifDecoder.h"
 #include "include/codec/SkIcoDecoder.h"
 #include "include/codec/SkJpegDecoder.h"
 #include "include/codec/SkJpegxlDecoder.h"
+#include "include/codec/SkPngChunkReader.h"
 #include "include/codec/SkPixmapUtils.h"
 #include "include/codec/SkPngDecoder.h"
 #include "include/codec/SkPngRustDecoder.h"
@@ -26,6 +35,7 @@
 #include "include/codec/SkWbmpDecoder.h"
 #include "include/codec/SkWebpDecoder.h"
 #include "include/core/SkAnnotation.h"
+#include "include/core/SkArc.h"
 #include "include/core/SkBBHFactory.h"
 #include "include/core/SkBitmap.h"
 #include "include/core/SkBlendMode.h"
@@ -44,9 +54,13 @@
 #include "include/core/SkDataTable.h"
 #include "include/core/SkDrawable.h"
 #include "include/core/SkExecutor.h"
+#include "include/core/SkFlattenable.h"
 #include "include/core/SkFont.h"
+#include "include/core/SkFontArguments.h"
 #include "include/core/SkFontMetrics.h"
 #include "include/core/SkFontMgr.h"
+#include "include/core/SkFontParameters.h"
+#include "include/core/SkFontScanner.h"
 #include "include/core/SkFontStyle.h"
 #include "include/core/SkGraphics.h"
 #include "include/core/SkImage.h"
@@ -58,6 +72,7 @@
 #include "include/core/SkMaskFilter.h"
 #include "include/core/SkMatrix.h"
 #include "include/core/SkMesh.h"
+#include "include/core/SkMilestone.h"
 #include "include/core/SkOverdrawCanvas.h"
 #include "include/core/SkPaint.h"
 #include "include/core/SkPath.h"
@@ -94,6 +109,7 @@
 #include "include/core/SkYUVAPixmaps.h"
 #include "include/docs/SkMultiPictureDocument.h"
 #include "include/docs/SkPDFDocument.h"
+#include "include/docs/SkPDFJpegHelpers.h"
 #include "include/docs/SkXPSDocument.h"
 #include "include/effects/Sk1DPathEffect.h"
 #include "include/effects/Sk2DPathEffect.h"
@@ -152,6 +168,8 @@
 #include "include/utils/SkParsePath.h"
 #include "include/utils/SkShadowUtils.h"
 #include "include/utils/SkTextUtils.h"
+#include "include/private/chromium/Slug.h"
+#include "src/core/SkYUVAInfoLocation.h"
 #ifdef __APPLE__
 #include "include/gpu/ganesh/gl/ios/GrGLMakeIOSInterface.h"
 #include "include/gpu/ganesh/mtl/GrMtlBackendContext.h"
@@ -193,6 +211,7 @@
 #include "include/gpu/graphite/vk/precompile/VulkanPrecompileShader.h"
 #include "include/gpu/vk/VulkanBackendContext.h"
 #include "include/gpu/vk/VulkanExtensions.h"
+#include "include/gpu/vk/VulkanMemoryAllocator.h"
 #include "include/gpu/vk/VulkanMutableTextureState.h"
 #include "include/gpu/vk/VulkanPreferredFeatures.h"
 #if __has_include("webgpu/webgpu_cpp.h")
@@ -221,6 +240,7 @@
 #include "include/ports/SkFontMgr_directory.h"
 #include "include/ports/SkFontMgr_empty.h"
 #include "include/ports/SkFontMgr_fontconfig.h"
+#include "include/private/chromium/GrSurfaceCharacterization.h"
 #if defined(SK_BUILD_FOR_MAC) || defined(SK_BUILD_FOR_IOS)
 #include "include/ports/SkFontMgr_mac_ct.h"
 #endif
@@ -237,10 +257,17 @@
 #include "include/ports/SkTypeface_mac.h"
 #include "include/ports/SkTypeface_win.h"
 #include "include/utils/mac/SkCGUtils.h"
+#include "include/sksl/SkSLDebugTrace.h"
+#include "include/sksl/SkSLVersion.h"
+#include "src/core/SkPathRaw.h"
 #include "src/image/SkImageGeneratorPriv.h"
 
 #include <cstdarg>
+#include <memory>
+#include <mutex>
 #include <new>
+#include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -368,6 +395,9 @@ struct skc_refcnt_t {
     void (*unref_fn)(const void*) = nullptr;
     bool (*unique_fn)(const void*) = nullptr;
 };
+struct skc_flattenable_t {
+    sk_sp<SkFlattenable> flattenable;
+};
 struct skc_yuva_info_t {
     SkYUVAInfo yuva_info;
 };
@@ -444,6 +474,11 @@ struct skc_raster_handle_allocator_t {
 struct skc_text_blob_t {
     sk_sp<SkTextBlob> text_blob;
 };
+
+struct skc_slug_t {
+    sk_sp<sktext::gpu::Slug> slug;
+};
+
 struct skc_text_blob_builder_t {
     std::unique_ptr<SkTextBlobBuilder> builder;
 };
@@ -508,6 +543,25 @@ struct skc_codec_t {
 struct skc_android_codec_t {
     std::unique_ptr<SkAndroidCodec> codec;
 };
+class skc_c_png_chunk_reader final : public SkPngChunkReader {
+public:
+    skc_c_png_chunk_reader(skc_png_chunk_reader_read_proc proc, void* user_context)
+            : proc_(proc), user_context_(user_context) {}
+
+    bool readChunk(const char tag[], const void* data, size_t length) override {
+        if (!proc_) {
+            return true;
+        }
+        return proc_(tag, data, length, user_context_);
+    }
+
+private:
+    skc_png_chunk_reader_read_proc proc_ = nullptr;
+    void* user_context_ = nullptr;
+};
+struct skc_png_chunk_reader_t {
+    sk_sp<SkPngChunkReader> reader;
+};
 struct skc_animated_image_t {
     sk_sp<SkAnimatedImage> image;
 };
@@ -537,12 +591,19 @@ struct skc_image_filter_t {
 struct skc_document_t {
     sk_sp<SkDocument> document;
     std::unique_ptr<SkDynamicMemoryWStream> stream;
+    std::shared_ptr<void> serial_procs_holder;
 };
 struct skc_pdf_attribute_list_t {
     SkPDF::AttributeList list;
 };
 struct skc_runtime_effect_t {
     sk_sp<SkRuntimeEffect> effect;
+};
+struct skc_sksl_debug_trace_t {
+    sk_sp<SkSL::DebugTrace> trace;
+};
+struct skc_async_read_result_t {
+    std::unique_ptr<const SkImage::AsyncReadResult> result;
 };
 struct skc_font_mgr_t {
     sk_sp<SkFontMgr> mgr;
@@ -558,6 +619,9 @@ struct skc_ordered_font_mgr_t {
 };
 struct skc_font_style_set_t {
     sk_sp<SkFontStyleSet> set;
+};
+struct skc_font_family_name_iterator_t {
+    SkTypeface::LocalizedStrings* iterator = nullptr;
 };
 struct skc_canvas_state_t {
     SkCanvasState* state = nullptr;
@@ -680,6 +744,12 @@ struct skc_graphite_context_options_t {
 struct skc_graphite_recorder_options_t {
     skgpu::graphite::RecorderOptions options;
 };
+struct skc_graphite_context_t {
+    std::unique_ptr<skgpu::graphite::Context> context;
+};
+struct skc_graphite_recorder_t {
+    std::unique_ptr<skgpu::graphite::Recorder> recorder;
+};
 class skc_c_gr_persistent_cache final : public GrContextOptions::PersistentCache {
 public:
     skc_c_gr_persistent_cache(skc_gr_persistent_cache_load_proc load_proc,
@@ -741,6 +811,9 @@ struct skc_gr_context_options_t {
 struct skc_gr_gl_interface_t {
     sk_sp<const GrGLInterface> iface;
 };
+struct skc_vk_memory_allocator_t {
+    sk_sp<skgpu::VulkanMemoryAllocator> allocator;
+};
 struct skc_gr_backend_format_t {
     GrBackendFormat format;
 };
@@ -752,6 +825,9 @@ struct skc_gr_backend_render_target_t {
 };
 struct skc_gr_backend_drawable_info_t {
     GrBackendDrawableInfo drawable_info;
+};
+struct skc_gr_surface_characterization_t {
+    GrSurfaceCharacterization characterization;
 };
 struct skc_gr_yuva_backend_texture_info_t {
     GrYUVABackendTextureInfo info;
@@ -1009,6 +1085,20 @@ static skc_rect_t skc_from_sk_rect(const SkRect& rect) {
     return out;
 }
 
+static SkArc skc_to_sk_arc(skc_arc_t arc) {
+    return SkArc::Make(skc_to_sk_rect(arc.oval),
+                       arc.start_angle,
+                       arc.sweep_angle,
+                       static_cast<SkArc::Type>(arc.type));
+}
+
+static skc_arc_t skc_from_sk_arc(const SkArc& arc) {
+    return skc_arc_t{skc_from_sk_rect(arc.fOval),
+                     arc.fStartAngle,
+                     arc.fSweepAngle,
+                     static_cast<skc_arc_type_t>(arc.fType)};
+}
+
 static SkIRect skc_to_sk_irect(const skc_irect_t& rect) {
     return SkIRect::MakeLTRB(rect.left, rect.top, rect.right, rect.bottom);
 }
@@ -1098,6 +1188,31 @@ static skc_sampling_options_t skc_from_sk_sampling(const SkSamplingOptions& o) {
     out.filter = static_cast<int32_t>(o.filter);
     out.mipmap = static_cast<int32_t>(o.mipmap);
     return out;
+}
+
+static SkImage::RescaleGamma skc_to_sk_rescale_gamma(int32_t gamma) {
+    return static_cast<SkImage::RescaleGamma>(gamma);
+}
+
+static SkImage::RescaleMode skc_to_sk_rescale_mode(int32_t mode) {
+    return static_cast<SkImage::RescaleMode>(mode);
+}
+
+struct skc_async_read_callback_ctx_t {
+    skc_async_read_result_proc callback = nullptr;
+    void* user_context = nullptr;
+};
+
+static void skc_async_read_callback_trampoline(
+        void* raw_ctx, std::unique_ptr<const SkImage::AsyncReadResult> result) {
+    std::unique_ptr<skc_async_read_callback_ctx_t> ctx(
+            static_cast<skc_async_read_callback_ctx_t*>(raw_ctx));
+    if (!ctx || !ctx->callback) {
+        return;
+    }
+    skc_async_read_result_t wrapped{};
+    wrapped.result = std::move(result);
+    ctx->callback(ctx->user_context, wrapped.result ? &wrapped : nullptr);
 }
 
 static SkSurfaceProps skc_to_sk_surface_props(const skc_surface_props_t& p) {
@@ -1244,6 +1359,53 @@ static skc_color_matrix_t skc_from_sk_color_matrix(const SkColorMatrix& matrix) 
     return out;
 }
 
+static int32_t skc_from_sk_encoded_image_format(SkEncodedImageFormat format) {
+    return static_cast<int32_t>(format);
+}
+
+static int32_t skc_from_sk_encoded_origin(SkEncodedOrigin origin) {
+    return static_cast<int32_t>(origin);
+}
+
+static bool skc_to_sk_font_arguments(const skc_font_arguments_t* args,
+                                     SkFontArguments* out,
+                                     std::vector<SkFontArguments::VariationPosition::Coordinate>* out_coords,
+                                     std::vector<SkFontArguments::Palette::Override>* out_overrides) {
+    if (!args || !out || !out_coords || !out_overrides || args->variation_coord_count < 0 ||
+        args->palette_override_count < 0 ||
+        (args->variation_coord_count > 0 && !args->variation_coords) ||
+        (args->palette_override_count > 0 && !args->palette_overrides)) {
+        return false;
+    }
+
+    out_coords->resize(static_cast<size_t>(args->variation_coord_count));
+    for (int32_t i = 0; i < args->variation_coord_count; ++i) {
+        (*out_coords)[static_cast<size_t>(i)] = {
+                static_cast<SkFourByteTag>(args->variation_coords[i].axis),
+                args->variation_coords[i].value,
+        };
+    }
+
+    out_overrides->resize(static_cast<size_t>(args->palette_override_count));
+    for (int32_t i = 0; i < args->palette_override_count; ++i) {
+        (*out_overrides)[static_cast<size_t>(i)] = {
+                args->palette_overrides[i].index,
+                static_cast<SkColor>(args->palette_overrides[i].color),
+        };
+    }
+
+    out->setCollectionIndex(args->collection_index);
+    out->setVariationDesignPosition({out_coords->data(), args->variation_coord_count});
+    out->setPalette({args->palette_index, out_overrides->data(), args->palette_override_count});
+    if (args->has_synthetic_bold) {
+        out->setSyntheticBold(args->synthetic_bold);
+    }
+    if (args->has_synthetic_oblique) {
+        out->setSyntheticOblique(args->synthetic_oblique);
+    }
+    return true;
+}
+
 static skc_codec_t* skc_codec_wrap(std::unique_ptr<SkCodec> codec) {
     if (!codec) {
         return nullptr;
@@ -1265,6 +1427,18 @@ static skc_android_codec_t* skc_android_codec_wrap(std::unique_ptr<SkAndroidCode
         return nullptr;
     }
     out->codec = std::move(codec);
+    return out;
+}
+
+static skc_animated_image_t* skc_animated_image_wrap(sk_sp<SkAnimatedImage> image) {
+    if (!image) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_animated_image_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->image = std::move(image);
     return out;
 }
 
@@ -1346,6 +1520,10 @@ static SkPixmap skc_make_pixmap(const skc_image_info_t* info,
     }
     const SkImageInfo sk_info = skc_to_sk_image_info(*info);
     return SkPixmap(sk_info, pixels, row_bytes);
+}
+
+static SkPixmap skc_to_sk_pixmap(const skc_pixmap_t& pixmap) {
+    return SkPixmap(skc_to_sk_image_info(pixmap.info), pixmap.pixels, pixmap.row_bytes);
 }
 
 static SkJpegEncoder::Options skc_jpeg_options(const skc_jpeg_options_t* in) {
@@ -1450,6 +1628,14 @@ static skc_image_filter_t* skc_image_filter_wrap(sk_sp<SkImageFilter> filter) {
     return out;
 }
 
+static skc_slug_t* skc_slug_wrap(sk_sp<sktext::gpu::Slug> slug) {
+    if (!slug) return nullptr;
+    auto* out = new (std::nothrow) skc_slug_t;
+    if (!out) return nullptr;
+    out->slug = std::move(slug);
+    return out;
+}
+
 static skc_runtime_effect_t* skc_runtime_effect_wrap(sk_sp<SkRuntimeEffect> effect) {
     if (!effect) {
         return nullptr;
@@ -1459,6 +1645,18 @@ static skc_runtime_effect_t* skc_runtime_effect_wrap(sk_sp<SkRuntimeEffect> effe
         return nullptr;
     }
     out->effect = std::move(effect);
+    return out;
+}
+
+static skc_sksl_debug_trace_t* skc_sksl_debug_trace_wrap(sk_sp<SkSL::DebugTrace> trace) {
+    if (!trace) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_sksl_debug_trace_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->trace = std::move(trace);
     return out;
 }
 
@@ -1512,6 +1710,132 @@ static skc_document_t* skc_document_wrap(sk_sp<SkDocument> document,
     return out;
 }
 
+struct skc_serial_procs_holder_t {
+    skc_serial_procs_t c{};
+};
+
+struct skc_deserial_procs_holder_t {
+    skc_deserial_procs_t c{};
+};
+
+static sk_sp<const SkData> skc_take_data_from_c_result(skc_data_t* data) {
+    if (!data) {
+        return nullptr;
+    }
+    sk_sp<const SkData> out = data->data;
+    delete data;
+    return out;
+}
+
+static sk_sp<SkPicture> skc_take_picture_from_c_result(skc_picture_t* picture) {
+    if (!picture) {
+        return nullptr;
+    }
+    sk_sp<SkPicture> out = picture->picture;
+    delete picture;
+    return out;
+}
+
+static sk_sp<SkImage> skc_take_image_from_c_result(skc_image_t* image) {
+    if (!image) {
+        return nullptr;
+    }
+    sk_sp<SkImage> out = image->image;
+    delete image;
+    return out;
+}
+
+static sk_sp<SkTypeface> skc_take_typeface_from_c_result(skc_typeface_t* typeface) {
+    if (!typeface) {
+        return nullptr;
+    }
+    sk_sp<SkTypeface> out = typeface->typeface;
+    delete typeface;
+    return out;
+}
+
+static sk_sp<const SkData> skc_serial_picture_bridge(SkPicture* picture, void* ctx) {
+    auto* holder = static_cast<skc_serial_procs_holder_t*>(ctx);
+    if (!holder || !holder->c.picture_proc) {
+        return nullptr;
+    }
+    skc_picture_t wrapped{};
+    wrapped.picture = sk_ref_sp(picture);
+    return skc_take_data_from_c_result(holder->c.picture_proc(&wrapped, holder->c.picture_ctx));
+}
+
+static sk_sp<const SkData> skc_serial_image_bridge(SkImage* image, void* ctx) {
+    auto* holder = static_cast<skc_serial_procs_holder_t*>(ctx);
+    if (!holder || !holder->c.image_proc) {
+        return nullptr;
+    }
+    skc_image_t wrapped{};
+    wrapped.image = sk_ref_sp(image);
+    return skc_take_data_from_c_result(holder->c.image_proc(&wrapped, holder->c.image_ctx));
+}
+
+static sk_sp<const SkData> skc_serial_typeface_bridge(SkTypeface* typeface, void* ctx) {
+    auto* holder = static_cast<skc_serial_procs_holder_t*>(ctx);
+    if (!holder || !holder->c.typeface_proc) {
+        return nullptr;
+    }
+    skc_typeface_t wrapped{};
+    wrapped.typeface = sk_ref_sp(typeface);
+    return skc_take_data_from_c_result(holder->c.typeface_proc(&wrapped, holder->c.typeface_ctx));
+}
+
+static sk_sp<SkPicture> skc_deserial_picture_bridge(const void* data, size_t length, void* ctx) {
+    auto* holder = static_cast<skc_deserial_procs_holder_t*>(ctx);
+    if (!holder || !holder->c.picture_proc) {
+        return nullptr;
+    }
+    return skc_take_picture_from_c_result(holder->c.picture_proc(data, length, holder->c.picture_ctx));
+}
+
+static sk_sp<SkImage> skc_deserial_image_bridge(const void* data, size_t length, void* ctx) {
+    auto* holder = static_cast<skc_deserial_procs_holder_t*>(ctx);
+    if (!holder || !holder->c.image_proc) {
+        return nullptr;
+    }
+    return skc_take_image_from_c_result(holder->c.image_proc(data, length, holder->c.image_ctx));
+}
+
+static sk_sp<SkImage> skc_deserial_image_data_bridge(sk_sp<SkData> data,
+                                                     std::optional<SkAlphaType> alpha_type,
+                                                     void* ctx) {
+    auto* holder = static_cast<skc_deserial_procs_holder_t*>(ctx);
+    if (!holder || !holder->c.image_data_proc) {
+        return nullptr;
+    }
+    skc_data_t wrapped_data{};
+    wrapped_data.data = std::move(data);
+    return skc_take_image_from_c_result(holder->c.image_data_proc(
+            &wrapped_data,
+            alpha_type.has_value(),
+            alpha_type.has_value() ? static_cast<int32_t>(alpha_type.value()) : 0,
+            holder->c.image_ctx));
+}
+
+static sk_sp<SkTypeface> skc_deserial_typeface_stream_bridge(SkStream& stream, void* ctx) {
+    auto* holder = static_cast<skc_deserial_procs_holder_t*>(ctx);
+    if (!holder || !holder->c.typeface_proc) {
+        return nullptr;
+    }
+    if (!stream.hasLength()) {
+        return nullptr;
+    }
+    const size_t length = stream.getLength();
+    if (length == 0) {
+        return nullptr;
+    }
+    std::vector<uint8_t> bytes(length);
+    if (stream.rewind() && stream.read(bytes.data(), length) == length) {
+        return skc_take_typeface_from_c_result(
+                holder->c.typeface_proc(bytes.data(), length, holder->c.typeface_ctx));
+    }
+    return nullptr;
+}
+
 static skc_typeface_t* skc_typeface_wrap(sk_sp<SkTypeface> typeface) {
     if (!typeface) {
         return nullptr;
@@ -1545,6 +1869,19 @@ static skc_capabilities_t* skc_capabilities_wrap(sk_sp<const SkCapabilities> cap
         return nullptr;
     }
     out->capabilities = std::move(capabilities);
+    return out;
+}
+
+static skc_vk_memory_allocator_t* skc_vk_memory_allocator_wrap_sp(
+        sk_sp<skgpu::VulkanMemoryAllocator> allocator) {
+    if (!allocator) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_vk_memory_allocator_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->allocator = std::move(allocator);
     return out;
 }
 
@@ -1637,10 +1974,46 @@ static skc_wstream_t* skc_wstream_wrap(std::unique_ptr<SkWStream> stream) {
 }
 
 extern "C" {
+static skgpu::VulkanBackendContext skc_to_sk_vulkan_backend_context(
+        const skc_gr_vk_backend_context_t& info);
+}
+
+extern "C" {
+
+skc_png_chunk_reader_t* skc_png_chunk_reader_create(skc_png_chunk_reader_read_proc proc,
+                                                    void* user_context) {
+    auto* out = new (std::nothrow) skc_png_chunk_reader_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->reader = sk_make_sp<skc_c_png_chunk_reader>(proc, user_context);
+    if (!out->reader) {
+        delete out;
+        return nullptr;
+    }
+    return out;
+}
+
+void skc_png_chunk_reader_destroy(skc_png_chunk_reader_t* reader) { delete reader; }
 
 skc_codec_t* skc_codec_make_from_data(const skc_data_t* data, int32_t* result) {
     SkCodec::Result sk_result = SkCodec::kInvalidInput;
     std::unique_ptr<SkCodec> codec = SkCodec::MakeFromData(skc_codec_data_ref(data));
+    if (codec) {
+        sk_result = SkCodec::kSuccess;
+    }
+    if (result) {
+        *result = static_cast<int32_t>(sk_result);
+    }
+    return skc_codec_wrap(std::move(codec));
+}
+
+skc_codec_t* skc_codec_make_from_data_with_png_chunk_reader(const skc_data_t* data,
+                                                            int32_t* result,
+                                                            skc_png_chunk_reader_t* reader) {
+    SkCodec::Result sk_result = SkCodec::kInvalidInput;
+    std::unique_ptr<SkCodec> codec =
+            SkCodec::MakeFromData(skc_codec_data_ref(data), reader ? reader->reader.get() : nullptr);
     if (codec) {
         sk_result = SkCodec::kSuccess;
     }
@@ -1666,8 +2039,73 @@ int32_t skc_codec_height(const skc_codec_t* codec) {
     return codec->codec->dimensions().height();
 }
 
+int32_t skc_codec_get_encoded_format(const skc_codec_t* codec) {
+    if (!codec || !codec->codec) {
+        return 0;
+    }
+    return skc_from_sk_encoded_image_format(codec->codec->getEncodedFormat());
+}
+
+int32_t skc_codec_get_origin(const skc_codec_t* codec) {
+    if (!codec || !codec->codec) {
+        return 0;
+    }
+    return skc_from_sk_encoded_origin(codec->codec->getOrigin());
+}
+
+int32_t skc_codec_get_frame_count(skc_codec_t* codec) {
+    if (!codec || !codec->codec) {
+        return 0;
+    }
+    return codec->codec->getFrameCount();
+}
+
+bool skc_codec_get_frame_info(const skc_codec_t* codec,
+                              int32_t index,
+                              skc_codec_frame_info_t* out_info) {
+    if (!codec || !codec->codec || index < 0 || !out_info) {
+        return false;
+    }
+    SkCodec::FrameInfo info{};
+    if (!codec->codec->getFrameInfo(index, &info)) {
+        return false;
+    }
+    out_info->required_frame = info.fRequiredFrame;
+    out_info->duration = info.fDuration;
+    out_info->fully_received = info.fFullyReceived;
+    out_info->alpha_type = static_cast<int32_t>(info.fAlphaType);
+    out_info->has_alpha_within_bounds = info.fHasAlphaWithinBounds;
+    out_info->disposal_method = static_cast<int32_t>(info.fDisposalMethod);
+    out_info->blend = static_cast<int32_t>(info.fBlend);
+    out_info->frame_rect = skc_from_sk_irect(info.fFrameRect);
+    return true;
+}
+
 const char* skc_codec_result_to_string(int32_t result) {
     return SkCodec::ResultToString(static_cast<SkCodec::Result>(result));
+}
+
+bool skc_encoded_origin_swaps_width_height(int32_t origin) {
+    return SkEncodedOriginSwapsWidthHeight(static_cast<SkEncodedOrigin>(origin));
+}
+
+void skc_encoded_origin_to_matrix(int32_t origin, int32_t width, int32_t height, skc_matrix_t* out) {
+    if (!out) {
+        return;
+    }
+    *out = skc_from_sk_matrix(
+            SkEncodedOriginToMatrix(static_cast<SkEncodedOrigin>(origin), width, height));
+}
+
+void skc_encoded_origin_to_matrix_inverse(int32_t origin,
+                                          int32_t width,
+                                          int32_t height,
+                                          skc_matrix_t* out) {
+    if (!out) {
+        return;
+    }
+    *out = skc_from_sk_matrix(
+            SkEncodedOriginToMatrixInverse(static_cast<SkEncodedOrigin>(origin), width, height));
 }
 
 void skc_codec_register_defaults(void) {
@@ -1708,9 +2146,23 @@ skc_android_codec_t* skc_android_codec_make_from_data(const skc_data_t* data) {
     return skc_android_codec_wrap(SkAndroidCodec::MakeFromData(skc_codec_data_ref(data), nullptr));
 }
 
+skc_android_codec_t* skc_android_codec_make_from_data_with_png_chunk_reader(
+        const skc_data_t* data,
+        skc_png_chunk_reader_t* reader) {
+    return skc_android_codec_wrap(
+            SkAndroidCodec::MakeFromData(skc_codec_data_ref(data), reader ? reader->reader.get() : nullptr));
+}
+
 skc_android_codec_t* skc_android_codec_make_from_stream_data(const skc_data_t* data) {
     return skc_android_codec_wrap(
             SkAndroidCodec::MakeFromStream(skc_codec_make_stream(data), nullptr));
+}
+
+skc_android_codec_t* skc_android_codec_make_from_stream_data_with_png_chunk_reader(
+        const skc_data_t* data,
+        skc_png_chunk_reader_t* reader) {
+    return skc_android_codec_wrap(SkAndroidCodec::MakeFromStream(
+            skc_codec_make_stream(data), reader ? reader->reader.get() : nullptr));
 }
 
 void skc_android_codec_destroy(skc_android_codec_t* codec) { delete codec; }
@@ -1727,6 +2179,72 @@ int32_t skc_android_codec_get_encoded_format(const skc_android_codec_t* codec) {
         return 0;
     }
     return static_cast<int32_t>(codec->codec->getEncodedFormat());
+}
+
+int32_t skc_android_codec_compute_output_color_type(skc_android_codec_t* codec,
+                                                    int32_t requested_color_type) {
+    if (!codec || !codec->codec) {
+        return static_cast<int32_t>(SkColorType::kUnknown_SkColorType);
+    }
+    return static_cast<int32_t>(
+            codec->codec->computeOutputColorType(static_cast<SkColorType>(requested_color_type)));
+}
+
+int32_t skc_android_codec_compute_output_alpha_type(skc_android_codec_t* codec,
+                                                    bool requested_unpremul) {
+    if (!codec || !codec->codec) {
+        return static_cast<int32_t>(SkAlphaType::kUnknown_SkAlphaType);
+    }
+    return static_cast<int32_t>(codec->codec->computeOutputAlphaType(requested_unpremul));
+}
+
+skc_color_space_t* skc_android_codec_compute_output_color_space(
+        skc_android_codec_t* codec,
+        int32_t output_color_type,
+        const skc_color_space_t* preferred_color_space) {
+    if (!codec || !codec->codec) {
+        return nullptr;
+    }
+    return skc_color_space_wrap(codec->codec->computeOutputColorSpace(
+            static_cast<SkColorType>(output_color_type),
+            preferred_color_space ? preferred_color_space->color_space : nullptr));
+}
+
+bool skc_android_codec_get_supported_subset(const skc_android_codec_t* codec,
+                                            skc_irect_t* in_out_subset) {
+    if (!codec || !codec->codec || !in_out_subset) {
+        return false;
+    }
+    SkIRect subset = skc_to_sk_irect(*in_out_subset);
+    const bool ok = codec->codec->getSupportedSubset(&subset);
+    if (ok) {
+        *in_out_subset = skc_from_sk_irect(subset);
+    }
+    return ok;
+}
+
+void skc_android_codec_get_sampled_subset_dimensions(const skc_android_codec_t* codec,
+                                                     int32_t sample_size,
+                                                     const skc_irect_t* subset,
+                                                     int32_t* out_width,
+                                                     int32_t* out_height) {
+    if (out_width) {
+        *out_width = 0;
+    }
+    if (out_height) {
+        *out_height = 0;
+    }
+    if (!codec || !codec->codec || sample_size <= 0 || !subset) {
+        return;
+    }
+    const SkISize size =
+            codec->codec->getSampledSubsetDimensions(sample_size, skc_to_sk_irect(*subset));
+    if (out_width) {
+        *out_width = size.width();
+    }
+    if (out_height) {
+        *out_height = size.height();
+    }
 }
 
 int32_t skc_android_codec_compute_sample_size(skc_android_codec_t* codec,
@@ -1774,16 +2292,30 @@ skc_animated_image_t* skc_animated_image_make_from_android_codec(skc_android_cod
     if (!codec || !codec->codec) {
         return nullptr;
     }
-    sk_sp<SkAnimatedImage> image = SkAnimatedImage::Make(std::move(codec->codec));
-    if (!image) {
+    return skc_animated_image_wrap(SkAnimatedImage::Make(std::move(codec->codec)));
+}
+
+skc_animated_image_t* skc_animated_image_make_from_data(const skc_data_t* data) {
+    if (!data || !data->data) {
         return nullptr;
     }
-    auto* out = new (std::nothrow) skc_animated_image_t;
-    if (!out) {
+    std::unique_ptr<SkAndroidCodec> codec = SkAndroidCodec::MakeFromData(data->data, nullptr);
+    if (!codec) {
         return nullptr;
     }
-    out->image = std::move(image);
-    return out;
+    return skc_animated_image_wrap(SkAnimatedImage::Make(std::move(codec)));
+}
+
+skc_animated_image_t* skc_animated_image_make_from_stream(skc_stream_t* stream) {
+    if (!stream || !stream->stream) {
+        return nullptr;
+    }
+    std::unique_ptr<SkAndroidCodec> codec =
+            SkAndroidCodec::MakeFromStream(std::move(stream->stream), nullptr);
+    if (!codec) {
+        return nullptr;
+    }
+    return skc_animated_image_wrap(SkAnimatedImage::Make(std::move(codec)));
 }
 
 void skc_animated_image_destroy(skc_animated_image_t* image) { delete image; }
@@ -1929,6 +2461,36 @@ SKC_CODEC_DEFINE_DECODE_STREAM(skc_codec_decode_avif_crabby_from_stream_data,
 SKC_CODEC_DEFINE_DECODE_DATA(skc_codec_decode_png_from_data, SkPngDecoder::Decode)
 SKC_CODEC_DEFINE_DECODE_STREAM(skc_codec_decode_png_from_stream_data, SkPngDecoder::Decode)
 SKC_CODEC_DEFINE_DECODE_STREAM(skc_codec_decode_png_rust_from_stream_data, SkPngRustDecoder::Decode)
+
+skc_codec_t* skc_codec_decode_png_from_data_with_chunk_reader(const skc_data_t* data,
+                                                              int32_t* result,
+                                                              skc_png_chunk_reader_t* reader) {
+    SkCodec::Result sk_result = SkCodec::kInvalidInput;
+    std::unique_ptr<SkCodec> codec =
+            SkPngDecoder::Decode(skc_codec_data_ref(data),
+                                 &sk_result,
+                                 reinterpret_cast<SkCodecs::DecodeContext>(
+                                         reader ? reader->reader.get() : nullptr));
+    if (result) {
+        *result = static_cast<int32_t>(sk_result);
+    }
+    return skc_codec_wrap(std::move(codec));
+}
+
+skc_codec_t* skc_codec_decode_png_from_stream_data_with_chunk_reader(const skc_data_t* data,
+                                                                     int32_t* result,
+                                                                     skc_png_chunk_reader_t* reader) {
+    SkCodec::Result sk_result = SkCodec::kInvalidInput;
+    std::unique_ptr<SkCodec> codec =
+            SkPngDecoder::Decode(skc_codec_make_stream(data),
+                                 &sk_result,
+                                 reinterpret_cast<SkCodecs::DecodeContext>(
+                                         reader ? reader->reader.get() : nullptr));
+    if (result) {
+        *result = static_cast<int32_t>(sk_result);
+    }
+    return skc_codec_wrap(std::move(codec));
+}
 
 #undef SKC_CODEC_DEFINE_DECODE_DATA
 #undef SKC_CODEC_DEFINE_DECODE_STREAM
@@ -2370,6 +2932,15 @@ skc_color_filter_t* skc_color_filter_ref(const skc_color_filter_t* filter) {
 
 void skc_color_filter_unref(skc_color_filter_t* filter) { delete filter; }
 
+skc_color_filter_t* skc_color_filter_make_with_working_color_space(
+        const skc_color_filter_t* filter, const skc_color_space_t* color_space) {
+    if (!filter || !filter->filter || !color_space || !color_space->color_space) {
+        return nullptr;
+    }
+    return skc_color_filter_wrap(
+            filter->filter->makeWithWorkingColorSpace(color_space->color_space));
+}
+
 skc_blender_t* skc_blender_ref(const skc_blender_t* blender) {
     return blender ? skc_blender_wrap(blender->blender) : nullptr;
 }
@@ -2429,6 +3000,20 @@ skc_path_effect_t* skc_path_effect_make_path_2d(const skc_matrix_t* matrix,
         return nullptr;
     }
     return skc_path_effect_wrap(SkPath2DPathEffect::Make(skc_to_sk_matrix(*matrix), path->path));
+}
+
+skc_path_effect_t* skc_path_effect_make_sum(const skc_path_effect_t* first,
+                                            const skc_path_effect_t* second) {
+    sk_sp<SkPathEffect> a = first ? first->effect : nullptr;
+    sk_sp<SkPathEffect> b = second ? second->effect : nullptr;
+    return skc_path_effect_wrap(SkPathEffect::MakeSum(std::move(a), std::move(b)));
+}
+
+skc_path_effect_t* skc_path_effect_make_compose(const skc_path_effect_t* outer,
+                                                const skc_path_effect_t* inner) {
+    sk_sp<SkPathEffect> o = outer ? outer->effect : nullptr;
+    sk_sp<SkPathEffect> i = inner ? inner->effect : nullptr;
+    return skc_path_effect_wrap(SkPathEffect::MakeCompose(std::move(o), std::move(i)));
 }
 
 skc_blender_t* skc_blender_make_arithmetic(
@@ -2570,6 +3155,15 @@ skc_color_filter_t* skc_color_filter_make_matrix(const skc_color_matrix_t* matri
             clamp ? SkColorFilters::Clamp::kYes : SkColorFilters::Clamp::kNo));
 }
 
+skc_color_filter_t* skc_color_filter_make_matrix_row_major(const float row_major_20[20],
+                                                           bool clamp) {
+    if (!row_major_20) {
+        return nullptr;
+    }
+    return skc_color_filter_wrap(SkColorFilters::Matrix(
+            row_major_20, clamp ? SkColorFilters::Clamp::kYes : SkColorFilters::Clamp::kNo));
+}
+
 skc_color_filter_t* skc_color_filter_make_hsla_matrix(const skc_color_matrix_t* matrix) {
     if (!matrix) {
         return nullptr;
@@ -2577,8 +3171,79 @@ skc_color_filter_t* skc_color_filter_make_hsla_matrix(const skc_color_matrix_t* 
     return skc_color_filter_wrap(SkColorFilters::HSLAMatrix(skc_to_sk_color_matrix(*matrix)));
 }
 
+skc_color_filter_t* skc_color_filter_make_hsla_matrix_row_major(const float row_major_20[20]) {
+    if (!row_major_20) {
+        return nullptr;
+    }
+    return skc_color_filter_wrap(SkColorFilters::HSLAMatrix(row_major_20));
+}
+
 skc_color_filter_t* skc_color_filter_make_luma(void) {
     return skc_color_filter_wrap(SkLumaColorFilter::Make());
+}
+
+skc_color_filter_t* skc_color_filter_make_linear_to_srgb_gamma(void) {
+    return skc_color_filter_wrap(SkColorFilters::LinearToSRGBGamma());
+}
+
+skc_color_filter_t* skc_color_filter_make_srgb_to_linear_gamma(void) {
+    return skc_color_filter_wrap(SkColorFilters::SRGBToLinearGamma());
+}
+
+skc_color_filter_t* skc_color_filter_make_lerp(float t,
+                                               const skc_color_filter_t* dst,
+                                               const skc_color_filter_t* src) {
+    sk_sp<SkColorFilter> sk_dst = dst ? dst->filter : nullptr;
+    sk_sp<SkColorFilter> sk_src = src ? src->filter : nullptr;
+    return skc_color_filter_wrap(SkColorFilters::Lerp(t, std::move(sk_dst), std::move(sk_src)));
+}
+
+skc_color_filter_t* skc_color_filter_make_compose(const skc_color_filter_t* outer,
+                                                  const skc_color_filter_t* inner) {
+    if (!outer || !outer->filter) {
+        return inner ? skc_color_filter_wrap(inner->filter) : nullptr;
+    }
+    sk_sp<SkColorFilter> sk_inner = inner ? inner->filter : nullptr;
+    return skc_color_filter_wrap(SkColorFilters::Compose(outer->filter, std::move(sk_inner)));
+}
+
+skc_color_filter_t* skc_color_filter_make_blend(skc_color_t color, int32_t blend_mode) {
+    return skc_color_filter_wrap(SkColorFilters::Blend(static_cast<SkColor>(color),
+                                                       static_cast<SkBlendMode>(blend_mode)));
+}
+
+skc_color_filter_t* skc_color_filter_make_blend4f(const skc_color4f_t* color,
+                                                  const skc_color_space_t* color_space,
+                                                  int32_t blend_mode) {
+    if (!color) {
+        return nullptr;
+    }
+    const SkColor4f c = {color->r, color->g, color->b, color->a};
+    return skc_color_filter_wrap(
+            SkColorFilters::Blend(c,
+                                  color_space ? color_space->color_space : nullptr,
+                                  static_cast<SkBlendMode>(blend_mode)));
+}
+
+skc_color_filter_t* skc_color_filter_make_table(const uint8_t table[256]) {
+    if (!table) {
+        return nullptr;
+    }
+    return skc_color_filter_wrap(SkColorFilters::Table(table));
+}
+
+skc_color_filter_t* skc_color_filter_make_table_argb(const uint8_t table_a[256],
+                                                     const uint8_t table_r[256],
+                                                     const uint8_t table_g[256],
+                                                     const uint8_t table_b[256]) {
+    return skc_color_filter_wrap(SkColorFilters::TableARGB(table_a, table_r, table_g, table_b));
+}
+
+skc_color_filter_t* skc_color_filter_make_table_shared(const skc_color_table_t* table) {
+    if (!table || !table->color_table) {
+        return nullptr;
+    }
+    return skc_color_filter_wrap(SkColorFilters::Table(table->color_table));
 }
 
 skc_high_contrast_config_t skc_high_contrast_config_make(bool grayscale,
@@ -2724,6 +3389,14 @@ skc_shader_t* skc_shader_make_raw_image(const skc_image_t* image,
                                                lm));
 }
 
+skc_mask_filter_t* skc_mask_filter_make_blur(int32_t style, float sigma, bool respect_ctm) {
+    sk_sp<SkMaskFilter> mf = SkMaskFilter::MakeBlur(static_cast<SkBlurStyle>(style), sigma, respect_ctm);
+    if (!mf) {
+        return nullptr;
+    }
+    return new (std::nothrow) skc_mask_filter_t{std::move(mf)};
+}
+
 skc_mask_filter_t* skc_mask_filter_make_shader(const skc_shader_t* shader) {
     if (!shader || !shader->shader) {
         return nullptr;
@@ -2769,10 +3442,380 @@ skc_image_filter_t* skc_image_filter_make_blur(float sigma_x,
             sigma_x, sigma_y, static_cast<SkTileMode>(tile_mode), std::move(in), {}));
 }
 
+skc_image_filter_t* skc_image_filter_make_dilate(float radius_x,
+                                                 float radius_y,
+                                                 const skc_image_filter_t* input) {
+    sk_sp<SkImageFilter> in = input ? input->filter : nullptr;
+    return skc_image_filter_wrap(SkImageFilters::Dilate(radius_x, radius_y, std::move(in), {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_erode(float radius_x,
+                                                float radius_y,
+                                                const skc_image_filter_t* input) {
+    sk_sp<SkImageFilter> in = input ? input->filter : nullptr;
+    return skc_image_filter_wrap(SkImageFilters::Erode(radius_x, radius_y, std::move(in), {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_offset(float dx,
+                                                 float dy,
+                                                 const skc_image_filter_t* input) {
+    sk_sp<SkImageFilter> in = input ? input->filter : nullptr;
+    return skc_image_filter_wrap(SkImageFilters::Offset(dx, dy, std::move(in), {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_drop_shadow(float dx,
+                                                      float dy,
+                                                      float sigma_x,
+                                                      float sigma_y,
+                                                      skc_color_t color,
+                                                      const skc_image_filter_t* input) {
+    sk_sp<SkImageFilter> in = input ? input->filter : nullptr;
+    return skc_image_filter_wrap(SkImageFilters::DropShadow(
+            dx, dy, sigma_x, sigma_y, static_cast<SkColor>(color), std::move(in), {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_drop_shadow_only(float dx,
+                                                           float dy,
+                                                           float sigma_x,
+                                                           float sigma_y,
+                                                           skc_color_t color,
+                                                           const skc_image_filter_t* input) {
+    sk_sp<SkImageFilter> in = input ? input->filter : nullptr;
+    return skc_image_filter_wrap(SkImageFilters::DropShadowOnly(
+            dx, dy, sigma_x, sigma_y, static_cast<SkColor>(color), std::move(in), {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_color_filter(const skc_color_filter_t* color_filter,
+                                                       const skc_image_filter_t* input) {
+    if (!color_filter || !color_filter->filter) {
+        return nullptr;
+    }
+    sk_sp<SkImageFilter> in = input ? input->filter : nullptr;
+    return skc_image_filter_wrap(
+            SkImageFilters::ColorFilter(color_filter->filter, std::move(in), {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_compose(const skc_image_filter_t* outer,
+                                                  const skc_image_filter_t* inner) {
+    if (!outer || !outer->filter || !inner || !inner->filter) {
+        return nullptr;
+    }
+    return skc_image_filter_wrap(SkImageFilters::Compose(outer->filter, inner->filter));
+}
+
+skc_image_filter_t* skc_image_filter_make_blend_mode(int32_t blend_mode,
+                                                     const skc_image_filter_t* background,
+                                                     const skc_image_filter_t* foreground) {
+    sk_sp<SkImageFilter> bg = background ? background->filter : nullptr;
+    sk_sp<SkImageFilter> fg = foreground ? foreground->filter : nullptr;
+    return skc_image_filter_wrap(SkImageFilters::Blend(
+            static_cast<SkBlendMode>(blend_mode), std::move(bg), std::move(fg), {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_blend_blender(const skc_blender_t* blender,
+                                                        const skc_image_filter_t* background,
+                                                        const skc_image_filter_t* foreground) {
+    if (!blender || !blender->blender) {
+        return nullptr;
+    }
+    sk_sp<SkImageFilter> bg = background ? background->filter : nullptr;
+    sk_sp<SkImageFilter> fg = foreground ? foreground->filter : nullptr;
+    return skc_image_filter_wrap(
+            SkImageFilters::Blend(blender->blender, std::move(bg), std::move(fg), {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_arithmetic(float k1,
+                                                     float k2,
+                                                     float k3,
+                                                     float k4,
+                                                     bool enforce_premul,
+                                                     const skc_image_filter_t* background,
+                                                     const skc_image_filter_t* foreground) {
+    sk_sp<SkImageFilter> bg = background ? background->filter : nullptr;
+    sk_sp<SkImageFilter> fg = foreground ? foreground->filter : nullptr;
+    return skc_image_filter_wrap(SkImageFilters::Arithmetic(
+            k1, k2, k3, k4, enforce_premul, std::move(bg), std::move(fg), {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_displacement_map(int32_t x_channel,
+                                                           int32_t y_channel,
+                                                           float scale,
+                                                           const skc_image_filter_t* displacement,
+                                                           const skc_image_filter_t* color) {
+    sk_sp<SkImageFilter> displ = displacement ? displacement->filter : nullptr;
+    sk_sp<SkImageFilter> col = color ? color->filter : nullptr;
+    return skc_image_filter_wrap(
+            SkImageFilters::DisplacementMap(static_cast<SkColorChannel>(x_channel),
+                                            static_cast<SkColorChannel>(y_channel),
+                                            scale,
+                                            std::move(displ),
+                                            std::move(col),
+                                            {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_empty(void) {
+    return skc_image_filter_wrap(SkImageFilters::Empty());
+}
+
+skc_image_filter_t* skc_image_filter_make_crop(const skc_rect_t* rect,
+                                               int32_t tile_mode,
+                                               const skc_image_filter_t* input) {
+    if (!rect) {
+        return nullptr;
+    }
+    sk_sp<SkImageFilter> in = input ? input->filter : nullptr;
+    return skc_image_filter_wrap(SkImageFilters::Crop(
+            skc_to_sk_rect(*rect), static_cast<SkTileMode>(tile_mode), std::move(in)));
+}
+
+skc_image_filter_t* skc_image_filter_make_magnifier(const skc_rect_t* lens_bounds,
+                                                    float zoom_amount,
+                                                    float inset,
+                                                    const skc_sampling_options_t* sampling,
+                                                    const skc_image_filter_t* input) {
+    if (!lens_bounds || !sampling) {
+        return nullptr;
+    }
+    sk_sp<SkImageFilter> in = input ? input->filter : nullptr;
+    return skc_image_filter_wrap(SkImageFilters::Magnifier(skc_to_sk_rect(*lens_bounds),
+                                                           zoom_amount,
+                                                           inset,
+                                                           skc_to_sk_sampling(*sampling),
+                                                           std::move(in),
+                                                           {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_matrix_convolution(int32_t kernel_width,
+                                                             int32_t kernel_height,
+                                                             const float* kernel,
+                                                             float gain,
+                                                             float bias,
+                                                             int32_t kernel_offset_x,
+                                                             int32_t kernel_offset_y,
+                                                             int32_t tile_mode,
+                                                             bool convolve_alpha,
+                                                             const skc_image_filter_t* input) {
+    if (!kernel || kernel_width <= 0 || kernel_height <= 0) {
+        return nullptr;
+    }
+    sk_sp<SkImageFilter> in = input ? input->filter : nullptr;
+    return skc_image_filter_wrap(
+            SkImageFilters::MatrixConvolution(SkISize::Make(kernel_width, kernel_height),
+                                              kernel,
+                                              gain,
+                                              bias,
+                                              SkIPoint::Make(kernel_offset_x, kernel_offset_y),
+                                              static_cast<SkTileMode>(tile_mode),
+                                              convolve_alpha,
+                                              std::move(in),
+                                              {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_matrix_transform(const skc_matrix_t* matrix,
+                                                           const skc_sampling_options_t* sampling,
+                                                           const skc_image_filter_t* input) {
+    if (!matrix || !sampling) {
+        return nullptr;
+    }
+    sk_sp<SkImageFilter> in = input ? input->filter : nullptr;
+    return skc_image_filter_wrap(SkImageFilters::MatrixTransform(
+            skc_to_sk_matrix(*matrix), skc_to_sk_sampling(*sampling), std::move(in)));
+}
+
+skc_image_filter_t* skc_image_filter_make_merge(const skc_image_filter_t* const* filters,
+                                                int32_t count) {
+    if (!filters || count <= 0) {
+        return nullptr;
+    }
+    std::vector<sk_sp<SkImageFilter>> sk_filters;
+    sk_filters.reserve(static_cast<size_t>(count));
+    for (int32_t i = 0; i < count; ++i) {
+        sk_filters.push_back(filters[i] ? filters[i]->filter : nullptr);
+    }
+    return skc_image_filter_wrap(SkImageFilters::Merge(sk_filters.data(), count, {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_tile(const skc_rect_t* src,
+                                               const skc_rect_t* dst,
+                                               const skc_image_filter_t* input) {
+    if (!src || !dst) {
+        return nullptr;
+    }
+    sk_sp<SkImageFilter> in = input ? input->filter : nullptr;
+    return skc_image_filter_wrap(
+            SkImageFilters::Tile(skc_to_sk_rect(*src), skc_to_sk_rect(*dst), std::move(in)));
+}
+
+skc_image_filter_t* skc_image_filter_make_shader(const skc_shader_t* shader) {
+    if (!shader || !shader->shader) {
+        return nullptr;
+    }
+    return skc_image_filter_wrap(SkImageFilters::Shader(shader->shader, {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_shader_with_dither(const skc_shader_t* shader,
+                                                             bool dither) {
+    if (!shader || !shader->shader) {
+        return nullptr;
+    }
+    return skc_image_filter_wrap(SkImageFilters::Shader(
+            shader->shader,
+            dither ? SkImageFilters::Dither::kYes : SkImageFilters::Dither::kNo,
+            {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_image(const skc_image_t* image,
+                                                const skc_rect_t* src_rect,
+                                                const skc_rect_t* dst_rect,
+                                                const skc_sampling_options_t* sampling) {
+    if (!image || !image->image || !src_rect || !dst_rect || !sampling) {
+        return nullptr;
+    }
+    return skc_image_filter_wrap(SkImageFilters::Image(image->image,
+                                                       skc_to_sk_rect(*src_rect),
+                                                       skc_to_sk_rect(*dst_rect),
+                                                       skc_to_sk_sampling(*sampling)));
+}
+
+skc_image_filter_t* skc_image_filter_make_picture(const skc_picture_t* picture,
+                                                  const skc_rect_t* target_rect) {
+    if (!picture || !picture->picture) {
+        return nullptr;
+    }
+    if (target_rect) {
+        return skc_image_filter_wrap(
+                SkImageFilters::Picture(picture->picture, skc_to_sk_rect(*target_rect)));
+    }
+    return skc_image_filter_wrap(SkImageFilters::Picture(picture->picture));
+}
+
+skc_image_filter_t* skc_image_filter_make_distant_lit_diffuse(const skc_point3_t* direction,
+                                                              skc_color_t light_color,
+                                                              float surface_scale,
+                                                              float kd,
+                                                              const skc_image_filter_t* input) {
+    if (!direction) {
+        return nullptr;
+    }
+    sk_sp<SkImageFilter> in = input ? input->filter : nullptr;
+    return skc_image_filter_wrap(
+            SkImageFilters::DistantLitDiffuse(skc_to_sk_point3(*direction),
+                                              static_cast<SkColor>(light_color),
+                                              surface_scale,
+                                              kd,
+                                              std::move(in),
+                                              {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_point_lit_diffuse(const skc_point3_t* location,
+                                                            skc_color_t light_color,
+                                                            float surface_scale,
+                                                            float kd,
+                                                            const skc_image_filter_t* input) {
+    if (!location) {
+        return nullptr;
+    }
+    sk_sp<SkImageFilter> in = input ? input->filter : nullptr;
+    return skc_image_filter_wrap(SkImageFilters::PointLitDiffuse(skc_to_sk_point3(*location),
+                                                                 static_cast<SkColor>(light_color),
+                                                                 surface_scale,
+                                                                 kd,
+                                                                 std::move(in),
+                                                                 {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_spot_lit_diffuse(const skc_point3_t* location,
+                                                           const skc_point3_t* target,
+                                                           float falloff_exponent,
+                                                           float cutoff_angle,
+                                                           skc_color_t light_color,
+                                                           float surface_scale,
+                                                           float kd,
+                                                           const skc_image_filter_t* input) {
+    if (!location || !target) {
+        return nullptr;
+    }
+    sk_sp<SkImageFilter> in = input ? input->filter : nullptr;
+    return skc_image_filter_wrap(SkImageFilters::SpotLitDiffuse(skc_to_sk_point3(*location),
+                                                                skc_to_sk_point3(*target),
+                                                                falloff_exponent,
+                                                                cutoff_angle,
+                                                                static_cast<SkColor>(light_color),
+                                                                surface_scale,
+                                                                kd,
+                                                                std::move(in),
+                                                                {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_distant_lit_specular(const skc_point3_t* direction,
+                                                               skc_color_t light_color,
+                                                               float surface_scale,
+                                                               float ks,
+                                                               float shininess,
+                                                               const skc_image_filter_t* input) {
+    if (!direction) {
+        return nullptr;
+    }
+    sk_sp<SkImageFilter> in = input ? input->filter : nullptr;
+    return skc_image_filter_wrap(
+            SkImageFilters::DistantLitSpecular(skc_to_sk_point3(*direction),
+                                               static_cast<SkColor>(light_color),
+                                               surface_scale,
+                                               ks,
+                                               shininess,
+                                               std::move(in),
+                                               {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_point_lit_specular(const skc_point3_t* location,
+                                                             skc_color_t light_color,
+                                                             float surface_scale,
+                                                             float ks,
+                                                             float shininess,
+                                                             const skc_image_filter_t* input) {
+    if (!location) {
+        return nullptr;
+    }
+    sk_sp<SkImageFilter> in = input ? input->filter : nullptr;
+    return skc_image_filter_wrap(SkImageFilters::PointLitSpecular(skc_to_sk_point3(*location),
+                                                                  static_cast<SkColor>(light_color),
+                                                                  surface_scale,
+                                                                  ks,
+                                                                  shininess,
+                                                                  std::move(in),
+                                                                  {}));
+}
+
+skc_image_filter_t* skc_image_filter_make_spot_lit_specular(const skc_point3_t* location,
+                                                            const skc_point3_t* target,
+                                                            float falloff_exponent,
+                                                            float cutoff_angle,
+                                                            skc_color_t light_color,
+                                                            float surface_scale,
+                                                            float ks,
+                                                            float shininess,
+                                                            const skc_image_filter_t* input) {
+    if (!location || !target) {
+        return nullptr;
+    }
+    sk_sp<SkImageFilter> in = input ? input->filter : nullptr;
+    return skc_image_filter_wrap(SkImageFilters::SpotLitSpecular(skc_to_sk_point3(*location),
+                                                                 skc_to_sk_point3(*target),
+                                                                 falloff_exponent,
+                                                                 cutoff_angle,
+                                                                 static_cast<SkColor>(light_color),
+                                                                 surface_scale,
+                                                                 ks,
+                                                                 shininess,
+                                                                 std::move(in),
+                                                                 {}));
+}
+
 static bool skc_make_gradient_data(const uint32_t* colors,
                                    const float* positions,
                                    int32_t color_count,
                                    int32_t tile_mode,
+                                   const SkGradient::Interpolation& interpolation,
                                    std::vector<SkColor4f>* out_colors,
                                    std::vector<float>* out_pos,
                                    SkGradient* out_grad) {
@@ -2792,15 +3835,33 @@ static bool skc_make_gradient_data(const uint32_t* colors,
                                    SkSpan<const float>(out_pos->data(), out_pos->size()),
                                    static_cast<SkTileMode>(tile_mode),
                                    nullptr),
-                SkGradient::Interpolation());
+                interpolation);
     } else {
         *out_grad = SkGradient(
                 SkGradient::Colors(SkSpan<const SkColor4f>(out_colors->data(), out_colors->size()),
                                    static_cast<SkTileMode>(tile_mode),
                                    nullptr),
-                SkGradient::Interpolation());
+                interpolation);
     }
     return true;
+}
+
+static SkGradient::Interpolation skc_make_interpolation(int32_t color_space,
+                                                        int32_t hue_method,
+                                                        bool in_premul) {
+    SkGradient::Interpolation interpolation;
+    interpolation.fInPremul = in_premul ? SkGradient::Interpolation::InPremul::kYes
+                                        : SkGradient::Interpolation::InPremul::kNo;
+    if (color_space >= 0 &&
+        color_space <=
+                static_cast<int32_t>(SkGradient::Interpolation::ColorSpace::kLastColorSpace)) {
+        interpolation.fColorSpace = static_cast<SkGradient::Interpolation::ColorSpace>(color_space);
+    }
+    if (hue_method >= 0 &&
+        hue_method <= static_cast<int32_t>(SkGradient::Interpolation::HueMethod::kLastHueMethod)) {
+        interpolation.fHueMethod = static_cast<SkGradient::Interpolation::HueMethod>(hue_method);
+    }
+    return interpolation;
 }
 
 skc_shader_t* skc_shader_make_linear_gradient(const skc_point_t* points2,
@@ -2818,7 +3879,14 @@ skc_shader_t* skc_shader_make_linear_gradient(const skc_point_t* points2,
     std::vector<SkColor4f> cols;
     std::vector<float> pos;
     SkGradient grad;
-    if (!skc_make_gradient_data(colors, positions, color_count, tile_mode, &cols, &pos, &grad)) {
+    if (!skc_make_gradient_data(colors,
+                                positions,
+                                color_count,
+                                tile_mode,
+                                SkGradient::Interpolation(),
+                                &cols,
+                                &pos,
+                                &grad)) {
         return nullptr;
     }
     return skc_shader_wrap(SkShaders::LinearGradient(pts, grad, nullptr));
@@ -2836,7 +3904,14 @@ skc_shader_t* skc_shader_make_radial_gradient(const skc_point_t* center,
     std::vector<SkColor4f> cols;
     std::vector<float> pos;
     SkGradient grad;
-    if (!skc_make_gradient_data(colors, positions, color_count, tile_mode, &cols, &pos, &grad)) {
+    if (!skc_make_gradient_data(colors,
+                                positions,
+                                color_count,
+                                tile_mode,
+                                SkGradient::Interpolation(),
+                                &cols,
+                                &pos,
+                                &grad)) {
         return nullptr;
     }
     return skc_shader_wrap(
@@ -2857,7 +3932,14 @@ skc_shader_t* skc_shader_make_two_point_conical_gradient(const skc_point_t* star
     std::vector<SkColor4f> cols;
     std::vector<float> pos;
     SkGradient grad;
-    if (!skc_make_gradient_data(colors, positions, color_count, tile_mode, &cols, &pos, &grad)) {
+    if (!skc_make_gradient_data(colors,
+                                positions,
+                                color_count,
+                                tile_mode,
+                                SkGradient::Interpolation(),
+                                &cols,
+                                &pos,
+                                &grad)) {
         return nullptr;
     }
     return skc_shader_wrap(SkShaders::TwoPointConicalGradient(SkPoint::Make(start->x, start->y),
@@ -2881,7 +3963,148 @@ skc_shader_t* skc_shader_make_sweep_gradient(const skc_point_t* center,
     std::vector<SkColor4f> cols;
     std::vector<float> pos;
     SkGradient grad;
-    if (!skc_make_gradient_data(colors, positions, color_count, tile_mode, &cols, &pos, &grad)) {
+    if (!skc_make_gradient_data(colors,
+                                positions,
+                                color_count,
+                                tile_mode,
+                                SkGradient::Interpolation(),
+                                &cols,
+                                &pos,
+                                &grad)) {
+        return nullptr;
+    }
+    return skc_shader_wrap(SkShaders::SweepGradient(
+            SkPoint::Make(center->x, center->y), start_angle, end_angle, grad, nullptr));
+}
+
+skc_shader_t* skc_shader_make_linear_gradient_with_interpolation(const skc_point_t* points2,
+                                                                 const uint32_t* colors,
+                                                                 const float* positions,
+                                                                 int32_t color_count,
+                                                                 int32_t tile_mode,
+                                                                 int32_t interpolation_color_space,
+                                                                 int32_t interpolation_hue_method,
+                                                                 bool interpolation_in_premul) {
+    if (!points2) {
+        return nullptr;
+    }
+    SkPoint pts[2] = {
+            SkPoint::Make(points2[0].x, points2[0].y),
+            SkPoint::Make(points2[1].x, points2[1].y),
+    };
+    std::vector<SkColor4f> cols;
+    std::vector<float> pos;
+    SkGradient grad;
+    if (!skc_make_gradient_data(colors,
+                                positions,
+                                color_count,
+                                tile_mode,
+                                skc_make_interpolation(interpolation_color_space,
+                                                       interpolation_hue_method,
+                                                       interpolation_in_premul),
+                                &cols,
+                                &pos,
+                                &grad)) {
+        return nullptr;
+    }
+    return skc_shader_wrap(SkShaders::LinearGradient(pts, grad, nullptr));
+}
+
+skc_shader_t* skc_shader_make_radial_gradient_with_interpolation(const skc_point_t* center,
+                                                                 float radius,
+                                                                 const uint32_t* colors,
+                                                                 const float* positions,
+                                                                 int32_t color_count,
+                                                                 int32_t tile_mode,
+                                                                 int32_t interpolation_color_space,
+                                                                 int32_t interpolation_hue_method,
+                                                                 bool interpolation_in_premul) {
+    if (!center) {
+        return nullptr;
+    }
+    std::vector<SkColor4f> cols;
+    std::vector<float> pos;
+    SkGradient grad;
+    if (!skc_make_gradient_data(colors,
+                                positions,
+                                color_count,
+                                tile_mode,
+                                skc_make_interpolation(interpolation_color_space,
+                                                       interpolation_hue_method,
+                                                       interpolation_in_premul),
+                                &cols,
+                                &pos,
+                                &grad)) {
+        return nullptr;
+    }
+    return skc_shader_wrap(
+            SkShaders::RadialGradient(SkPoint::Make(center->x, center->y), radius, grad, nullptr));
+}
+
+skc_shader_t* skc_shader_make_two_point_conical_gradient_with_interpolation(
+        const skc_point_t* start,
+        float start_radius,
+        const skc_point_t* end,
+        float end_radius,
+        const uint32_t* colors,
+        const float* positions,
+        int32_t color_count,
+        int32_t tile_mode,
+        int32_t interpolation_color_space,
+        int32_t interpolation_hue_method,
+        bool interpolation_in_premul) {
+    if (!start || !end) {
+        return nullptr;
+    }
+    std::vector<SkColor4f> cols;
+    std::vector<float> pos;
+    SkGradient grad;
+    if (!skc_make_gradient_data(colors,
+                                positions,
+                                color_count,
+                                tile_mode,
+                                skc_make_interpolation(interpolation_color_space,
+                                                       interpolation_hue_method,
+                                                       interpolation_in_premul),
+                                &cols,
+                                &pos,
+                                &grad)) {
+        return nullptr;
+    }
+    return skc_shader_wrap(SkShaders::TwoPointConicalGradient(SkPoint::Make(start->x, start->y),
+                                                              start_radius,
+                                                              SkPoint::Make(end->x, end->y),
+                                                              end_radius,
+                                                              grad,
+                                                              nullptr));
+}
+
+skc_shader_t* skc_shader_make_sweep_gradient_with_interpolation(const skc_point_t* center,
+                                                                float start_angle,
+                                                                float end_angle,
+                                                                const uint32_t* colors,
+                                                                const float* positions,
+                                                                int32_t color_count,
+                                                                int32_t tile_mode,
+                                                                int32_t interpolation_color_space,
+                                                                int32_t interpolation_hue_method,
+                                                                bool interpolation_in_premul) {
+    if (!center) {
+        return nullptr;
+    }
+    std::vector<SkColor4f> cols;
+    std::vector<float> pos;
+    SkGradient grad;
+    if (!skc_make_gradient_data(colors,
+                                positions,
+                                color_count,
+                                tile_mode,
+                                skc_make_interpolation(interpolation_color_space,
+                                                       interpolation_hue_method,
+                                                       interpolation_in_premul),
+                                &cols,
+                                &pos,
+                                &grad)) {
         return nullptr;
     }
     return skc_shader_wrap(SkShaders::SweepGradient(
@@ -2928,6 +4151,18 @@ skc_runtime_effect_t* skc_runtime_effect_make_for_blender(const char* sksl,
             });
 }
 
+int32_t skc_sksl_version_default(void) { return static_cast<int32_t>(SkSL::Version::k100); }
+
+const char* skc_sksl_version_to_string(int32_t version) {
+    switch (static_cast<SkSL::Version>(version)) {
+        case SkSL::Version::k100:
+            return "k100";
+        case SkSL::Version::k300:
+            return "k300";
+    }
+    return "unknown";
+}
+
 void skc_runtime_effect_unref(skc_runtime_effect_t* effect) { delete effect; }
 
 size_t skc_runtime_effect_uniform_size(const skc_runtime_effect_t* effect) {
@@ -2935,6 +4170,44 @@ size_t skc_runtime_effect_uniform_size(const skc_runtime_effect_t* effect) {
         return 0;
     }
     return effect->effect->uniformSize();
+}
+
+bool skc_runtime_effect_find_uniform(const skc_runtime_effect_t* effect,
+                                     const char* name,
+                                     skc_runtime_effect_uniform_t* out) {
+    if (!effect || !effect->effect || !name || !out) {
+        return false;
+    }
+    const SkRuntimeEffect::Uniform* u = effect->effect->findUniform(name);
+    if (!u) {
+        return false;
+    }
+    static thread_local std::string skc_runtime_uniform_name;
+    skc_runtime_uniform_name.assign(u->name.data(), u->name.size());
+    out->name = skc_runtime_uniform_name.c_str();
+    out->offset = u->offset;
+    out->type = static_cast<int32_t>(u->type);
+    out->count = u->count;
+    out->flags = static_cast<uint32_t>(u->flags);
+    return true;
+}
+
+bool skc_runtime_effect_find_child(const skc_runtime_effect_t* effect,
+                                   const char* name,
+                                   skc_runtime_effect_child_t* out) {
+    if (!effect || !effect->effect || !name || !out) {
+        return false;
+    }
+    const SkRuntimeEffect::Child* c = effect->effect->findChild(name);
+    if (!c) {
+        return false;
+    }
+    static thread_local std::string skc_runtime_child_name;
+    skc_runtime_child_name.assign(c->name.data(), c->name.size());
+    out->name = skc_runtime_child_name.c_str();
+    out->type = static_cast<int32_t>(c->type);
+    out->index = c->index;
+    return true;
 }
 
 skc_shader_t* skc_runtime_effect_make_shader(const skc_runtime_effect_t* effect,
@@ -2946,6 +4219,74 @@ skc_shader_t* skc_runtime_effect_make_shader(const skc_runtime_effect_t* effect,
     return skc_shader_wrap(effect->effect->makeShader(u, nullptr, 0, nullptr));
 }
 
+skc_shader_t* skc_runtime_effect_make_shader_with_children(
+        const skc_runtime_effect_t* effect,
+        const skc_data_t* uniforms,
+        const skc_shader_t* const* shader_children,
+        int32_t child_count,
+        const skc_matrix_t* local_matrix) {
+    if (!effect || !effect->effect || child_count < 0) {
+        return nullptr;
+    }
+    if (child_count > 0 && !shader_children) {
+        return nullptr;
+    }
+    sk_sp<const SkData> u = uniforms ? sk_sp<const SkData>(uniforms->data) : nullptr;
+    std::vector<sk_sp<SkShader>> children;
+    children.reserve(static_cast<size_t>(child_count));
+    for (int32_t i = 0; i < child_count; ++i) {
+        children.push_back(shader_children[i] ? shader_children[i]->shader : nullptr);
+    }
+    SkMatrix lm;
+    const SkMatrix* lm_ptr = nullptr;
+    if (local_matrix) {
+        lm = skc_to_sk_matrix(*local_matrix);
+        lm_ptr = &lm;
+    }
+    return skc_shader_wrap(effect->effect->makeShader(u,
+                                                      child_count > 0 ? children.data() : nullptr,
+                                                      static_cast<size_t>(child_count),
+                                                      lm_ptr));
+}
+
+skc_shader_t* skc_runtime_effect_make_traced_shader(const skc_shader_t* shader,
+                                                    skc_ipoint_t trace_coord,
+                                                    skc_sksl_debug_trace_t** out_trace) {
+    if (out_trace) {
+        *out_trace = nullptr;
+    }
+    if (!shader || !shader->shader) {
+        return nullptr;
+    }
+    SkRuntimeEffect::TracedShader traced =
+            SkRuntimeEffect::MakeTraced(shader->shader, SkIPoint::Make(trace_coord.x, trace_coord.y));
+    if (!traced.shader) {
+        return nullptr;
+    }
+    skc_sksl_debug_trace_t* trace = skc_sksl_debug_trace_wrap(std::move(traced.debugTrace));
+    if (out_trace) {
+        *out_trace = trace;
+    } else {
+        delete trace;
+    }
+    return skc_shader_wrap(std::move(traced.shader));
+}
+
+skc_sksl_debug_trace_t* skc_sksl_debug_trace_ref(const skc_sksl_debug_trace_t* trace) {
+    return (trace && trace->trace) ? skc_sksl_debug_trace_wrap(trace->trace) : nullptr;
+}
+
+void skc_sksl_debug_trace_unref(skc_sksl_debug_trace_t* trace) { delete trace; }
+
+skc_data_t* skc_sksl_debug_trace_dump(const skc_sksl_debug_trace_t* trace) {
+    if (!trace || !trace->trace) {
+        return nullptr;
+    }
+    SkDynamicMemoryWStream stream;
+    trace->trace->dump(&stream);
+    return skc_data_wrap(stream.detachAsData());
+}
+
 skc_color_filter_t* skc_runtime_effect_make_color_filter(const skc_runtime_effect_t* effect,
                                                          const skc_data_t* uniforms) {
     if (!effect || !effect->effect) {
@@ -2953,6 +4294,27 @@ skc_color_filter_t* skc_runtime_effect_make_color_filter(const skc_runtime_effec
     }
     sk_sp<const SkData> u = uniforms ? sk_sp<const SkData>(uniforms->data) : nullptr;
     return skc_color_filter_wrap(effect->effect->makeColorFilter(u));
+}
+
+skc_color_filter_t* skc_runtime_effect_make_color_filter_with_children(
+        const skc_runtime_effect_t* effect,
+        const skc_data_t* uniforms,
+        const skc_color_filter_t* const* color_filter_children,
+        int32_t child_count) {
+    if (!effect || !effect->effect || child_count < 0) {
+        return nullptr;
+    }
+    if (child_count > 0 && !color_filter_children) {
+        return nullptr;
+    }
+    sk_sp<const SkData> u = uniforms ? sk_sp<const SkData>(uniforms->data) : nullptr;
+    std::vector<sk_sp<SkColorFilter>> children;
+    children.reserve(static_cast<size_t>(child_count));
+    for (int32_t i = 0; i < child_count; ++i) {
+        children.push_back(color_filter_children[i] ? color_filter_children[i]->filter : nullptr);
+    }
+    return skc_color_filter_wrap(effect->effect->makeColorFilter(
+            u, child_count > 0 ? children.data() : nullptr, static_cast<size_t>(child_count)));
 }
 
 skc_blender_t* skc_runtime_effect_make_blender(const skc_runtime_effect_t* effect,
@@ -2964,15 +4326,161 @@ skc_blender_t* skc_runtime_effect_make_blender(const skc_runtime_effect_t* effec
     return skc_blender_wrap(effect->effect->makeBlender(u, {}));
 }
 
+skc_blender_t* skc_runtime_effect_make_blender_with_children(
+        const skc_runtime_effect_t* effect,
+        const skc_data_t* uniforms,
+        const skc_blender_t* const* blender_children,
+        int32_t child_count) {
+    if (!effect || !effect->effect || child_count < 0) {
+        return nullptr;
+    }
+    if (child_count > 0 && !blender_children) {
+        return nullptr;
+    }
+    sk_sp<const SkData> u = uniforms ? sk_sp<const SkData>(uniforms->data) : nullptr;
+    std::vector<SkRuntimeEffect::ChildPtr> children;
+    children.reserve(static_cast<size_t>(child_count));
+    for (int32_t i = 0; i < child_count; ++i) {
+        children.emplace_back(blender_children[i] ? blender_children[i]->blender : nullptr);
+    }
+    return skc_blender_wrap(effect->effect->makeBlender(
+            u, SkSpan<const SkRuntimeEffect::ChildPtr>(children.data(), children.size())));
+}
+
+skc_image_filter_t* skc_image_filter_make_runtime_shader(const skc_runtime_effect_t* effect,
+                                                         const skc_data_t* uniforms,
+                                                         const char* child_shader_name,
+                                                         const skc_image_filter_t* input) {
+    return skc_image_filter_make_runtime_shader_with_sample_radius(
+            effect, uniforms, 0.0f, child_shader_name, input);
+}
+
+skc_image_filter_t* skc_image_filter_make_runtime_shader_with_sample_radius(
+        const skc_runtime_effect_t* effect,
+        const skc_data_t* uniforms,
+        float sample_radius,
+        const char* child_shader_name,
+        const skc_image_filter_t* input) {
+    if (!effect || !effect->effect) {
+        return nullptr;
+    }
+    SkRuntimeEffectBuilder builder(
+            effect->effect,
+            uniforms ? sk_sp<SkData>(uniforms->data)
+                     : SkData::MakeZeroInitialized(effect->effect->uniformSize()));
+    sk_sp<SkImageFilter> in = input ? input->filter : nullptr;
+    const std::string_view child =
+            child_shader_name ? std::string_view(child_shader_name) : std::string_view();
+    return skc_image_filter_wrap(
+            SkImageFilters::RuntimeShader(builder, sample_radius, child, std::move(in)));
+}
+
+skc_image_filter_t* skc_image_filter_make_runtime_shader_multi(
+        const skc_runtime_effect_t* effect,
+        const skc_data_t* uniforms,
+        const char* const* child_shader_names,
+        const skc_image_filter_t* const* inputs,
+        int32_t input_count) {
+    return skc_image_filter_make_runtime_shader_multi_with_max_sample_radius(
+            effect, uniforms, 0.0f, child_shader_names, inputs, input_count);
+}
+
+skc_image_filter_t* skc_image_filter_make_runtime_shader_multi_with_max_sample_radius(
+        const skc_runtime_effect_t* effect,
+        const skc_data_t* uniforms,
+        float max_sample_radius,
+        const char* const* child_shader_names,
+        const skc_image_filter_t* const* inputs,
+        int32_t input_count) {
+    if (!effect || !effect->effect || input_count < 0) {
+        return nullptr;
+    }
+    if (input_count > 0 && (!child_shader_names || !inputs)) {
+        return nullptr;
+    }
+    SkRuntimeEffectBuilder builder(
+            effect->effect,
+            uniforms ? sk_sp<SkData>(uniforms->data)
+                     : SkData::MakeZeroInitialized(effect->effect->uniformSize()));
+
+    std::vector<std::string_view> names;
+    std::vector<sk_sp<SkImageFilter>> in_filters;
+    names.reserve(static_cast<size_t>(input_count));
+    in_filters.reserve(static_cast<size_t>(input_count));
+    for (int32_t i = 0; i < input_count; ++i) {
+        names.push_back(child_shader_names[i] ? std::string_view(child_shader_names[i])
+                                              : std::string_view());
+        in_filters.push_back(inputs[i] ? inputs[i]->filter : nullptr);
+    }
+    return skc_image_filter_wrap(SkImageFilters::RuntimeShader(
+            builder, max_sample_radius, names.data(), in_filters.data(), input_count));
+}
+
 skc_document_t* skc_pdf_make_document(void) {
     auto stream = std::make_unique<SkDynamicMemoryWStream>();
     SkPDF::Metadata metadata;
     return skc_document_wrap(SkPDF::MakeDocument(stream.get(), metadata), std::move(stream));
 }
 
+skc_document_t* skc_pdf_make_document_with_jpeg_helpers(void) {
+    auto stream = std::make_unique<SkDynamicMemoryWStream>();
+    SkPDF::Metadata metadata = SkPDF::JPEG::MetadataWithCallbacks();
+    return skc_document_wrap(SkPDF::MakeDocument(stream.get(), metadata), std::move(stream));
+}
+
 skc_document_t* skc_multipicture_make_document(void) {
     auto stream = std::make_unique<SkDynamicMemoryWStream>();
     return skc_document_wrap(SkMultiPictureDocument::Make(stream.get(), nullptr, nullptr),
+                             std::move(stream));
+}
+
+skc_document_t* skc_multipicture_make_document_with_serial_procs(const skc_serial_procs_t* procs) {
+    auto stream = std::make_unique<SkDynamicMemoryWStream>();
+    std::shared_ptr<skc_serial_procs_holder_t> holder;
+    const SkSerialProcs* sk_procs = nullptr;
+    SkSerialProcs local_sk_procs{};
+    if (procs) {
+        holder = std::make_shared<skc_serial_procs_holder_t>();
+        holder->c = *procs;
+        if (holder->c.picture_proc) {
+            local_sk_procs.fPictureProc = skc_serial_picture_bridge;
+            local_sk_procs.fPictureCtx = holder.get();
+        }
+        if (holder->c.image_proc) {
+            local_sk_procs.fImageProc = skc_serial_image_bridge;
+            local_sk_procs.fImageCtx = holder.get();
+        }
+        if (holder->c.typeface_proc) {
+            local_sk_procs.fTypefaceProc = skc_serial_typeface_bridge;
+            local_sk_procs.fTypefaceCtx = holder.get();
+        }
+        sk_procs = &local_sk_procs;
+    }
+    skc_document_t* doc =
+            skc_document_wrap(SkMultiPictureDocument::Make(stream.get(), sk_procs, nullptr),
+                              std::move(stream));
+    if (doc && holder) {
+        doc->serial_procs_holder = std::move(holder);
+    }
+    return doc;
+}
+
+skc_document_t* skc_multipicture_make_document_with_end_page_callback(
+        skc_multipicture_on_end_page_proc on_end_page,
+        void* user_context) {
+    auto stream = std::make_unique<SkDynamicMemoryWStream>();
+    std::function<void(const SkPicture*)> callback;
+    if (on_end_page) {
+        callback = [on_end_page, user_context](const SkPicture* picture) {
+            if (!picture) {
+                return;
+            }
+            skc_picture_t wrapped{};
+            wrapped.picture = sk_ref_sp(const_cast<SkPicture*>(picture));
+            on_end_page(&wrapped, user_context);
+        };
+    }
+    return skc_document_wrap(SkMultiPictureDocument::Make(stream.get(), nullptr, std::move(callback)),
                              std::move(stream));
 }
 
@@ -2996,10 +4504,23 @@ skc_document_t* skc_xps_make_document(void* xps_factory, float dpi, bool allow_n
 void skc_document_destroy(skc_document_t* document) { delete document; }
 
 skc_canvas_t* skc_document_begin_page(skc_document_t* document, float width, float height) {
+    return skc_document_begin_page_with_content(document, width, height, nullptr);
+}
+
+skc_canvas_t* skc_document_begin_page_with_content(skc_document_t* document,
+                                                   float width,
+                                                   float height,
+                                                   const skc_rect_t* content) {
     if (!document || !document->document) {
         return nullptr;
     }
-    SkCanvas* canvas = document->document->beginPage(width, height);
+    SkRect content_rect_storage;
+    const SkRect* content_rect = nullptr;
+    if (content) {
+        content_rect_storage = skc_to_sk_rect(*content);
+        content_rect = &content_rect_storage;
+    }
+    SkCanvas* canvas = document->document->beginPage(width, height, content_rect);
     if (!canvas) {
         return nullptr;
     }
@@ -3072,6 +4593,66 @@ bool skc_multipicture_read_validate(const skc_data_t* data) {
     }
     std::vector<SkDocumentPage> pages(static_cast<size_t>(count));
     return SkMultiPictureDocument::Read(&stream, pages.data(), count, nullptr);
+}
+
+bool skc_multipicture_read_pages(const skc_data_t* data,
+                                 skc_picture_t** out_pictures,
+                                 float* out_widths,
+                                 float* out_heights,
+                                 int32_t page_count) {
+    return skc_multipicture_read_pages_with_deserial_procs(
+            data, out_pictures, out_widths, out_heights, page_count, nullptr);
+}
+
+bool skc_multipicture_read_pages_with_deserial_procs(const skc_data_t* data,
+                                                     skc_picture_t** out_pictures,
+                                                     float* out_widths,
+                                                     float* out_heights,
+                                                     int32_t page_count,
+                                                     const skc_deserial_procs_t* procs) {
+    if (!data || !data->data || page_count < 0 || (page_count > 0 && !out_pictures)) {
+        return false;
+    }
+    SkMemoryStream stream(data->data);
+    std::vector<SkDocumentPage> pages(static_cast<size_t>(page_count));
+    skc_deserial_procs_holder_t holder{};
+    SkDeserialProcs sk_procs{};
+    SkDeserialProcs* sk_procs_ptr = nullptr;
+    if (procs) {
+        holder.c = *procs;
+        if (holder.c.picture_proc) {
+            sk_procs.fPictureProc = skc_deserial_picture_bridge;
+            sk_procs.fPictureCtx = &holder;
+        }
+        if (holder.c.image_proc) {
+            sk_procs.fImageProc = skc_deserial_image_bridge;
+            sk_procs.fImageCtx = &holder;
+        }
+        if (holder.c.image_data_proc) {
+            sk_procs.fImageDataProc = skc_deserial_image_data_bridge;
+            sk_procs.fImageCtx = &holder;
+        }
+        if (holder.c.typeface_proc) {
+            sk_procs.fTypefaceStreamProc = skc_deserial_typeface_stream_bridge;
+            sk_procs.fTypefaceCtx = &holder;
+        }
+        sk_procs.fAllowSkSL = holder.c.allow_sksl;
+        sk_procs_ptr = &sk_procs;
+    }
+    if (!SkMultiPictureDocument::Read(&stream, pages.data(), page_count, sk_procs_ptr)) {
+        return false;
+    }
+    for (int32_t i = 0; i < page_count; ++i) {
+        const auto& page = pages[static_cast<size_t>(i)];
+        out_pictures[i] = skc_picture_wrap(page.fPicture);
+        if (out_widths) {
+            out_widths[i] = page.fSize.width();
+        }
+        if (out_heights) {
+            out_heights[i] = page.fSize.height();
+        }
+    }
+    return true;
 }
 
 skc_canvas_t* skc_svg_canvas_make(const skc_rect_t* bounds, uint32_t flags) {
@@ -3469,6 +5050,17 @@ skc_rrect_t skc_rrect_make_rect_radii(const skc_rect_t* rect, const float radii8
     return skc_from_sk_rrect(rr);
 }
 
+skc_arc_t skc_arc_make(const skc_rect_t* oval,
+                       float start_angle,
+                       float sweep_angle,
+                       skc_arc_type_t type) {
+    if (!oval) {
+        return skc_arc_t{};
+    }
+    return skc_from_sk_arc(SkArc::Make(
+            skc_to_sk_rect(*oval), start_angle, sweep_angle, static_cast<SkArc::Type>(type)));
+}
+
 int32_t skc_rrect_type(const skc_rrect_t* rrect) {
     if (!rrect) {
         return static_cast<int32_t>(SkRRect::kEmpty_Type);
@@ -3599,6 +5191,101 @@ void skc_matrix_map_point(
     skc_to_sk_matrix(*matrix).mapPoints({&dst, 1}, {&src, 1});
     *out_x = dst.x();
     *out_y = dst.y();
+}
+
+skc_point_t skc_matrix_map_origin(const skc_matrix_t* matrix) {
+    if (!matrix) {
+        return skc_point_t{0.0f, 0.0f};
+    }
+    return skc_from_sk_point(skc_to_sk_matrix(*matrix).mapOrigin());
+}
+
+skc_point_t skc_matrix_map_vector(const skc_matrix_t* matrix, skc_point_t vector) {
+    if (!matrix) {
+        return vector;
+    }
+    return skc_from_sk_point(skc_to_sk_matrix(*matrix).mapVector(vector.x, vector.y));
+}
+
+bool skc_matrix_map_rect(const skc_matrix_t* matrix, const skc_rect_t* src, skc_rect_t* out_dst) {
+    if (!matrix || !src || !out_dst) {
+        return false;
+    }
+    SkRect dst;
+    const bool axis_aligned = skc_to_sk_matrix(*matrix).mapRect(&dst, skc_to_sk_rect(*src));
+    *out_dst = skc_from_sk_rect(dst);
+    return axis_aligned;
+}
+
+bool skc_matrix_is_similarity(const skc_matrix_t* matrix) {
+    return matrix ? skc_to_sk_matrix(*matrix).isSimilarity() : false;
+}
+
+bool skc_matrix_preserves_right_angles(const skc_matrix_t* matrix) {
+    return matrix ? skc_to_sk_matrix(*matrix).preservesRightAngles() : false;
+}
+
+bool skc_matrix_set_poly_to_poly(skc_matrix_t* matrix,
+                                 const skc_point_t* src,
+                                 const skc_point_t* dst,
+                                 int32_t count) {
+    if (!matrix || count < 0 || count > 4 || (count > 0 && (!src || !dst))) {
+        return false;
+    }
+    SkMatrix m = skc_to_sk_matrix(*matrix);
+    const bool ok = m.setPolyToPoly(SkSpan<const SkPoint>(reinterpret_cast<const SkPoint*>(src),
+                                                          static_cast<size_t>(count)),
+                                    SkSpan<const SkPoint>(reinterpret_cast<const SkPoint*>(dst),
+                                                          static_cast<size_t>(count)));
+    *matrix = skc_from_sk_matrix(m);
+    return ok;
+}
+
+float skc_matrix_map_radius(const skc_matrix_t* matrix, float radius) {
+    return matrix ? skc_to_sk_matrix(*matrix).mapRadius(radius) : radius;
+}
+
+float skc_matrix_get_min_scale(const skc_matrix_t* matrix) {
+    return matrix ? skc_to_sk_matrix(*matrix).getMinScale() : -1.0f;
+}
+
+float skc_matrix_get_max_scale(const skc_matrix_t* matrix) {
+    return matrix ? skc_to_sk_matrix(*matrix).getMaxScale() : -1.0f;
+}
+
+bool skc_matrix_decompose_scale(const skc_matrix_t* matrix,
+                                float* out_scale_x,
+                                float* out_scale_y,
+                                skc_matrix_t* out_remaining) {
+    if (!matrix || !out_scale_x || !out_scale_y) {
+        return false;
+    }
+    SkSize scale;
+    SkMatrix remaining;
+    const bool ok =
+            skc_to_sk_matrix(*matrix).decomposeScale(&scale, out_remaining ? &remaining : nullptr);
+    if (!ok) {
+        return false;
+    }
+    *out_scale_x = scale.width();
+    *out_scale_y = scale.height();
+    if (out_remaining) {
+        *out_remaining = skc_from_sk_matrix(remaining);
+    }
+    return true;
+}
+
+void skc_matrix_map_rect_to_quad(const skc_matrix_t* matrix,
+                                 const skc_rect_t* rect,
+                                 skc_point_t out_quad4[4]) {
+    if (!matrix || !rect || !out_quad4) {
+        return;
+    }
+    SkPoint quad[4];
+    skc_to_sk_matrix(*matrix).mapRectToQuad(quad, skc_to_sk_rect(*rect));
+    for (int i = 0; i < 4; ++i) {
+        out_quad4[i] = skc_from_sk_point(quad[i]);
+    }
 }
 
 skc_sampling_options_t skc_sampling_options_make(int32_t filter, int32_t mipmap) {
@@ -3919,11 +5606,44 @@ skc_m44_t skc_m44_make_rotate(skc_v3_t axis, float radians) {
     return skc_from_sk_m44(SkM44::Rotate(skc_to_sk_v3(axis), radians));
 }
 
+skc_m44_t skc_m44_make_rect_to_rect(const skc_rect_t* src, const skc_rect_t* dst) {
+    if (!src || !dst) {
+        return skc_m44_t{};
+    }
+    return skc_from_sk_m44(SkM44::RectToRect(skc_to_sk_rect(*src), skc_to_sk_rect(*dst)));
+}
+
+skc_m44_t skc_m44_make_look_at(skc_v3_t eye, skc_v3_t center, skc_v3_t up) {
+    return skc_from_sk_m44(
+            SkM44::LookAt(skc_to_sk_v3(eye), skc_to_sk_v3(center), skc_to_sk_v3(up)));
+}
+
+skc_m44_t skc_m44_make_perspective(float near, float far, float angle) {
+    return skc_from_sk_m44(SkM44::Perspective(near, far, angle));
+}
+
+skc_m44_t skc_m44_make_rows(skc_v4_t r0, skc_v4_t r1, skc_v4_t r2, skc_v4_t r3) {
+    return skc_from_sk_m44(
+            SkM44::Rows(skc_to_sk_v4(r0), skc_to_sk_v4(r1), skc_to_sk_v4(r2), skc_to_sk_v4(r3)));
+}
+
+skc_m44_t skc_m44_make_cols(skc_v4_t c0, skc_v4_t c1, skc_v4_t c2, skc_v4_t c3) {
+    return skc_from_sk_m44(
+            SkM44::Cols(skc_to_sk_v4(c0), skc_to_sk_v4(c1), skc_to_sk_v4(c2), skc_to_sk_v4(c3)));
+}
+
 skc_m44_t skc_m44_from_row_major(const float src16[16]) {
     if (!src16) {
         return skc_m44_t{};
     }
     return skc_from_sk_m44(SkM44::RowMajor(src16));
+}
+
+skc_m44_t skc_m44_from_col_major(const float src16[16]) {
+    if (!src16) {
+        return skc_m44_t{};
+    }
+    return skc_from_sk_m44(SkM44::ColMajor(src16));
 }
 
 void skc_m44_to_row_major(const skc_m44_t* matrix, float dst16[16]) {
@@ -3934,6 +5654,14 @@ void skc_m44_to_row_major(const skc_m44_t* matrix, float dst16[16]) {
     sk.getRowMajor(dst16);
 }
 
+void skc_m44_to_col_major(const skc_m44_t* matrix, float dst16[16]) {
+    if (!matrix || !dst16) {
+        return;
+    }
+    SkM44 sk = skc_to_sk_m44(*matrix);
+    sk.getColMajor(dst16);
+}
+
 void skc_m44_concat(skc_m44_t* dst, const skc_m44_t* a, const skc_m44_t* b) {
     if (!dst || !a || !b) {
         return;
@@ -3941,6 +5669,40 @@ void skc_m44_concat(skc_m44_t* dst, const skc_m44_t* a, const skc_m44_t* b) {
     SkM44 out;
     out.setConcat(skc_to_sk_m44(*a), skc_to_sk_m44(*b));
     *dst = skc_from_sk_m44(out);
+}
+
+void skc_m44_pre_concat(skc_m44_t* matrix, const skc_m44_t* other) {
+    if (!matrix || !other) {
+        return;
+    }
+    SkM44 m = skc_to_sk_m44(*matrix);
+    m.preConcat(skc_to_sk_m44(*other));
+    *matrix = skc_from_sk_m44(m);
+}
+
+void skc_m44_post_concat(skc_m44_t* matrix, const skc_m44_t* other) {
+    if (!matrix || !other) {
+        return;
+    }
+    SkM44 m = skc_to_sk_m44(*matrix);
+    m.postConcat(skc_to_sk_m44(*other));
+    *matrix = skc_from_sk_m44(m);
+}
+
+skc_m44_t skc_m44_transpose(const skc_m44_t* matrix) {
+    if (!matrix) {
+        return skc_m44_t{};
+    }
+    return skc_from_sk_m44(skc_to_sk_m44(*matrix).transpose());
+}
+
+void skc_m44_normalize_perspective(skc_m44_t* matrix) {
+    if (!matrix) {
+        return;
+    }
+    SkM44 m = skc_to_sk_m44(*matrix);
+    m.normalizePerspective();
+    *matrix = skc_from_sk_m44(m);
 }
 
 bool skc_m44_invert(const skc_m44_t* src, skc_m44_t* inverse) {
@@ -3960,6 +5722,69 @@ bool skc_m44_equal(const skc_m44_t* a, const skc_m44_t* b) {
         return false;
     }
     return skc_to_sk_m44(*a) == skc_to_sk_m44(*b);
+}
+
+void skc_m44_set_translate(skc_m44_t* matrix, float x, float y, float z) {
+    if (!matrix) {
+        return;
+    }
+    SkM44 m = skc_to_sk_m44(*matrix);
+    m.setTranslate(x, y, z);
+    *matrix = skc_from_sk_m44(m);
+}
+
+void skc_m44_set_scale(skc_m44_t* matrix, float x, float y, float z) {
+    if (!matrix) {
+        return;
+    }
+    SkM44 m = skc_to_sk_m44(*matrix);
+    m.setScale(x, y, z);
+    *matrix = skc_from_sk_m44(m);
+}
+
+void skc_m44_set_rotate(skc_m44_t* matrix, skc_v3_t axis, float radians) {
+    if (!matrix) {
+        return;
+    }
+    SkM44 m = skc_to_sk_m44(*matrix);
+    m.setRotate(skc_to_sk_v3(axis), radians);
+    *matrix = skc_from_sk_m44(m);
+}
+
+void skc_m44_pre_translate(skc_m44_t* matrix, float x, float y, float z) {
+    if (!matrix) {
+        return;
+    }
+    SkM44 m = skc_to_sk_m44(*matrix);
+    m.preTranslate(x, y, z);
+    *matrix = skc_from_sk_m44(m);
+}
+
+void skc_m44_post_translate(skc_m44_t* matrix, float x, float y, float z) {
+    if (!matrix) {
+        return;
+    }
+    SkM44 m = skc_to_sk_m44(*matrix);
+    m.postTranslate(x, y, z);
+    *matrix = skc_from_sk_m44(m);
+}
+
+void skc_m44_pre_scale(skc_m44_t* matrix, float x, float y, float z) {
+    if (!matrix) {
+        return;
+    }
+    SkM44 m = skc_to_sk_m44(*matrix);
+    m.preScale(x, y, z);
+    *matrix = skc_from_sk_m44(m);
+}
+
+void skc_m44_post_scale(skc_m44_t* matrix, float x, float y, float z) {
+    if (!matrix) {
+        return;
+    }
+    SkM44 m = skc_to_sk_m44(*matrix);
+    m.setConcat(m, SkM44::Scale(x, y, z));
+    *matrix = skc_from_sk_m44(m);
 }
 
 skc_v4_t skc_m44_map(const skc_m44_t* matrix, skc_v4_t v) {
@@ -4621,6 +6446,45 @@ int32_t skc_yuva_pixmaps_num_planes(const skc_yuva_pixmaps_t* pixmaps) {
     return pixmaps ? pixmaps->pixmaps.numPlanes() : 0;
 }
 
+void skc_yuva_info_get_yuva_locations(int32_t plane_config,
+                                      const uint32_t plane_channel_flags[4],
+                                      int32_t out_plane_indices[4],
+                                      int32_t out_channel_indices[4]) {
+    SkYUVAInfo::YUVALocations locations = SkYUVAInfo::GetYUVALocations(
+            static_cast<SkYUVAInfo::PlaneConfig>(plane_config), plane_channel_flags);
+    for (int i = 0; i < 4; ++i) {
+        out_plane_indices[i] = locations[i].fPlane;
+        out_channel_indices[i] = static_cast<int32_t>(locations[i].fChannel);
+    }
+}
+
+skc_yuva_info_t* skc_yuva_info_make_subsampling(const skc_yuva_info_t* info, int32_t subsampling) {
+    if (!info) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_yuva_info_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->yuva_info =
+            info->yuva_info.makeSubsampling(static_cast<SkYUVAInfo::Subsampling>(subsampling));
+    return out;
+}
+
+skc_yuva_info_t* skc_yuva_info_make_dimensions(const skc_yuva_info_t* info,
+                                               int32_t width,
+                                               int32_t height) {
+    if (!info) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_yuva_info_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->yuva_info = info->yuva_info.makeDimensions(SkISize::Make(width, height));
+    return out;
+}
+
 skc_pixel_ref_t* skc_pixel_ref_ref(const skc_pixel_ref_t* pixel_ref) {
     return (pixel_ref && pixel_ref->pixel_ref) ? skc_pixel_ref_wrap(pixel_ref->pixel_ref) : nullptr;
 }
@@ -4773,6 +6637,8 @@ skc_string_t* skc_string_printf(const char* format, ...) {
 }
 
 void skc_graphics_init(void) { SkGraphics::Init(); }
+
+int32_t skc_milestone(void) { return SK_MILESTONE; }
 
 size_t skc_graphics_get_font_cache_limit(void) { return SkGraphics::GetFontCacheLimit(); }
 
@@ -5118,6 +6984,156 @@ skc_font_scanner_t* skc_font_scanner_make_fontations(void) {
     return out;
 }
 
+bool skc_font_scanner_scan_file(const skc_font_scanner_t* scanner,
+                                const skc_data_t* data,
+                                int32_t* out_num_faces) {
+    if (out_num_faces) {
+        *out_num_faces = 0;
+    }
+    if (!scanner || !scanner->scanner || !data || !data->data) {
+        return false;
+    }
+    std::unique_ptr<SkStreamAsset> stream = std::make_unique<SkMemoryStream>(data->data);
+    int num_faces = 0;
+    const bool ok = scanner->scanner->scanFile(stream.get(), &num_faces);
+    if (out_num_faces) {
+        *out_num_faces = num_faces;
+    }
+    return ok;
+}
+
+bool skc_font_scanner_scan_face(const skc_font_scanner_t* scanner,
+                                const skc_data_t* data,
+                                int32_t face_index,
+                                int32_t* out_num_instances) {
+    if (out_num_instances) {
+        *out_num_instances = 0;
+    }
+    if (!scanner || !scanner->scanner || !data || !data->data || face_index < 0) {
+        return false;
+    }
+    std::unique_ptr<SkStreamAsset> stream = std::make_unique<SkMemoryStream>(data->data);
+    int num_instances = 0;
+    const bool ok = scanner->scanner->scanFace(stream.get(), face_index, &num_instances);
+    if (out_num_instances) {
+        *out_num_instances = num_instances;
+    }
+    return ok;
+}
+
+bool skc_font_scanner_scan_instance(const skc_font_scanner_t* scanner,
+                                    const skc_data_t* data,
+                                    int32_t face_index,
+                                    int32_t instance_index,
+                                    skc_string_t* out_name,
+                                    skc_font_style_t* out_style,
+                                    bool* out_is_fixed_pitch,
+                                    skc_font_variation_axis_t* out_axes,
+                                    int32_t axis_capacity,
+                                    int32_t* out_axis_count,
+                                    skc_font_variation_coord_t* out_position,
+                                    int32_t position_capacity,
+                                    int32_t* out_position_count) {
+    if (out_name) {
+        out_name->str.reset();
+    }
+    if (out_style) {
+        *out_style = skc_font_style_make(0, 0, 0);
+    }
+    if (out_is_fixed_pitch) {
+        *out_is_fixed_pitch = false;
+    }
+    if (out_axis_count) {
+        *out_axis_count = 0;
+    }
+    if (out_position_count) {
+        *out_position_count = 0;
+    }
+    if (!scanner || !scanner->scanner || !data || !data->data || face_index < 0 || instance_index < 0 ||
+        axis_capacity < 0 || position_capacity < 0) {
+        return false;
+    }
+
+    std::unique_ptr<SkStreamAsset> stream = std::make_unique<SkMemoryStream>(data->data);
+    SkString sk_name;
+    SkFontStyle sk_style;
+    bool sk_is_fixed_pitch = false;
+    SkFontScanner::AxisDefinitions axes;
+    SkFontScanner::VariationPosition position;
+    const bool ok = scanner->scanner->scanInstance(stream.get(),
+                                                   face_index,
+                                                   instance_index,
+                                                   &sk_name,
+                                                   &sk_style,
+                                                   &sk_is_fixed_pitch,
+                                                   &axes,
+                                                   &position);
+    if (!ok) {
+        return false;
+    }
+
+    if (out_name) {
+        out_name->str = std::move(sk_name);
+    }
+    if (out_style) {
+        *out_style = skc_from_sk_font_style(sk_style);
+    }
+    if (out_is_fixed_pitch) {
+        *out_is_fixed_pitch = sk_is_fixed_pitch;
+    }
+    if (out_axis_count) {
+        *out_axis_count = static_cast<int32_t>(axes.size());
+    }
+    if (out_position_count) {
+        *out_position_count = static_cast<int32_t>(position.size());
+    }
+
+    if (out_axes && axis_capacity > 0) {
+        const int32_t to_copy = std::min(static_cast<int32_t>(axes.size()), axis_capacity);
+        for (int32_t i = 0; i < to_copy; ++i) {
+            const auto& axis = axes[static_cast<size_t>(i)];
+            out_axes[i].tag = static_cast<uint32_t>(axis.tag);
+            out_axes[i].min = axis.min;
+            out_axes[i].def = axis.def;
+            out_axes[i].max = axis.max;
+            out_axes[i].hidden = axis.isHidden();
+        }
+    }
+
+    if (out_position && position_capacity > 0) {
+        const int32_t to_copy = std::min(static_cast<int32_t>(position.size()), position_capacity);
+        for (int32_t i = 0; i < to_copy; ++i) {
+            const auto& coord = position[static_cast<size_t>(i)];
+            out_position[i].axis = static_cast<uint32_t>(coord.axis);
+            out_position[i].value = coord.value;
+        }
+    }
+    return true;
+}
+
+skc_typeface_t* skc_font_scanner_make_typeface_from_stream_data(const skc_font_scanner_t* scanner,
+                                                                 const skc_data_t* data,
+                                                                 const skc_font_arguments_t* args) {
+    if (!scanner || !scanner->scanner || !data || !data->data) {
+        return nullptr;
+    }
+    std::unique_ptr<SkStreamAsset> stream = std::make_unique<SkMemoryStream>(data->data);
+    SkFontArguments sk_args;
+    std::vector<SkFontArguments::VariationPosition::Coordinate> sk_coords;
+    std::vector<SkFontArguments::Palette::Override> sk_overrides;
+    if (args && !skc_to_sk_font_arguments(args, &sk_args, &sk_coords, &sk_overrides)) {
+        return nullptr;
+    }
+    return skc_typeface_wrap(scanner->scanner->MakeFromStream(std::move(stream), sk_args));
+}
+
+uint32_t skc_font_scanner_factory_id(const skc_font_scanner_t* scanner) {
+    if (!scanner || !scanner->scanner) {
+        return 0;
+    }
+    return static_cast<uint32_t>(scanner->scanner->getFactoryId());
+}
+
 void skc_font_scanner_destroy(skc_font_scanner_t* scanner) { delete scanner; }
 
 skc_ordered_font_mgr_t* skc_ordered_font_mgr_create(void) {
@@ -5155,12 +7171,94 @@ int32_t skc_font_mgr_count_families(const skc_font_mgr_t* mgr) {
     return mgr->mgr->countFamilies();
 }
 
+void skc_font_mgr_get_family_name(const skc_font_mgr_t* mgr,
+                                  int32_t index,
+                                  skc_string_t* out_family_name) {
+    if (!mgr || !mgr->mgr || !out_family_name) {
+        return;
+    }
+    SkString name;
+    mgr->mgr->getFamilyName(index, &name);
+    out_family_name->str = std::move(name);
+}
+
+skc_font_style_set_t* skc_font_mgr_create_style_set(const skc_font_mgr_t* mgr, int32_t index) {
+    if (!mgr || !mgr->mgr) {
+        return nullptr;
+    }
+    return skc_font_style_set_wrap(mgr->mgr->createStyleSet(index));
+}
+
 skc_font_style_set_t* skc_font_mgr_match_family(const skc_font_mgr_t* mgr,
                                                 const char* family_name) {
     if (!mgr || !mgr->mgr) {
         return nullptr;
     }
     return skc_font_style_set_wrap(mgr->mgr->matchFamily(family_name));
+}
+
+skc_typeface_t* skc_font_mgr_match_family_style(const skc_font_mgr_t* mgr,
+                                                const char* family_name,
+                                                const skc_font_style_t* style) {
+    if (!mgr || !mgr->mgr || !style) {
+        return nullptr;
+    }
+    return skc_typeface_wrap(mgr->mgr->matchFamilyStyle(family_name, skc_to_sk_font_style(*style)));
+}
+
+skc_typeface_t* skc_font_mgr_match_family_style_character(const skc_font_mgr_t* mgr,
+                                                          const char* family_name,
+                                                          const skc_font_style_t* style,
+                                                          const char* const* bcp47,
+                                                          int32_t bcp47_count,
+                                                          int32_t character) {
+    if (!mgr || !mgr->mgr || !style || bcp47_count < 0) {
+        return nullptr;
+    }
+    return skc_typeface_wrap(
+            mgr->mgr->matchFamilyStyleCharacter(family_name,
+                                                skc_to_sk_font_style(*style),
+                                                const_cast<const char**>(bcp47),
+                                                bcp47_count,
+                                                static_cast<SkUnichar>(character)));
+}
+
+skc_typeface_t* skc_font_mgr_make_from_data(const skc_font_mgr_t* mgr,
+                                            const skc_data_t* data,
+                                            int32_t ttc_index) {
+    if (!mgr || !mgr->mgr || !data || !data->data) {
+        return nullptr;
+    }
+    return skc_typeface_wrap(mgr->mgr->makeFromData(data->data, ttc_index));
+}
+
+skc_typeface_t* skc_font_mgr_make_from_stream_data(const skc_font_mgr_t* mgr,
+                                                   const skc_data_t* data,
+                                                   int32_t ttc_index) {
+    if (!mgr || !mgr->mgr || !data || !data->data) {
+        return nullptr;
+    }
+    std::unique_ptr<SkStreamAsset> stream = std::make_unique<SkMemoryStream>(data->data);
+    return skc_typeface_wrap(mgr->mgr->makeFromStream(std::move(stream), ttc_index));
+}
+
+skc_typeface_t* skc_font_mgr_make_from_file(const skc_font_mgr_t* mgr,
+                                            const char* path,
+                                            int32_t ttc_index) {
+    if (!mgr || !mgr->mgr || !path) {
+        return nullptr;
+    }
+    return skc_typeface_wrap(mgr->mgr->makeFromFile(path, ttc_index));
+}
+
+skc_typeface_t* skc_font_mgr_legacy_make_typeface(const skc_font_mgr_t* mgr,
+                                                  const char* family_name,
+                                                  const skc_font_style_t* style) {
+    if (!mgr || !mgr->mgr || !style) {
+        return nullptr;
+    }
+    return skc_typeface_wrap(
+            mgr->mgr->legacyMakeTypeface(family_name, skc_to_sk_font_style(*style)));
 }
 
 skc_font_style_set_t* skc_font_style_set_create_empty(void) {
@@ -5178,6 +7276,39 @@ int32_t skc_font_style_set_count(const skc_font_style_set_t* set) {
         return 0;
     }
     return set->set->count();
+}
+
+void skc_font_style_set_get_style(const skc_font_style_set_t* set,
+                                  int32_t index,
+                                  skc_font_style_t* out_style,
+                                  skc_string_t* out_style_name) {
+    if (!set || !set->set) {
+        return;
+    }
+    SkFontStyle style;
+    SkString name;
+    set->set->getStyle(index, out_style ? &style : nullptr, out_style_name ? &name : nullptr);
+    if (out_style) {
+        *out_style = skc_from_sk_font_style(style);
+    }
+    if (out_style_name) {
+        out_style_name->str = std::move(name);
+    }
+}
+
+skc_typeface_t* skc_font_style_set_create_typeface(const skc_font_style_set_t* set, int32_t index) {
+    if (!set || !set->set) {
+        return nullptr;
+    }
+    return skc_typeface_wrap(set->set->createTypeface(index));
+}
+
+skc_typeface_t* skc_font_style_set_match_style(const skc_font_style_set_t* set,
+                                               const skc_font_style_t* style) {
+    if (!set || !set->set || !style) {
+        return nullptr;
+    }
+    return skc_typeface_wrap(set->set->matchStyle(skc_to_sk_font_style(*style)));
 }
 
 skc_custom_typeface_builder_t* skc_custom_typeface_builder_create(void) {
@@ -5317,6 +7448,39 @@ skc_typeface_t* skc_typeface_ref(const skc_typeface_t* typeface) {
 
 void skc_typeface_unref(skc_typeface_t* typeface) { delete typeface; }
 
+skc_typeface_t* skc_typeface_make_clone_with_variations(const skc_typeface_t* typeface,
+                                                        const skc_font_variation_coord_t* coords,
+                                                        int32_t coord_count) {
+    if (!typeface || !typeface->typeface || coord_count < 0 || (coord_count > 0 && !coords)) {
+        return nullptr;
+    }
+    std::vector<SkFontArguments::VariationPosition::Coordinate> sk_coords(
+            static_cast<size_t>(coord_count));
+    for (int32_t i = 0; i < coord_count; ++i) {
+        sk_coords[static_cast<size_t>(i)] = {
+                static_cast<SkFourByteTag>(coords[i].axis),
+                coords[i].value,
+        };
+    }
+    SkFontArguments args;
+    args.setVariationDesignPosition({sk_coords.data(), coord_count});
+    return skc_typeface_wrap(typeface->typeface->makeClone(args));
+}
+
+skc_typeface_t* skc_typeface_make_clone_with_font_arguments(const skc_typeface_t* typeface,
+                                                            const skc_font_arguments_t* args) {
+    if (!typeface || !typeface->typeface || !args) {
+        return nullptr;
+    }
+    SkFontArguments sk_args;
+    std::vector<SkFontArguments::VariationPosition::Coordinate> sk_coords;
+    std::vector<SkFontArguments::Palette::Override> sk_overrides;
+    if (!skc_to_sk_font_arguments(args, &sk_args, &sk_coords, &sk_overrides)) {
+        return nullptr;
+    }
+    return skc_typeface_wrap(typeface->typeface->makeClone(sk_args));
+}
+
 uint32_t skc_typeface_unique_id(const skc_typeface_t* typeface) {
     if (!typeface || !typeface->typeface) {
         return 0;
@@ -5343,8 +7507,131 @@ bool skc_typeface_is_fixed_pitch(const skc_typeface_t* typeface) {
     return typeface && typeface->typeface ? typeface->typeface->isFixedPitch() : false;
 }
 
+void skc_typeface_get_family_name(const skc_typeface_t* typeface, skc_string_t* out_family_name) {
+    if (!typeface || !typeface->typeface || !out_family_name) {
+        return;
+    }
+    SkString name;
+    typeface->typeface->getFamilyName(&name);
+    out_family_name->str = std::move(name);
+}
+
+bool skc_typeface_get_postscript_name(const skc_typeface_t* typeface, skc_string_t* out_name) {
+    if (!typeface || !typeface->typeface || !out_name) {
+        return false;
+    }
+    SkString name;
+    const bool ok = typeface->typeface->getPostScriptName(&name);
+    if (ok) {
+        out_name->str = std::move(name);
+    } else {
+        out_name->str.reset();
+    }
+    return ok;
+}
+
+int32_t skc_typeface_get_resource_name(const skc_typeface_t* typeface, skc_string_t* out_name) {
+    if (!typeface || !typeface->typeface || !out_name) {
+        return -1;
+    }
+    SkString name;
+    const int result = typeface->typeface->getResourceName(&name);
+    if (result >= 0) {
+        out_name->str = std::move(name);
+    } else {
+        out_name->str.reset();
+    }
+    return result;
+}
+
+skc_font_family_name_iterator_t* skc_typeface_create_family_name_iterator(
+        const skc_typeface_t* typeface) {
+    if (!typeface || !typeface->typeface) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_font_family_name_iterator_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->iterator = typeface->typeface->createFamilyNameIterator();
+    if (!out->iterator) {
+        delete out;
+        return nullptr;
+    }
+    return out;
+}
+
+void skc_font_family_name_iterator_destroy(skc_font_family_name_iterator_t* iterator) {
+    if (!iterator) {
+        return;
+    }
+    if (iterator->iterator) {
+        iterator->iterator->unref();
+    }
+    delete iterator;
+}
+
+bool skc_font_family_name_iterator_next(skc_font_family_name_iterator_t* iterator,
+                                        skc_string_t* out_name,
+                                        skc_string_t* out_language) {
+    if (!iterator || !iterator->iterator || !out_name || !out_language) {
+        return false;
+    }
+    SkTypeface::LocalizedString localized;
+    if (!iterator->iterator->next(&localized)) {
+        return false;
+    }
+    out_name->str = std::move(localized.fString);
+    out_language->str = std::move(localized.fLanguage);
+    return true;
+}
+
 int32_t skc_typeface_count_glyphs(const skc_typeface_t* typeface) {
     return typeface && typeface->typeface ? typeface->typeface->countGlyphs() : 0;
+}
+
+int32_t skc_typeface_get_variation_design_position(const skc_typeface_t* typeface,
+                                                   skc_font_variation_coord_t* out_coords,
+                                                   int32_t coord_count) {
+    if (!typeface || !typeface->typeface || coord_count < 0) {
+        return -1;
+    }
+    std::vector<SkFontArguments::VariationPosition::Coordinate> coords_storage(
+            static_cast<size_t>(coord_count > 0 ? coord_count : 0));
+    const int count = typeface->typeface->getVariationDesignPosition(SkSpan(coords_storage));
+    if (count <= 0 || !out_coords || coord_count <= 0) {
+        return count;
+    }
+    const int to_copy = std::min(count, coord_count);
+    for (int i = 0; i < to_copy; ++i) {
+        out_coords[i].axis = static_cast<uint32_t>(coords_storage[static_cast<size_t>(i)].axis);
+        out_coords[i].value = coords_storage[static_cast<size_t>(i)].value;
+    }
+    return count;
+}
+
+int32_t skc_typeface_get_variation_design_parameters(const skc_typeface_t* typeface,
+                                                     skc_font_variation_axis_t* out_axes,
+                                                     int32_t axis_count) {
+    if (!typeface || !typeface->typeface || axis_count < 0) {
+        return -1;
+    }
+    std::vector<SkFontParameters::Variation::Axis> axes_storage(
+            static_cast<size_t>(axis_count > 0 ? axis_count : 0));
+    const int count = typeface->typeface->getVariationDesignParameters(SkSpan(axes_storage));
+    if (count <= 0 || !out_axes || axis_count <= 0) {
+        return count;
+    }
+    const int to_copy = std::min(count, axis_count);
+    for (int i = 0; i < to_copy; ++i) {
+        const auto& axis = axes_storage[static_cast<size_t>(i)];
+        out_axes[i].tag = static_cast<uint32_t>(axis.tag);
+        out_axes[i].min = axis.min;
+        out_axes[i].def = axis.def;
+        out_axes[i].max = axis.max;
+        out_axes[i].hidden = axis.isHidden();
+    }
+    return count;
 }
 
 skc_data_t* skc_typeface_serialize(const skc_typeface_t* typeface, int32_t behavior) {
@@ -5353,6 +7640,66 @@ skc_data_t* skc_typeface_serialize(const skc_typeface_t* typeface, int32_t behav
     }
     return skc_data_wrap(
             typeface->typeface->serialize(static_cast<SkTypeface::SerializeBehavior>(behavior)));
+}
+
+int32_t skc_typeface_count_tables(const skc_typeface_t* typeface) {
+    return (typeface && typeface->typeface) ? typeface->typeface->countTables() : 0;
+}
+
+size_t skc_typeface_get_table_size(const skc_typeface_t* typeface, uint32_t table_tag) {
+    if (!typeface || !typeface->typeface) {
+        return 0;
+    }
+    return typeface->typeface->getTableSize(static_cast<SkFontTableTag>(table_tag));
+}
+
+size_t skc_typeface_get_table_data(const skc_typeface_t* typeface,
+                                   uint32_t table_tag,
+                                   size_t offset,
+                                   size_t length,
+                                   void* out_data) {
+    if (!typeface || !typeface->typeface || (!out_data && length > 0)) {
+        return 0;
+    }
+    return typeface->typeface->getTableData(
+            static_cast<SkFontTableTag>(table_tag), offset, length, out_data);
+}
+
+int32_t skc_typeface_read_table_tags(const skc_typeface_t* typeface,
+                                     uint32_t* out_tags,
+                                     int32_t tag_count) {
+    if (!typeface || !typeface->typeface || tag_count < 0 || (tag_count > 0 && !out_tags)) {
+        return 0;
+    }
+    if (tag_count == 0) {
+        return typeface->typeface->readTableTags({});
+    }
+    return typeface->typeface->readTableTags(SkSpan<SkFontTableTag>(
+            reinterpret_cast<SkFontTableTag*>(out_tags), static_cast<size_t>(tag_count)));
+}
+
+skc_data_t* skc_typeface_copy_table_data(const skc_typeface_t* typeface, uint32_t table_tag) {
+    if (!typeface || !typeface->typeface) {
+        return nullptr;
+    }
+    return skc_data_wrap(typeface->typeface->copyTableData(static_cast<SkFontTableTag>(table_tag)));
+}
+
+int32_t skc_typeface_get_units_per_em(const skc_typeface_t* typeface) {
+    return (typeface && typeface->typeface) ? typeface->typeface->getUnitsPerEm() : 0;
+}
+
+bool skc_typeface_get_kerning_pair_adjustments(const skc_typeface_t* typeface,
+                                               const uint16_t* glyphs,
+                                               size_t glyph_count,
+                                               int32_t* out_adjustments,
+                                               size_t adjustment_count) {
+    if (!typeface || !typeface->typeface || (!glyphs && glyph_count > 0)) {
+        return false;
+    }
+    return typeface->typeface->getKerningPairAdjustments(
+            SkSpan<const SkGlyphID>(reinterpret_cast<const SkGlyphID*>(glyphs), glyph_count),
+            SkSpan<int32_t>(out_adjustments, adjustment_count));
 }
 
 skc_font_t* skc_font_create(void) { return new (std::nothrow) skc_font_t; }
@@ -5430,6 +7777,71 @@ void skc_font_set_subpixel(skc_font_t* font, bool subpixel) {
     font->font.setSubpixel(subpixel);
 }
 
+bool skc_font_is_force_auto_hinting(const skc_font_t* font) {
+    return font ? font->font.isForceAutoHinting() : false;
+}
+
+void skc_font_set_force_auto_hinting(skc_font_t* font, bool value) {
+    if (!font) {
+        return;
+    }
+    font->font.setForceAutoHinting(value);
+}
+
+bool skc_font_is_embedded_bitmaps(const skc_font_t* font) {
+    return font ? font->font.isEmbeddedBitmaps() : false;
+}
+
+void skc_font_set_embedded_bitmaps(skc_font_t* font, bool value) {
+    if (!font) {
+        return;
+    }
+    font->font.setEmbeddedBitmaps(value);
+}
+
+bool skc_font_is_linear_metrics(const skc_font_t* font) {
+    return font ? font->font.isLinearMetrics() : false;
+}
+
+void skc_font_set_linear_metrics(skc_font_t* font, bool value) {
+    if (!font) {
+        return;
+    }
+    font->font.setLinearMetrics(value);
+}
+
+bool skc_font_is_embolden(const skc_font_t* font) { return font ? font->font.isEmbolden() : false; }
+
+void skc_font_set_embolden(skc_font_t* font, bool value) {
+    if (!font) {
+        return;
+    }
+    font->font.setEmbolden(value);
+}
+
+bool skc_font_is_baseline_snap(const skc_font_t* font) {
+    return font ? font->font.isBaselineSnap() : false;
+}
+
+void skc_font_set_baseline_snap(skc_font_t* font, bool value) {
+    if (!font) {
+        return;
+    }
+    font->font.setBaselineSnap(value);
+}
+
+int32_t skc_font_get_edging(const skc_font_t* font) {
+    return font ? static_cast<int32_t>(font->font.getEdging())
+                : static_cast<int32_t>(SkFont::Edging::kAlias);
+}
+
+void skc_font_set_edging(skc_font_t* font, int32_t edging) {
+    if (!font) {
+        return;
+    }
+    font->font.setEdging(static_cast<SkFont::Edging>(edging));
+}
+
 float skc_font_measure_text(const skc_font_t* font,
                             const void* text,
                             size_t byte_length,
@@ -5449,11 +7861,33 @@ float skc_font_measure_text(const skc_font_t* font,
     return width;
 }
 
+size_t skc_font_count_text(const skc_font_t* font,
+                           const void* text,
+                           size_t byte_length,
+                           int32_t text_encoding) {
+    if (!font || (!text && byte_length != 0)) {
+        return 0;
+    }
+    return font->font.countText(text, byte_length, static_cast<SkTextEncoding>(text_encoding));
+}
+
 uint16_t skc_font_unichar_to_glyph(const skc_font_t* font, int32_t unichar) {
     if (!font) {
         return 0;
     }
     return static_cast<uint16_t>(font->font.unicharToGlyph(unichar));
+}
+
+void skc_font_unichars_to_glyphs(const skc_font_t* font,
+                                 const int32_t* unichars,
+                                 size_t count,
+                                 uint16_t* out_glyphs) {
+    if (!font || !unichars || !out_glyphs) {
+        return;
+    }
+    font->font.unicharsToGlyphs(
+            SkSpan<const SkUnichar>(reinterpret_cast<const SkUnichar*>(unichars), count),
+            SkSpan<SkGlyphID>(reinterpret_cast<SkGlyphID*>(out_glyphs), count));
 }
 
 size_t skc_font_text_to_glyphs(const skc_font_t* font,
@@ -5469,6 +7903,125 @@ size_t skc_font_text_to_glyphs(const skc_font_t* font,
                                    byte_length,
                                    static_cast<SkTextEncoding>(text_encoding),
                                    {reinterpret_cast<SkGlyphID*>(glyphs), glyph_count});
+}
+
+void skc_font_get_widths_bounds(const skc_font_t* font,
+                                const uint16_t* glyphs,
+                                size_t glyph_count,
+                                float* out_widths,
+                                skc_rect_t* out_bounds,
+                                const skc_paint_t* paint) {
+    if (!font || (!glyphs && glyph_count > 0)) {
+        return;
+    }
+    std::vector<SkRect> bounds;
+    if (out_bounds) {
+        bounds.resize(glyph_count);
+    }
+    font->font.getWidthsBounds(
+            SkSpan<const SkGlyphID>(reinterpret_cast<const SkGlyphID*>(glyphs), glyph_count),
+            SkSpan<SkScalar>(out_widths, out_widths ? glyph_count : 0),
+            SkSpan<SkRect>(bounds.data(), bounds.size()),
+            paint ? &paint->paint : nullptr);
+    if (out_bounds) {
+        for (size_t i = 0; i < glyph_count; ++i) {
+            out_bounds[i] = skc_from_sk_rect(bounds[i]);
+        }
+    }
+}
+
+void skc_font_get_pos(const skc_font_t* font,
+                      const uint16_t* glyphs,
+                      size_t glyph_count,
+                      skc_point_t* out_pos,
+                      skc_point_t origin) {
+    if (!font || (!glyphs && glyph_count > 0) || !out_pos) {
+        return;
+    }
+    font->font.getPos(
+            SkSpan<const SkGlyphID>(reinterpret_cast<const SkGlyphID*>(glyphs), glyph_count),
+            SkSpan<SkPoint>(reinterpret_cast<SkPoint*>(out_pos), glyph_count),
+            skc_to_sk_point(origin));
+}
+
+void skc_font_get_xpos(const skc_font_t* font,
+                       const uint16_t* glyphs,
+                       size_t glyph_count,
+                       float* out_xpos,
+                       float origin) {
+    if (!font || (!glyphs && glyph_count > 0) || !out_xpos) {
+        return;
+    }
+    font->font.getXPos(
+            SkSpan<const SkGlyphID>(reinterpret_cast<const SkGlyphID*>(glyphs), glyph_count),
+            SkSpan<SkScalar>(out_xpos, glyph_count),
+            origin);
+}
+
+size_t skc_font_get_intercepts(const skc_font_t* font,
+                               const uint16_t* glyphs,
+                               size_t glyph_count,
+                               const skc_point_t* pos,
+                               float top,
+                               float bottom,
+                               const skc_paint_t* paint,
+                               float* out_intercepts,
+                               size_t intercept_capacity) {
+    if (!font || (!glyphs && glyph_count > 0) || (!pos && glyph_count > 0)) {
+        return 0;
+    }
+    std::vector<SkScalar> intercepts = font->font.getIntercepts(
+            SkSpan<const SkGlyphID>(reinterpret_cast<const SkGlyphID*>(glyphs), glyph_count),
+            SkSpan<const SkPoint>(reinterpret_cast<const SkPoint*>(pos), glyph_count),
+            top,
+            bottom,
+            paint ? &paint->paint : nullptr);
+    if (out_intercepts) {
+        const size_t n = std::min(intercepts.size(), intercept_capacity);
+        for (size_t i = 0; i < n; ++i) {
+            out_intercepts[i] = intercepts[i];
+        }
+    }
+    return intercepts.size();
+}
+
+bool skc_font_get_path(const skc_font_t* font, uint16_t glyph, skc_path_t* out_path) {
+    if (!font || !out_path) {
+        return false;
+    }
+    std::optional<SkPath> path = font->font.getPath(static_cast<SkGlyphID>(glyph));
+    if (!path) {
+        return false;
+    }
+    out_path->path = *path;
+    return true;
+}
+
+void skc_font_get_paths(const skc_font_t* font,
+                        const uint16_t* glyphs,
+                        size_t glyph_count,
+                        skc_font_glyph_path_proc proc,
+                        void* user_context) {
+    if (!font || !proc || (!glyphs && glyph_count > 0)) {
+        return;
+    }
+    struct CallbackCtx {
+        skc_font_glyph_path_proc proc;
+        void* user_context;
+    } ctx{proc, user_context};
+    font->font.getPaths(
+            SkSpan<const SkGlyphID>(reinterpret_cast<const SkGlyphID*>(glyphs), glyph_count),
+            [](const SkPath* path, const SkMatrix& matrix, void* raw_ctx) {
+                auto* c = static_cast<CallbackCtx*>(raw_ctx);
+                const skc_matrix_t c_matrix = skc_from_sk_matrix(matrix);
+                if (path) {
+                    skc_path_t c_path{*path};
+                    c->proc(&c_path, &c_matrix, c->user_context);
+                    return;
+                }
+                c->proc(nullptr, &c_matrix, c->user_context);
+            },
+            &ctx);
 }
 
 float skc_font_get_metrics(const skc_font_t* font, skc_font_metrics_t* metrics) {
@@ -5760,6 +8313,148 @@ bool skc_pixmap_compute_is_opaque(const skc_image_info_t* info,
     return skc_make_pixmap(info, pixels, row_bytes).computeIsOpaque();
 }
 
+const void* skc_pixmap_addr(
+        const skc_image_info_t* info, const void* pixels, size_t row_bytes, int32_t x, int32_t y) {
+    if (!info || !pixels || x < 0 || y < 0) {
+        return nullptr;
+    }
+    return skc_make_pixmap(info, pixels, row_bytes).addr(x, y);
+}
+
+void* skc_pixmap_writable_addr(
+        const skc_image_info_t* info, void* pixels, size_t row_bytes, int32_t x, int32_t y) {
+    if (!info || !pixels || x < 0 || y < 0) {
+        return nullptr;
+    }
+    return skc_make_pixmap(info, pixels, row_bytes).writable_addr(x, y);
+}
+
+const uint8_t* skc_pixmap_addr8(
+        const skc_image_info_t* info, const void* pixels, size_t row_bytes, int32_t x, int32_t y) {
+    if (!info || !pixels || x < 0 || y < 0) {
+        return nullptr;
+    }
+    return skc_make_pixmap(info, pixels, row_bytes).addr8(x, y);
+}
+
+const uint16_t* skc_pixmap_addr16(
+        const skc_image_info_t* info, const void* pixels, size_t row_bytes, int32_t x, int32_t y) {
+    if (!info || !pixels || x < 0 || y < 0) {
+        return nullptr;
+    }
+    return skc_make_pixmap(info, pixels, row_bytes).addr16(x, y);
+}
+
+const uint32_t* skc_pixmap_addr32(
+        const skc_image_info_t* info, const void* pixels, size_t row_bytes, int32_t x, int32_t y) {
+    if (!info || !pixels || x < 0 || y < 0) {
+        return nullptr;
+    }
+    return skc_make_pixmap(info, pixels, row_bytes).addr32(x, y);
+}
+
+const uint64_t* skc_pixmap_addr64(
+        const skc_image_info_t* info, const void* pixels, size_t row_bytes, int32_t x, int32_t y) {
+    if (!info || !pixels || x < 0 || y < 0) {
+        return nullptr;
+    }
+    return skc_make_pixmap(info, pixels, row_bytes).addr64(x, y);
+}
+
+const uint16_t* skc_pixmap_addr_f16(
+        const skc_image_info_t* info, const void* pixels, size_t row_bytes, int32_t x, int32_t y) {
+    if (!info || !pixels || x < 0 || y < 0) {
+        return nullptr;
+    }
+    return skc_make_pixmap(info, pixels, row_bytes).addrF16(x, y);
+}
+
+uint8_t* skc_pixmap_writable_addr8(
+        const skc_image_info_t* info, void* pixels, size_t row_bytes, int32_t x, int32_t y) {
+    if (!info || !pixels || x < 0 || y < 0) {
+        return nullptr;
+    }
+    return skc_make_pixmap(info, pixels, row_bytes).writable_addr8(x, y);
+}
+
+uint16_t* skc_pixmap_writable_addr16(
+        const skc_image_info_t* info, void* pixels, size_t row_bytes, int32_t x, int32_t y) {
+    if (!info || !pixels || x < 0 || y < 0) {
+        return nullptr;
+    }
+    return skc_make_pixmap(info, pixels, row_bytes).writable_addr16(x, y);
+}
+
+uint32_t* skc_pixmap_writable_addr32(
+        const skc_image_info_t* info, void* pixels, size_t row_bytes, int32_t x, int32_t y) {
+    if (!info || !pixels || x < 0 || y < 0) {
+        return nullptr;
+    }
+    return skc_make_pixmap(info, pixels, row_bytes).writable_addr32(x, y);
+}
+
+uint64_t* skc_pixmap_writable_addr64(
+        const skc_image_info_t* info, void* pixels, size_t row_bytes, int32_t x, int32_t y) {
+    if (!info || !pixels || x < 0 || y < 0) {
+        return nullptr;
+    }
+    return skc_make_pixmap(info, pixels, row_bytes).writable_addr64(x, y);
+}
+
+uint16_t* skc_pixmap_writable_addr_f16(
+        const skc_image_info_t* info, void* pixels, size_t row_bytes, int32_t x, int32_t y) {
+    if (!info || !pixels || x < 0 || y < 0) {
+        return nullptr;
+    }
+    return skc_make_pixmap(info, pixels, row_bytes).writable_addrF16(x, y);
+}
+
+bool skc_pixmap_scale_pixels(const skc_image_info_t* src_info,
+                             const void* src_pixels,
+                             size_t src_row_bytes,
+                             const skc_image_info_t* dst_info,
+                             void* dst_pixels,
+                             size_t dst_row_bytes,
+                             const skc_sampling_options_t* sampling) {
+    if (!src_info || !dst_info || !sampling || !dst_pixels || (!src_pixels && src_row_bytes > 0)) {
+        return false;
+    }
+    const SkPixmap src = skc_make_pixmap(src_info, src_pixels, src_row_bytes);
+    const SkPixmap dst(skc_to_sk_image_info(*dst_info), dst_pixels, dst_row_bytes);
+    return src.scalePixels(dst, skc_to_sk_sampling(*sampling));
+}
+
+bool skc_pixmap_erase(const skc_image_info_t* info,
+                      void* pixels,
+                      size_t row_bytes,
+                      skc_color_t color,
+                      const skc_irect_t* subset) {
+    if (!info || !pixels) {
+        return false;
+    }
+    const SkPixmap pixmap = skc_make_pixmap(info, pixels, row_bytes);
+    if (subset) {
+        return pixmap.erase(static_cast<SkColor>(color), skc_to_sk_irect(*subset));
+    }
+    return pixmap.erase(static_cast<SkColor>(color));
+}
+
+bool skc_pixmap_erase_color4f(const skc_image_info_t* info,
+                              void* pixels,
+                              size_t row_bytes,
+                              const skc_color4f_t* color,
+                              const skc_irect_t* subset) {
+    if (!info || !pixels || !color) {
+        return false;
+    }
+    const SkPixmap pixmap = skc_make_pixmap(info, pixels, row_bytes);
+    if (subset) {
+        const SkIRect s = skc_to_sk_irect(*subset);
+        return pixmap.erase(skc_to_sk_color4f(*color), &s);
+    }
+    return pixmap.erase(skc_to_sk_color4f(*color), nullptr);
+}
+
 skc_data_table_t* skc_data_table_create_empty(void) {
     return skc_data_table_wrap(SkDataTable::MakeEmpty());
 }
@@ -5833,6 +8528,21 @@ bool skc_paint_is_antialias(const skc_paint_t* paint) {
         return false;
     }
     return paint->paint.isAntiAlias();
+}
+
+skc_color_t skc_paint_get_color(const skc_paint_t* paint) {
+    if (!paint) {
+        return 0;
+    }
+    return static_cast<skc_color_t>(paint->paint.getColor());
+}
+
+skc_color4f_t skc_paint_get_color4f(const skc_paint_t* paint) {
+    if (!paint) {
+        return {0, 0, 0, 0};
+    }
+    SkColor4f color = paint->paint.getColor4f();
+    return {color.fR, color.fG, color.fB, color.fA};
 }
 
 void skc_paint_set_color(skc_paint_t* paint, skc_color_t color) {
@@ -5940,6 +8650,130 @@ void skc_paint_set_blend_mode(skc_paint_t* paint, int32_t blend_mode) {
     paint->paint.setBlendMode(static_cast<SkBlendMode>(blend_mode));
 }
 
+void skc_paint_set_color4f(skc_paint_t* paint, const skc_color4f_t* color, skc_color_space_t* cs) {
+    if (!paint || !color) {
+        return;
+    }
+    paint->paint.setColor4f(skc_to_sk_color4f(*color), cs ? cs->color_space.get() : nullptr);
+}
+
+void skc_paint_set_alphaf(skc_paint_t* paint, float alpha) {
+    if (!paint) {
+        return;
+    }
+    paint->paint.setAlphaf(alpha);
+}
+
+float skc_paint_get_alphaf(const skc_paint_t* paint) {
+    return paint ? paint->paint.getAlphaf() : 0.0f;
+}
+
+void skc_paint_set_dither(skc_paint_t* paint, bool dither) {
+    if (!paint) {
+        return;
+    }
+    paint->paint.setDither(dither);
+}
+
+bool skc_paint_is_dither(const skc_paint_t* paint) {
+    return paint ? paint->paint.isDither() : false;
+}
+
+void skc_paint_set_stroke(skc_paint_t* paint, bool stroke) {
+    if (!paint) {
+        return;
+    }
+    paint->paint.setStroke(stroke);
+}
+
+void skc_paint_set_shader(skc_paint_t* paint, skc_shader_t* shader) {
+    if (!paint) {
+        return;
+    }
+    paint->paint.setShader(shader ? shader->shader : nullptr);
+}
+
+void skc_paint_set_color_filter(skc_paint_t* paint, skc_color_filter_t* filter) {
+    if (!paint) {
+        return;
+    }
+    paint->paint.setColorFilter(filter ? filter->filter : nullptr);
+}
+
+void skc_paint_set_blender(skc_paint_t* paint, skc_blender_t* blender) {
+    if (!paint) {
+        return;
+    }
+    paint->paint.setBlender(blender ? blender->blender : nullptr);
+}
+
+void skc_paint_set_path_effect(skc_paint_t* paint, skc_path_effect_t* effect) {
+    if (!paint) {
+        return;
+    }
+    paint->paint.setPathEffect(effect ? effect->effect : nullptr);
+}
+
+void skc_paint_set_mask_filter(skc_paint_t* paint, skc_mask_filter_t* filter) {
+    if (!paint) {
+        return;
+    }
+    paint->paint.setMaskFilter(filter ? filter->filter : nullptr);
+}
+
+void skc_paint_set_image_filter(skc_paint_t* paint, skc_image_filter_t* filter) {
+    if (!paint) {
+        return;
+    }
+    paint->paint.setImageFilter(filter ? filter->filter : nullptr);
+}
+
+skc_shader_t* skc_paint_ref_shader(const skc_paint_t* paint) {
+    return paint ? skc_shader_wrap(paint->paint.refShader()) : nullptr;
+}
+
+skc_color_filter_t* skc_paint_ref_color_filter(const skc_paint_t* paint) {
+    return paint ? skc_color_filter_wrap(paint->paint.refColorFilter()) : nullptr;
+}
+
+skc_blender_t* skc_paint_ref_blender(const skc_paint_t* paint) {
+    return paint ? skc_blender_wrap(paint->paint.refBlender()) : nullptr;
+}
+
+skc_path_effect_t* skc_paint_ref_path_effect(const skc_paint_t* paint) {
+    return paint ? skc_path_effect_wrap(paint->paint.refPathEffect()) : nullptr;
+}
+
+skc_mask_filter_t* skc_paint_ref_mask_filter(const skc_paint_t* paint) {
+    return paint ? skc_mask_filter_wrap(paint->paint.refMaskFilter()) : nullptr;
+}
+
+skc_image_filter_t* skc_paint_ref_image_filter(const skc_paint_t* paint) {
+    return paint ? skc_image_filter_wrap(paint->paint.refImageFilter()) : nullptr;
+}
+
+bool skc_paint_nothing_to_draw(const skc_paint_t* paint) {
+    return paint ? paint->paint.nothingToDraw() : true;
+}
+
+bool skc_paint_can_compute_fast_bounds(const skc_paint_t* paint) {
+    return paint ? paint->paint.canComputeFastBounds() : false;
+}
+
+skc_rect_t skc_paint_compute_fast_bounds(const skc_paint_t* paint, const skc_rect_t* orig) {
+    if (!paint || !orig) {
+        return orig ? *orig : skc_rect_t{0, 0, 0, 0};
+    }
+    return skc_from_sk_rect(paint->paint.computeFastBounds(skc_to_sk_rect(*orig), nullptr));
+}
+
+skc_rect_t skc_paint_compute_fast_stroke_bounds(const skc_paint_t* paint, const skc_rect_t* orig) {
+    if (!paint || !orig) {
+        return orig ? *orig : skc_rect_t{0, 0, 0, 0};
+    }
+    return skc_from_sk_rect(paint->paint.computeFastStrokeBounds(skc_to_sk_rect(*orig), nullptr));
+}
+
 bool skc_paint_equal(const skc_paint_t* a, const skc_paint_t* b) {
     if (!a || !b) {
         return false;
@@ -5958,6 +8792,28 @@ void skc_path_reset(skc_path_t* path) {
     path->path.reset();
 }
 
+void skc_path_rewind(skc_path_t* path) {
+    if (!path) {
+        return;
+    }
+    path->path = SkPath(path->path.getFillType());
+}
+
+void skc_path_set_last_pt(skc_path_t* path, float x, float y) {
+    if (!path || path->path.isEmpty()) {
+        return;
+    }
+    const std::optional<SkPoint> last_pt = path->path.getLastPt();
+    if (!last_pt) {
+        return;
+    }
+    auto maybe =
+            path->path.tryMakeTransform(SkMatrix::Translate(x - last_pt->x(), y - last_pt->y()));
+    if (maybe) {
+        path->path = *maybe;
+    }
+}
+
 bool skc_path_is_empty(const skc_path_t* path) {
     if (!path) {
         return true;
@@ -5970,6 +8826,64 @@ bool skc_path_equal(const skc_path_t* a, const skc_path_t* b) {
         return false;
     }
     return a->path == b->path;
+}
+
+bool skc_path_is_volatile(const skc_path_t* path) { return path && path->path.isVolatile(); }
+
+void skc_path_set_is_volatile(skc_path_t* path, bool is_volatile) {
+    if (!path) {
+        return;
+    }
+    path->path.setIsVolatile(is_volatile);
+}
+
+skc_path_t* skc_path_make_is_volatile(const skc_path_t* path, bool is_volatile) {
+    if (!path) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_path_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->path = path->path.makeIsVolatile(is_volatile);
+    return out;
+}
+
+int32_t skc_path_get_fill_type(const skc_path_t* path) {
+    return path ? static_cast<int32_t>(path->path.getFillType())
+                : static_cast<int32_t>(SkPathFillType::kWinding);
+}
+
+void skc_path_set_fill_type(skc_path_t* path, int32_t fill_type) {
+    if (!path) {
+        return;
+    }
+    path->path.setFillType(static_cast<SkPathFillType>(fill_type));
+}
+
+bool skc_path_is_inverse_fill_type(const skc_path_t* path) {
+    return path && path->path.isInverseFillType();
+}
+
+void skc_path_toggle_inverse_fill_type(skc_path_t* path) {
+    if (!path) {
+        return;
+    }
+    path->path.toggleInverseFillType();
+}
+
+void skc_path_update_bounds_cache(const skc_path_t* path) {
+    if (!path) {
+        return;
+    }
+    path->path.updateBoundsCache();
+}
+
+void skc_path_swap(skc_path_t* a, skc_path_t* b) {
+    if (!a || !b) {
+        return;
+    }
+    std::swap(a->path, b->path);
 }
 
 skc_path_t* skc_path_make_rect(float x, float y, float width, float height) {
@@ -6006,6 +8920,535 @@ skc_path_t* skc_path_make_line(float x0, float y0, float x1, float y1) {
     }
     out->path = SkPath::Line(SkPoint::Make(x0, y0), SkPoint::Make(x1, y1));
     return out;
+}
+
+void skc_path_move_to(skc_path_t* path, float x, float y) {
+    if (!path) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.moveTo(x, y);
+    path->path = b.detach();
+}
+
+void skc_path_line_to(skc_path_t* path, float x, float y) {
+    if (!path) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.lineTo(x, y);
+    path->path = b.detach();
+}
+
+void skc_path_quad_to(skc_path_t* path, float x1, float y1, float x2, float y2) {
+    if (!path) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.quadTo(x1, y1, x2, y2);
+    path->path = b.detach();
+}
+
+void skc_path_conic_to(skc_path_t* path, float x1, float y1, float x2, float y2, float weight) {
+    if (!path) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.conicTo(x1, y1, x2, y2, weight);
+    path->path = b.detach();
+}
+
+void skc_path_cubic_to(
+        skc_path_t* path, float x1, float y1, float x2, float y2, float x3, float y3) {
+    if (!path) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.cubicTo(x1, y1, x2, y2, x3, y3);
+    path->path = b.detach();
+}
+
+void skc_path_rmove_to(skc_path_t* path, float dx, float dy) {
+    if (!path) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.rMoveTo(dx, dy);
+    path->path = b.detach();
+}
+
+void skc_path_rline_to(skc_path_t* path, float dx, float dy) {
+    if (!path) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.rLineTo(dx, dy);
+    path->path = b.detach();
+}
+
+void skc_path_rquad_to(skc_path_t* path, float dx1, float dy1, float dx2, float dy2) {
+    if (!path) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.rQuadTo(dx1, dy1, dx2, dy2);
+    path->path = b.detach();
+}
+
+void skc_path_rconic_to(
+        skc_path_t* path, float dx1, float dy1, float dx2, float dy2, float weight) {
+    if (!path) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.rConicTo(dx1, dy1, dx2, dy2, weight);
+    path->path = b.detach();
+}
+
+void skc_path_rcubic_to(
+        skc_path_t* path, float dx1, float dy1, float dx2, float dy2, float dx3, float dy3) {
+    if (!path) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.rCubicTo(dx1, dy1, dx2, dy2, dx3, dy3);
+    path->path = b.detach();
+}
+
+void skc_path_close(skc_path_t* path) {
+    if (!path) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.close();
+    path->path = b.detach();
+}
+
+void skc_path_add_rect(skc_path_t* path, float x, float y, float width, float height) {
+    if (!path) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.addRect(SkRect::MakeXYWH(x, y, width, height));
+    path->path = b.detach();
+}
+
+void skc_path_add_oval(skc_path_t* path, float x, float y, float width, float height) {
+    if (!path) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.addOval(SkRect::MakeXYWH(x, y, width, height));
+    path->path = b.detach();
+}
+
+void skc_path_add_circle(skc_path_t* path, float cx, float cy, float radius) {
+    if (!path) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.addCircle(cx, cy, radius);
+    path->path = b.detach();
+}
+
+void skc_path_add_arc(skc_path_t* path,
+                      float x,
+                      float y,
+                      float width,
+                      float height,
+                      float start_degrees,
+                      float sweep_degrees) {
+    if (!path) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.addArc(SkRect::MakeXYWH(x, y, width, height), start_degrees, sweep_degrees);
+    path->path = b.detach();
+}
+
+void skc_path_add_rrect(skc_path_t* path, const skc_rrect_t* rrect, int32_t direction) {
+    if (!path || !rrect) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.addRRect(skc_to_sk_rrect(*rrect), static_cast<SkPathDirection>(direction));
+    path->path = b.detach();
+}
+
+void skc_path_add_polygon(skc_path_t* path,
+                          const skc_point_t* points,
+                          int32_t point_count,
+                          bool close) {
+    if (!path || !points || point_count <= 0) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.addPolygon(SkSpan<const SkPoint>(reinterpret_cast<const SkPoint*>(points),
+                                       static_cast<size_t>(point_count)),
+                 close);
+    path->path = b.detach();
+}
+
+void skc_path_add_path(skc_path_t* path, const skc_path_t* src, int32_t add_mode) {
+    if (!path || !src) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.addPath(src->path, static_cast<SkPath::AddPathMode>(add_mode));
+    path->path = b.detach();
+}
+
+void skc_path_add_path_offset(
+        skc_path_t* path, const skc_path_t* src, float dx, float dy, int32_t add_mode) {
+    if (!path || !src) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.addPath(src->path, dx, dy, static_cast<SkPath::AddPathMode>(add_mode));
+    path->path = b.detach();
+}
+
+void skc_path_add_path_matrix(skc_path_t* path,
+                              const skc_path_t* src,
+                              const skc_matrix_t* matrix,
+                              int32_t add_mode) {
+    if (!path || !src || !matrix) {
+        return;
+    }
+    SkPathBuilder b(path->path);
+    b.addPath(src->path, skc_to_sk_matrix(*matrix), static_cast<SkPath::AddPathMode>(add_mode));
+    path->path = b.detach();
+}
+
+skc_path_t* skc_path_make_reversed(const skc_path_t* path) {
+    if (!path) {
+        return nullptr;
+    }
+    struct ContourSeg {
+        SkPathVerb verb = SkPathVerb::kLine;
+        SkPoint p0 = SkPoint::Make(0, 0);
+        SkPoint p1 = SkPoint::Make(0, 0);
+        SkPoint p2 = SkPoint::Make(0, 0);
+        SkPoint p3 = SkPoint::Make(0, 0);
+        float conic_weight = 1.0f;
+    };
+    struct ContourData {
+        SkPoint start = SkPoint::Make(0, 0);
+        SkPoint current = SkPoint::Make(0, 0);
+        bool has_move = false;
+        bool closed = false;
+        std::vector<ContourSeg> segs;
+    };
+
+    SkPathBuilder out_builder;
+    out_builder.setFillType(path->path.getFillType());
+    out_builder.setIsVolatile(path->path.isVolatile());
+
+    auto flush_contour = [&out_builder](ContourData& c) {
+        if (!c.has_move) {
+            return;
+        }
+        if (c.segs.empty()) {
+            out_builder.moveTo(c.start);
+            if (c.closed) {
+                out_builder.close();
+            }
+            return;
+        }
+
+        const ContourSeg& last = c.segs.back();
+        const SkPoint contour_end = (last.verb == SkPathVerb::kLine)    ? last.p1
+                                    : (last.verb == SkPathVerb::kQuad)  ? last.p2
+                                    : (last.verb == SkPathVerb::kConic) ? last.p2
+                                                                        : last.p3;
+        out_builder.moveTo(contour_end);
+        for (auto it = c.segs.rbegin(); it != c.segs.rend(); ++it) {
+            switch (it->verb) {
+                case SkPathVerb::kLine:
+                    out_builder.lineTo(it->p0);
+                    break;
+                case SkPathVerb::kQuad:
+                    out_builder.quadTo(it->p1, it->p0);
+                    break;
+                case SkPathVerb::kConic:
+                    out_builder.conicTo(it->p1, it->p0, it->conic_weight);
+                    break;
+                case SkPathVerb::kCubic:
+                    out_builder.cubicTo(it->p2, it->p1, it->p0);
+                    break;
+                default:
+                    break;
+            }
+        }
+        if (c.closed) {
+            out_builder.close();
+        }
+    };
+
+    ContourData contour;
+    SkPath::RawIter it(path->path);
+    while (true) {
+        SkPoint pts[4];
+        const SkPath::Verb verb = it.next(pts);
+        if (verb == SkPath::kDone_Verb) {
+            break;
+        }
+        switch (verb) {
+            case SkPath::kMove_Verb:
+                flush_contour(contour);
+                contour = ContourData{};
+                contour.start = pts[0];
+                contour.current = pts[0];
+                contour.has_move = true;
+                break;
+            case SkPath::kLine_Verb:
+                if (!contour.has_move) {
+                    contour.start = SkPoint::Make(0, 0);
+                    contour.current = contour.start;
+                    contour.has_move = true;
+                }
+                contour.segs.push_back(ContourSeg{SkPathVerb::kLine,
+                                                  contour.current,
+                                                  pts[1],
+                                                  SkPoint::Make(0, 0),
+                                                  SkPoint::Make(0, 0),
+                                                  1.0f});
+                contour.current = pts[1];
+                break;
+            case SkPath::kQuad_Verb:
+                if (!contour.has_move) {
+                    contour.start = SkPoint::Make(0, 0);
+                    contour.current = contour.start;
+                    contour.has_move = true;
+                }
+                contour.segs.push_back(ContourSeg{SkPathVerb::kQuad,
+                                                  contour.current,
+                                                  pts[1],
+                                                  pts[2],
+                                                  SkPoint::Make(0, 0),
+                                                  1.0f});
+                contour.current = pts[2];
+                break;
+            case SkPath::kConic_Verb:
+                if (!contour.has_move) {
+                    contour.start = SkPoint::Make(0, 0);
+                    contour.current = contour.start;
+                    contour.has_move = true;
+                }
+                contour.segs.push_back(ContourSeg{SkPathVerb::kConic,
+                                                  contour.current,
+                                                  pts[1],
+                                                  pts[2],
+                                                  SkPoint::Make(0, 0),
+                                                  it.conicWeight()});
+                contour.current = pts[2];
+                break;
+            case SkPath::kCubic_Verb:
+                if (!contour.has_move) {
+                    contour.start = SkPoint::Make(0, 0);
+                    contour.current = contour.start;
+                    contour.has_move = true;
+                }
+                contour.segs.push_back(ContourSeg{
+                        SkPathVerb::kCubic, contour.current, pts[1], pts[2], pts[3], 1.0f});
+                contour.current = pts[3];
+                break;
+            case SkPath::kClose_Verb:
+                contour.closed = true;
+                contour.current = contour.start;
+                break;
+            case SkPath::kDone_Verb:
+                break;
+        }
+    }
+    flush_contour(contour);
+
+    auto* out = new (std::nothrow) skc_path_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->path = out_builder.detach();
+    return out;
+}
+
+int32_t skc_path_count_points(const skc_path_t* path) {
+    return path ? path->path.countPoints() : 0;
+}
+
+int32_t skc_path_count_verbs(const skc_path_t* path) { return path ? path->path.countVerbs() : 0; }
+
+skc_rect_t skc_path_get_bounds(const skc_path_t* path) {
+    return path ? skc_from_sk_rect(path->path.getBounds()) : skc_rect_make_ltrb(0, 0, 0, 0);
+}
+
+bool skc_path_is_last_contour_closed(const skc_path_t* path) {
+    return path && path->path.isLastContourClosed();
+}
+
+size_t skc_path_get_points(const skc_path_t* path, skc_point_t* out_points, size_t max_points) {
+    if (!path || (!out_points && max_points > 0)) {
+        return 0;
+    }
+    return path->path.getPoints(
+            SkSpan<SkPoint>(reinterpret_cast<SkPoint*>(out_points), max_points));
+}
+
+size_t skc_path_get_verbs(const skc_path_t* path, uint8_t* out_verbs, size_t max_verbs) {
+    if (!path || (!out_verbs && max_verbs > 0)) {
+        return 0;
+    }
+    return path->path.getVerbs(SkSpan<uint8_t>(out_verbs, max_verbs));
+}
+
+bool skc_path_contains(const skc_path_t* path, float x, float y) {
+    return path && path->path.contains(x, y);
+}
+
+bool skc_path_is_interpolatable(const skc_path_t* a, const skc_path_t* b) {
+    return a && b && a->path.isInterpolatable(b->path);
+}
+
+bool skc_path_interpolate(const skc_path_t* a, const skc_path_t* b, float weight, skc_path_t* out) {
+    if (!a || !b || !out) {
+        return false;
+    }
+    return a->path.interpolate(b->path, weight, &out->path);
+}
+
+void skc_path_offset(skc_path_t* path, float dx, float dy) {
+    if (!path) {
+        return;
+    }
+    const std::optional<SkPath> maybe_path = path->path.tryMakeOffset(dx, dy);
+    if (maybe_path) {
+        path->path = *maybe_path;
+    }
+}
+
+void skc_path_transform(skc_path_t* path, const skc_matrix_t* matrix) {
+    if (!path || !matrix) {
+        return;
+    }
+    const std::optional<SkPath> maybe_path = path->path.tryMakeTransform(skc_to_sk_matrix(*matrix));
+    if (maybe_path) {
+        path->path = *maybe_path;
+    }
+}
+
+skc_path_t* skc_path_make_interpolate(const skc_path_t* a, const skc_path_t* b, float weight) {
+    if (!a || !b) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_path_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->path = a->path.makeInterpolate(b->path, weight);
+    return out;
+}
+
+bool skc_path_is_finite(const skc_path_t* path) { return path && path->path.isFinite(); }
+
+bool skc_path_make_offset(const skc_path_t* src, float dx, float dy, skc_path_t* out) {
+    if (!src || !out) {
+        return false;
+    }
+    const std::optional<SkPath> maybe_path = src->path.tryMakeOffset(dx, dy);
+    if (!maybe_path) {
+        return false;
+    }
+    out->path = *maybe_path;
+    return true;
+}
+
+bool skc_path_make_transform(const skc_path_t* src, const skc_matrix_t* matrix, skc_path_t* out) {
+    if (!src || !matrix || !out) {
+        return false;
+    }
+    const std::optional<SkPath> maybe_path = src->path.tryMakeTransform(skc_to_sk_matrix(*matrix));
+    if (!maybe_path) {
+        return false;
+    }
+    out->path = *maybe_path;
+    return true;
+}
+
+bool skc_path_compute_finite_bounds(const skc_path_t* path, skc_rect_t* out_bounds) {
+    if (!path || !out_bounds) {
+        return false;
+    }
+    if (!path->path.isFinite()) {
+        return false;
+    }
+    *out_bounds = skc_from_sk_rect(path->path.getBounds());
+    return true;
+}
+
+skc_rect_t skc_path_compute_tight_bounds(const skc_path_t* path) {
+    return path ? skc_from_sk_rect(path->path.computeTightBounds())
+                : skc_rect_make_ltrb(0, 0, 0, 0);
+}
+
+bool skc_path_conservatively_contains_rect(const skc_path_t* path, const skc_rect_t* rect) {
+    if (!path || !rect) {
+        return false;
+    }
+    return path->path.conservativelyContainsRect(skc_to_sk_rect(*rect));
+}
+
+bool skc_path_is_rect(const skc_path_t* path, skc_rect_t* out_rect) {
+    if (!path) {
+        return false;
+    }
+    SkRect rect;
+    const bool ok = path->path.isRect(out_rect ? &rect : nullptr, nullptr, nullptr);
+    if (ok && out_rect) {
+        *out_rect = skc_from_sk_rect(rect);
+    }
+    return ok;
+}
+
+bool skc_path_is_oval(const skc_path_t* path, skc_rect_t* out_bounds) {
+    if (!path) {
+        return false;
+    }
+    SkRect bounds;
+    const bool ok = path->path.isOval(out_bounds ? &bounds : nullptr);
+    if (ok && out_bounds) {
+        *out_bounds = skc_from_sk_rect(bounds);
+    }
+    return ok;
+}
+
+bool skc_path_is_rrect(const skc_path_t* path, skc_rrect_t* out_rrect) {
+    if (!path) {
+        return false;
+    }
+    SkRRect rr;
+    const bool ok = path->path.isRRect(out_rrect ? &rr : nullptr);
+    if (ok && out_rrect) {
+        *out_rrect = skc_from_sk_rrect(rr);
+    }
+    return ok;
+}
+
+bool skc_path_is_line(const skc_path_t* path, skc_point_t out_line2[2]) {
+    if (!path) {
+        return false;
+    }
+    SkPoint line[2];
+    const bool ok = path->path.isLine(out_line2 ? line : nullptr);
+    if (ok && out_line2) {
+        out_line2[0] = skc_from_sk_point(line[0]);
+        out_line2[1] = skc_from_sk_point(line[1]);
+    }
+    return ok;
+}
+
+bool skc_path_is_convex(const skc_path_t* path) { return path && path->path.isConvex(); }
+
+uint32_t skc_path_get_generation_id(const skc_path_t* path) {
+    return path ? path->path.getGenerationID() : 0u;
 }
 
 skc_path_iter_t* skc_path_iter_create(const skc_path_t* path) {
@@ -6288,6 +9731,28 @@ bool skc_region_set_region(skc_region_t* region, const skc_region_t* src) {
         return false;
     }
     return region->region.setRegion(src->region);
+}
+
+bool skc_region_set_rects(skc_region_t* region, const skc_irect_t* rects, int32_t count) {
+    if (!region || (!rects && count > 0) || count < 0) {
+        return false;
+    }
+    return region->region.setRects(reinterpret_cast<const SkIRect*>(rects), count);
+}
+
+bool skc_region_set_path(skc_region_t* region, const skc_path_t* path, const skc_region_t* clip) {
+    if (!region || !path || !clip) {
+        return false;
+    }
+    return region->region.setPath(path->path, clip->region);
+}
+
+bool skc_region_get_boundary_path(const skc_region_t* region, skc_path_t* out_path) {
+    if (!region || !out_path) {
+        return false;
+    }
+    out_path->path = region->region.getBoundaryPath();
+    return !out_path->path.isEmpty();
 }
 
 bool skc_region_is_empty(const skc_region_t* region) {
@@ -6608,6 +10073,106 @@ skc_mesh_specification_t* skc_mesh_specification_ref(const skc_mesh_specificatio
 
 void skc_mesh_specification_unref(skc_mesh_specification_t* spec) { delete spec; }
 
+skc_mesh_specification_t* skc_mesh_specification_make(
+        size_t attribute_count,
+        const skc_mesh_attribute_t* attributes,
+        size_t vertex_stride,
+        size_t varying_count,
+        const skc_mesh_varying_t* varyings,
+        const char* vertex_shader,
+        const char* fragment_shader,
+        skc_string_t* error_out) {
+    if (!attributes || !varyings || !vertex_shader || !fragment_shader) {
+        return nullptr;
+    }
+    std::vector<SkMeshSpecification::Attribute> sk_attributes;
+    for (size_t i = 0; i < attribute_count; ++i) {
+        sk_attributes.push_back({static_cast<SkMeshSpecification::Attribute::Type>(attributes[i].type),
+                                  attributes[i].offset,
+                                  SkString(attributes[i].name)});
+    }
+    std::vector<SkMeshSpecification::Varying> sk_varyings;
+    for (size_t i = 0; i < varying_count; ++i) {
+        sk_varyings.push_back({static_cast<SkMeshSpecification::Varying::Type>(varyings[i].type),
+                                SkString(varyings[i].name)});
+    }
+    SkString error;
+    auto result = SkMeshSpecification::Make(sk_attributes,
+                                             vertex_stride,
+                                             sk_varyings,
+                                             SkString(vertex_shader),
+                                             SkString(fragment_shader));
+    if (!result.specification) {
+        if (error_out) {
+            error_out->str = result.error;
+        }
+        return nullptr;
+    }
+    return new (std::nothrow) skc_mesh_specification_t{std::move(result.specification)};
+}
+
+skc_mesh_t* skc_mesh_make(
+        skc_mesh_specification_t* spec,
+        int32_t mode,
+        skc_mesh_vertex_buffer_t* vb,
+        size_t vertex_count,
+        size_t vertex_offset,
+        const skc_rect_t* bounds) {
+    if (!spec || !vb) {
+        return nullptr;
+    }
+    auto result = SkMesh::Make(spec->spec,
+                                static_cast<SkMesh::Mode>(mode),
+                                vb->buffer,
+                                vertex_count,
+                                vertex_offset,
+                                nullptr, // uniforms
+                                {},      // children
+                                skc_to_sk_rect(bounds ? *bounds : skc_rect_t{0,0,0,0}));
+    if (!result.mesh.isValid()) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_mesh_t;
+    if (out) {
+        out->mesh = std::move(result.mesh);
+    }
+    return out;
+}
+
+skc_mesh_t* skc_mesh_make_indexed(
+        skc_mesh_specification_t* spec,
+        int32_t mode,
+        skc_mesh_vertex_buffer_t* vb,
+        size_t vertex_count,
+        size_t vertex_offset,
+        skc_mesh_index_buffer_t* ib,
+        size_t index_count,
+        size_t index_offset,
+        const skc_rect_t* bounds) {
+    if (!spec || !vb || !ib) {
+        return nullptr;
+    }
+    auto result = SkMesh::MakeIndexed(spec->spec,
+                                       static_cast<SkMesh::Mode>(mode),
+                                       vb->buffer,
+                                       vertex_count,
+                                       vertex_offset,
+                                       ib->buffer,
+                                       index_count,
+                                       index_offset,
+                                       nullptr, // uniforms
+                                       {},      // children
+                                       skc_to_sk_rect(bounds ? *bounds : skc_rect_t{0,0,0,0}));
+    if (!result.mesh.isValid()) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_mesh_t;
+    if (out) {
+        out->mesh = std::move(result.mesh);
+    }
+    return out;
+}
+
 skc_mesh_t* skc_mesh_create_empty(void) { return new (std::nothrow) skc_mesh_t; }
 
 void skc_mesh_destroy(skc_mesh_t* mesh) { delete mesh; }
@@ -6680,6 +10245,30 @@ size_t skc_mesh_vertex_buffer_size(const skc_mesh_vertex_buffer_t* buffer) {
     return (buffer && buffer->buffer) ? buffer->buffer->size() : 0;
 }
 
+bool skc_mesh_index_buffer_update(skc_mesh_index_buffer_t* buffer,
+                                  skc_gr_direct_context_t* context,
+                                  const void* data,
+                                  size_t offset,
+                                  size_t size) {
+    if (!buffer || !buffer->buffer) {
+        return false;
+    }
+    GrDirectContext* ctx = (context && context->context) ? context->context.get() : nullptr;
+    return buffer->buffer->update(ctx, data, offset, size);
+}
+
+bool skc_mesh_vertex_buffer_update(skc_mesh_vertex_buffer_t* buffer,
+                                   skc_gr_direct_context_t* context,
+                                   const void* data,
+                                   size_t offset,
+                                   size_t size) {
+    if (!buffer || !buffer->buffer) {
+        return false;
+    }
+    GrDirectContext* ctx = (context && context->context) ? context->context.get() : nullptr;
+    return buffer->buffer->update(ctx, data, offset, size);
+}
+
 static skc_drawable_t* skc_drawable_wrap(sk_sp<SkDrawable> drawable) {
     if (!drawable) {
         return nullptr;
@@ -6689,6 +10278,18 @@ static skc_drawable_t* skc_drawable_wrap(sk_sp<SkDrawable> drawable) {
         return nullptr;
     }
     out->drawable = std::move(drawable);
+    return out;
+}
+
+static skc_flattenable_t* skc_flattenable_wrap(sk_sp<SkFlattenable> flattenable) {
+    if (!flattenable) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_flattenable_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->flattenable = std::move(flattenable);
     return out;
 }
 
@@ -6704,6 +10305,136 @@ skc_drawable_t* skc_drawable_ref(const skc_drawable_t* drawable) {
 }
 
 void skc_drawable_unref(skc_drawable_t* drawable) { delete drawable; }
+
+skc_flattenable_t* skc_flattenable_ref(const skc_flattenable_t* flattenable) {
+    return (flattenable && flattenable->flattenable)
+                   ? skc_flattenable_wrap(flattenable->flattenable)
+                   : nullptr;
+}
+
+void skc_flattenable_unref(skc_flattenable_t* flattenable) { delete flattenable; }
+
+int32_t skc_flattenable_get_type(const skc_flattenable_t* flattenable) {
+    return (flattenable && flattenable->flattenable)
+                   ? static_cast<int32_t>(flattenable->flattenable->getFlattenableType())
+                   : -1;
+}
+
+const char* skc_flattenable_get_type_name(const skc_flattenable_t* flattenable) {
+    return (flattenable && flattenable->flattenable) ? flattenable->flattenable->getTypeName() : nullptr;
+}
+
+skc_data_t* skc_flattenable_serialize(const skc_flattenable_t* flattenable) {
+    if (!flattenable || !flattenable->flattenable) {
+        return nullptr;
+    }
+    return skc_data_wrap(flattenable->flattenable->serialize());
+}
+
+skc_flattenable_t* skc_flattenable_deserialize(int32_t type, const void* data, size_t length) {
+    if (!data || length == 0) {
+        return nullptr;
+    }
+    return skc_flattenable_wrap(
+            SkFlattenable::Deserialize(static_cast<SkFlattenable::Type>(type), data, length, nullptr));
+}
+
+skc_flattenable_t* skc_flattenable_from_shader(const skc_shader_t* shader) {
+    return (shader && shader->shader) ? skc_flattenable_wrap(sk_ref_sp<SkFlattenable>(shader->shader.get()))
+                                      : nullptr;
+}
+
+skc_flattenable_t* skc_flattenable_from_color_filter(const skc_color_filter_t* filter) {
+    return (filter && filter->filter)
+                   ? skc_flattenable_wrap(sk_ref_sp<SkFlattenable>(filter->filter.get()))
+                   : nullptr;
+}
+
+skc_flattenable_t* skc_flattenable_from_blender(const skc_blender_t* blender) {
+    return (blender && blender->blender)
+                   ? skc_flattenable_wrap(sk_ref_sp<SkFlattenable>(blender->blender.get()))
+                   : nullptr;
+}
+
+skc_flattenable_t* skc_flattenable_from_image_filter(const skc_image_filter_t* filter) {
+    return (filter && filter->filter)
+                   ? skc_flattenable_wrap(sk_ref_sp<SkFlattenable>(filter->filter.get()))
+                   : nullptr;
+}
+
+skc_flattenable_t* skc_flattenable_from_mask_filter(const skc_mask_filter_t* filter) {
+    return (filter && filter->filter)
+                   ? skc_flattenable_wrap(sk_ref_sp<SkFlattenable>(filter->filter.get()))
+                   : nullptr;
+}
+
+skc_flattenable_t* skc_flattenable_from_path_effect(const skc_path_effect_t* effect) {
+    return (effect && effect->effect)
+                   ? skc_flattenable_wrap(sk_ref_sp<SkFlattenable>(effect->effect.get()))
+                   : nullptr;
+}
+
+skc_flattenable_t* skc_flattenable_from_drawable(const skc_drawable_t* drawable) {
+    return (drawable && drawable->drawable)
+                   ? skc_flattenable_wrap(sk_ref_sp<SkFlattenable>(drawable->drawable.get()))
+                   : nullptr;
+}
+
+skc_shader_t* skc_flattenable_as_shader(const skc_flattenable_t* flattenable) {
+    if (!flattenable || !flattenable->flattenable ||
+        flattenable->flattenable->getFlattenableType() != SkFlattenable::kSkShader_Type) {
+        return nullptr;
+    }
+    return skc_shader_wrap(sk_ref_sp(static_cast<SkShader*>(flattenable->flattenable.get())));
+}
+
+skc_color_filter_t* skc_flattenable_as_color_filter(const skc_flattenable_t* flattenable) {
+    if (!flattenable || !flattenable->flattenable ||
+        flattenable->flattenable->getFlattenableType() != SkFlattenable::kSkColorFilter_Type) {
+        return nullptr;
+    }
+    return skc_color_filter_wrap(sk_ref_sp(static_cast<SkColorFilter*>(flattenable->flattenable.get())));
+}
+
+skc_blender_t* skc_flattenable_as_blender(const skc_flattenable_t* flattenable) {
+    if (!flattenable || !flattenable->flattenable ||
+        flattenable->flattenable->getFlattenableType() != SkFlattenable::kSkBlender_Type) {
+        return nullptr;
+    }
+    return skc_blender_wrap(sk_ref_sp(static_cast<SkBlender*>(flattenable->flattenable.get())));
+}
+
+skc_image_filter_t* skc_flattenable_as_image_filter(const skc_flattenable_t* flattenable) {
+    if (!flattenable || !flattenable->flattenable ||
+        flattenable->flattenable->getFlattenableType() != SkFlattenable::kSkImageFilter_Type) {
+        return nullptr;
+    }
+    return skc_image_filter_wrap(sk_ref_sp(static_cast<SkImageFilter*>(flattenable->flattenable.get())));
+}
+
+skc_mask_filter_t* skc_flattenable_as_mask_filter(const skc_flattenable_t* flattenable) {
+    if (!flattenable || !flattenable->flattenable ||
+        flattenable->flattenable->getFlattenableType() != SkFlattenable::kSkMaskFilter_Type) {
+        return nullptr;
+    }
+    return skc_mask_filter_wrap(sk_ref_sp(static_cast<SkMaskFilter*>(flattenable->flattenable.get())));
+}
+
+skc_path_effect_t* skc_flattenable_as_path_effect(const skc_flattenable_t* flattenable) {
+    if (!flattenable || !flattenable->flattenable ||
+        flattenable->flattenable->getFlattenableType() != SkFlattenable::kSkPathEffect_Type) {
+        return nullptr;
+    }
+    return skc_path_effect_wrap(sk_ref_sp(static_cast<SkPathEffect*>(flattenable->flattenable.get())));
+}
+
+skc_drawable_t* skc_flattenable_as_drawable(const skc_flattenable_t* flattenable) {
+    if (!flattenable || !flattenable->flattenable ||
+        flattenable->flattenable->getFlattenableType() != SkFlattenable::kSkDrawable_Type) {
+        return nullptr;
+    }
+    return skc_drawable_wrap(sk_ref_sp(static_cast<SkDrawable*>(flattenable->flattenable.get())));
+}
 
 void skc_drawable_draw(skc_drawable_t* drawable, skc_canvas_t* canvas, const skc_matrix_t* matrix) {
     if (!drawable || !drawable->drawable || !canvas || !canvas->canvas) {
@@ -6785,12 +10516,63 @@ void skc_path_builder_quad_to(skc_path_builder_t* builder, float x1, float y1, f
     builder->builder.quadTo(x1, y1, x2, y2);
 }
 
+void skc_path_builder_conic_to(
+        skc_path_builder_t* builder, float x1, float y1, float x2, float y2, float weight) {
+    if (!builder) {
+        return;
+    }
+    builder->builder.conicTo(x1, y1, x2, y2, weight);
+}
+
 void skc_path_builder_cubic_to(
         skc_path_builder_t* builder, float x1, float y1, float x2, float y2, float x3, float y3) {
     if (!builder) {
         return;
     }
     builder->builder.cubicTo(x1, y1, x2, y2, x3, y3);
+}
+
+void skc_path_builder_rmove_to(skc_path_builder_t* builder, float dx, float dy) {
+    if (!builder) {
+        return;
+    }
+    builder->builder.rMoveTo(dx, dy);
+}
+
+void skc_path_builder_rline_to(skc_path_builder_t* builder, float dx, float dy) {
+    if (!builder) {
+        return;
+    }
+    builder->builder.rLineTo(dx, dy);
+}
+
+void skc_path_builder_rquad_to(
+        skc_path_builder_t* builder, float dx1, float dy1, float dx2, float dy2) {
+    if (!builder) {
+        return;
+    }
+    builder->builder.rQuadTo(dx1, dy1, dx2, dy2);
+}
+
+void skc_path_builder_rconic_to(
+        skc_path_builder_t* builder, float dx1, float dy1, float dx2, float dy2, float weight) {
+    if (!builder) {
+        return;
+    }
+    builder->builder.rConicTo(dx1, dy1, dx2, dy2, weight);
+}
+
+void skc_path_builder_rcubic_to(skc_path_builder_t* builder,
+                                float dx1,
+                                float dy1,
+                                float dx2,
+                                float dy2,
+                                float dx3,
+                                float dy3) {
+    if (!builder) {
+        return;
+    }
+    builder->builder.rCubicTo(dx1, dy1, dx2, dy2, dx3, dy3);
 }
 
 void skc_path_builder_close(skc_path_builder_t* builder) {
@@ -6821,6 +10603,126 @@ void skc_path_builder_add_circle(skc_path_builder_t* builder, float cx, float cy
         return;
     }
     builder->builder.addCircle(cx, cy, radius);
+}
+
+void skc_path_builder_add_arc(skc_path_builder_t* builder,
+                              float x,
+                              float y,
+                              float width,
+                              float height,
+                              float start_degrees,
+                              float sweep_degrees) {
+    if (!builder) {
+        return;
+    }
+    builder->builder.addArc(SkRect::MakeXYWH(x, y, width, height), start_degrees, sweep_degrees);
+}
+
+void skc_path_builder_add_rrect(skc_path_builder_t* builder,
+                                const skc_rrect_t* rrect,
+                                int32_t direction) {
+    if (!builder || !rrect) {
+        return;
+    }
+    builder->builder.addRRect(skc_to_sk_rrect(*rrect), static_cast<SkPathDirection>(direction));
+}
+
+void skc_path_builder_add_polygon(skc_path_builder_t* builder,
+                                  const skc_point_t* points,
+                                  int32_t point_count,
+                                  bool close) {
+    if (!builder || !points || point_count <= 0) {
+        return;
+    }
+    builder->builder.addPolygon(SkSpan<const SkPoint>(reinterpret_cast<const SkPoint*>(points),
+                                                      static_cast<size_t>(point_count)),
+                                close);
+}
+
+void skc_path_builder_add_path(skc_path_builder_t* builder,
+                               const skc_path_t* path,
+                               int32_t add_mode) {
+    if (!builder || !path) {
+        return;
+    }
+    builder->builder.addPath(path->path, static_cast<SkPath::AddPathMode>(add_mode));
+}
+
+void skc_path_builder_add_path_offset(
+        skc_path_builder_t* builder, const skc_path_t* path, float dx, float dy, int32_t add_mode) {
+    if (!builder || !path) {
+        return;
+    }
+    builder->builder.addPath(path->path, dx, dy, static_cast<SkPath::AddPathMode>(add_mode));
+}
+
+void skc_path_builder_add_path_matrix(skc_path_builder_t* builder,
+                                      const skc_path_t* path,
+                                      const skc_matrix_t* matrix,
+                                      int32_t add_mode) {
+    if (!builder || !path || !matrix) {
+        return;
+    }
+    builder->builder.addPath(
+            path->path, skc_to_sk_matrix(*matrix), static_cast<SkPath::AddPathMode>(add_mode));
+}
+
+void skc_path_builder_add_raw(skc_path_builder_t* builder, const skc_path_raw_t* raw) {
+    if (!builder || !raw || (raw->point_count > 0 && !raw->points) ||
+        (raw->verb_count > 0 && !raw->verbs) || (raw->conic_count > 0 && !raw->conics)) {
+        return;
+    }
+    SkPathRaw sk_raw{
+            SkSpan<const SkPoint>(reinterpret_cast<const SkPoint*>(raw->points), raw->point_count),
+            SkSpan<const SkPathVerb>(reinterpret_cast<const SkPathVerb*>(raw->verbs),
+                                     raw->verb_count),
+            SkSpan<const float>(raw->conics, raw->conic_count),
+            skc_to_sk_rect(raw->bounds),
+            static_cast<SkPathFillType>(raw->fill_type),
+            static_cast<SkPathConvexity>(raw->convexity),
+            raw->segment_mask,
+    };
+    builder->builder.addRaw(sk_raw);
+}
+
+bool skc_path_builder_compute_finite_bounds(const skc_path_builder_t* builder,
+                                            skc_rect_t* out_bounds) {
+    if (!builder || !out_bounds) {
+        return false;
+    }
+    const std::optional<SkRect> bounds = builder->builder.computeFiniteBounds();
+    if (!bounds) {
+        return false;
+    }
+    *out_bounds = skc_from_sk_rect(*bounds);
+    return true;
+}
+
+bool skc_path_builder_compute_tight_bounds(const skc_path_builder_t* builder,
+                                           skc_rect_t* out_bounds) {
+    if (!builder || !out_bounds) {
+        return false;
+    }
+    const std::optional<SkRect> bounds = builder->builder.computeTightBounds();
+    if (!bounds) {
+        return false;
+    }
+    *out_bounds = skc_from_sk_rect(*bounds);
+    return true;
+}
+
+void skc_path_builder_offset(skc_path_builder_t* builder, float dx, float dy) {
+    if (!builder) {
+        return;
+    }
+    builder->builder.offset(dx, dy);
+}
+
+void skc_path_builder_transform(skc_path_builder_t* builder, const skc_matrix_t* matrix) {
+    if (!builder || !matrix) {
+        return;
+    }
+    builder->builder.transform(skc_to_sk_matrix(*matrix));
 }
 
 skc_path_t* skc_path_builder_snapshot(const skc_path_builder_t* builder) {
@@ -6968,6 +10870,76 @@ int32_t skc_surface_height(const skc_surface_t* surface) {
     return surface->surface->height();
 }
 
+uint32_t skc_surface_generation_id(skc_surface_t* surface) {
+    if (!surface || !surface->surface) {
+        return 0;
+    }
+    return surface->surface->generationID();
+}
+
+void skc_surface_notify_content_will_change(skc_surface_t* surface, int32_t mode) {
+    if (!surface || !surface->surface) {
+        return;
+    }
+    surface->surface->notifyContentWillChange(static_cast<SkSurface::ContentChangeMode>(mode));
+}
+
+bool skc_surface_get_image_info(const skc_surface_t* surface, skc_image_info_t* out_info) {
+    if (!surface || !surface->surface || !out_info) {
+        return false;
+    }
+    *out_info = skc_from_sk_image_info(surface->surface->imageInfo());
+    return true;
+}
+
+bool skc_surface_get_props(const skc_surface_t* surface, skc_surface_props_t* out_props) {
+    if (!surface || !surface->surface || !out_props) {
+        return false;
+    }
+    *out_props = skc_from_sk_surface_props(surface->surface->props());
+    return true;
+}
+
+bool skc_surface_peek_pixels(const skc_surface_t* surface,
+                             skc_image_info_t* out_info,
+                             const void** out_pixels,
+                             size_t* out_row_bytes) {
+    if (!surface || !surface->surface) {
+        return false;
+    }
+    SkPixmap pixmap;
+    if (!surface->surface->peekPixels(&pixmap)) {
+        return false;
+    }
+    if (out_info) {
+        *out_info = skc_from_sk_image_info(pixmap.info());
+    }
+    if (out_pixels) {
+        *out_pixels = pixmap.addr();
+    }
+    if (out_row_bytes) {
+        *out_row_bytes = pixmap.rowBytes();
+    }
+    return true;
+}
+
+skc_surface_t* skc_surface_make_surface(const skc_surface_t* surface,
+                                        const skc_image_info_t* image_info) {
+    if (!surface || !surface->surface || !image_info) {
+        return nullptr;
+    }
+    sk_sp<SkSurface> child = surface->surface->makeSurface(skc_to_sk_image_info(*image_info));
+    if (!child) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_surface_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->surface = std::move(child);
+    return out;
+}
+
 skc_canvas_t* skc_surface_get_canvas(const skc_surface_t* surface) {
     sk_sp<SkSurface> owner = skc_make_surface_ref(surface);
     if (!owner) {
@@ -7017,6 +10989,96 @@ skc_image_t* skc_surface_make_image_snapshot_bounds(const skc_surface_t* surface
     }
     out->image = std::move(image);
     return out;
+}
+
+bool skc_surface_write_pixels(skc_surface_t* surface,
+                              const skc_image_info_t* src_info,
+                              const void* src_pixels,
+                              size_t src_row_bytes,
+                              int32_t dst_x,
+                              int32_t dst_y) {
+    if (!surface || !surface->surface || !src_info || !src_pixels) {
+        return false;
+    }
+    surface->surface->writePixels(
+            skc_make_pixmap(src_info, src_pixels, src_row_bytes), dst_x, dst_y);
+    return true;
+}
+
+void skc_surface_async_rescale_and_read_pixels(const skc_surface_t* surface,
+                                               const skc_image_info_t* dst_info,
+                                               const skc_irect_t* src_rect,
+                                               int32_t rescale_gamma,
+                                               int32_t rescale_mode,
+                                               skc_async_read_result_proc callback,
+                                               void* user_context) {
+    if (!surface || !surface->surface || !dst_info || !src_rect || !callback) {
+        return;
+    }
+    auto* ctx = new (std::nothrow) skc_async_read_callback_ctx_t{callback, user_context};
+    if (!ctx) {
+        return;
+    }
+    surface->surface->asyncRescaleAndReadPixels(skc_to_sk_image_info(*dst_info),
+                                                skc_to_sk_irect(*src_rect),
+                                                skc_to_sk_rescale_gamma(rescale_gamma),
+                                                skc_to_sk_rescale_mode(rescale_mode),
+                                                skc_async_read_callback_trampoline,
+                                                ctx);
+}
+
+void skc_surface_async_rescale_and_read_pixels_yuv420(const skc_surface_t* surface,
+                                                      int32_t yuv_color_space,
+                                                      const skc_color_space_t* dst_color_space,
+                                                      const skc_irect_t* src_rect,
+                                                      skc_ipoint_t dst_size,
+                                                      int32_t rescale_gamma,
+                                                      int32_t rescale_mode,
+                                                      skc_async_read_result_proc callback,
+                                                      void* user_context) {
+    if (!surface || !surface->surface || !src_rect || !callback) {
+        return;
+    }
+    auto* ctx = new (std::nothrow) skc_async_read_callback_ctx_t{callback, user_context};
+    if (!ctx) {
+        return;
+    }
+    surface->surface->asyncRescaleAndReadPixelsYUV420(
+            static_cast<SkYUVColorSpace>(yuv_color_space),
+            dst_color_space ? dst_color_space->color_space : nullptr,
+            skc_to_sk_irect(*src_rect),
+            SkISize::Make(dst_size.x, dst_size.y),
+            skc_to_sk_rescale_gamma(rescale_gamma),
+            skc_to_sk_rescale_mode(rescale_mode),
+            skc_async_read_callback_trampoline,
+            ctx);
+}
+
+void skc_surface_async_rescale_and_read_pixels_yuva420(const skc_surface_t* surface,
+                                                       int32_t yuv_color_space,
+                                                       const skc_color_space_t* dst_color_space,
+                                                       const skc_irect_t* src_rect,
+                                                       skc_ipoint_t dst_size,
+                                                       int32_t rescale_gamma,
+                                                       int32_t rescale_mode,
+                                                       skc_async_read_result_proc callback,
+                                                       void* user_context) {
+    if (!surface || !surface->surface || !src_rect || !callback) {
+        return;
+    }
+    auto* ctx = new (std::nothrow) skc_async_read_callback_ctx_t{callback, user_context};
+    if (!ctx) {
+        return;
+    }
+    surface->surface->asyncRescaleAndReadPixelsYUVA420(
+            static_cast<SkYUVColorSpace>(yuv_color_space),
+            dst_color_space ? dst_color_space->color_space : nullptr,
+            skc_to_sk_irect(*src_rect),
+            SkISize::Make(dst_size.x, dst_size.y),
+            skc_to_sk_rescale_gamma(rescale_gamma),
+            skc_to_sk_rescale_mode(rescale_mode),
+            skc_async_read_callback_trampoline,
+            ctx);
 }
 
 skc_cpu_context_t* skc_cpu_context_make_default(void) {
@@ -7076,6 +11138,20 @@ skc_canvas_t* skc_canvas_make_null(void) {
     return out;
 }
 
+skc_image_info_t skc_canvas_get_image_info(const skc_canvas_t* canvas) {
+    if (!canvas || !canvas->canvas) {
+        return {0, 0, 0, 0};
+    }
+    return skc_from_sk_image_info(canvas->canvas->imageInfo());
+}
+
+int32_t skc_canvas_get_save_count(const skc_canvas_t* canvas) {
+    if (!canvas || !canvas->canvas) {
+        return 0;
+    }
+    return canvas->canvas->getSaveCount();
+}
+
 skc_data_t* skc_canvas_detach_data(skc_canvas_t* canvas) {
     if (!canvas || !canvas->stream_owner) {
         return nullptr;
@@ -7088,6 +11164,38 @@ int32_t skc_canvas_save(skc_canvas_t* canvas) {
         return 0;
     }
     return canvas->canvas->save();
+}
+
+int32_t skc_canvas_save_layer(skc_canvas_t* canvas, const skc_save_layer_rec_t* rec) {
+    if (!canvas || !canvas->canvas) {
+        return 0;
+    }
+    if (!rec) {
+        return canvas->canvas->saveLayer(SkCanvas::SaveLayerRec());
+    }
+    SkRect sk_bounds;
+    const SkRect* sk_bounds_ptr = nullptr;
+    if (rec->bounds) {
+        sk_bounds = skc_to_sk_rect(*rec->bounds);
+        sk_bounds_ptr = &sk_bounds;
+    }
+    const SkPaint* sk_paint = rec->paint ? &rec->paint->paint : nullptr;
+    const SkImageFilter* sk_backdrop = rec->backdrop ? rec->backdrop->filter.get() : nullptr;
+    return canvas->canvas->saveLayer(
+            SkCanvas::SaveLayerRec(sk_bounds_ptr, sk_paint, sk_backdrop, rec->flags));
+}
+
+int32_t skc_canvas_save_layer_alphaf(skc_canvas_t* canvas, const skc_rect_t* bounds, float alpha) {
+    if (!canvas || !canvas->canvas) {
+        return 0;
+    }
+    SkRect sk_bounds;
+    const SkRect* sk_bounds_ptr = nullptr;
+    if (bounds) {
+        sk_bounds = skc_to_sk_rect(*bounds);
+        sk_bounds_ptr = &sk_bounds;
+    }
+    return canvas->canvas->saveLayerAlphaf(sk_bounds_ptr, alpha);
 }
 
 void skc_canvas_restore(skc_canvas_t* canvas) {
@@ -7111,6 +11219,20 @@ void skc_canvas_clear(skc_canvas_t* canvas, skc_color_t color) {
     canvas->canvas->clear(static_cast<SkColor>(color));
 }
 
+void skc_canvas_draw_color(skc_canvas_t* canvas, skc_color_t color, int32_t blend_mode) {
+    if (!canvas || !canvas->canvas) {
+        return;
+    }
+    canvas->canvas->drawColor(static_cast<SkColor>(color), static_cast<SkBlendMode>(blend_mode));
+}
+
+void skc_canvas_draw_color4f(skc_canvas_t* canvas, const skc_color4f_t* color, int32_t blend_mode) {
+    if (!canvas || !canvas->canvas || !color) {
+        return;
+    }
+    canvas->canvas->drawColor(skc_to_sk_color4f(*color), static_cast<SkBlendMode>(blend_mode));
+}
+
 void skc_canvas_translate(skc_canvas_t* canvas, float dx, float dy) {
     if (!canvas || !canvas->canvas) {
         return;
@@ -7123,6 +11245,13 @@ void skc_canvas_scale(skc_canvas_t* canvas, float sx, float sy) {
         return;
     }
     canvas->canvas->scale(sx, sy);
+}
+
+void skc_canvas_skew(skc_canvas_t* canvas, float sx, float sy) {
+    if (!canvas || !canvas->canvas) {
+        return;
+    }
+    canvas->canvas->skew(sx, sy);
 }
 
 void skc_canvas_rotate(skc_canvas_t* canvas, float degrees) {
@@ -7139,11 +11268,25 @@ void skc_canvas_concat_matrix(skc_canvas_t* canvas, const skc_matrix_t* matrix) 
     canvas->canvas->concat(skc_to_sk_matrix(*matrix));
 }
 
+void skc_canvas_concat_m44(skc_canvas_t* canvas, const skc_m44_t* m44) {
+    if (!canvas || !canvas->canvas || !m44) {
+        return;
+    }
+    canvas->canvas->concat(skc_to_sk_m44(*m44));
+}
+
 void skc_canvas_set_matrix(skc_canvas_t* canvas, const skc_matrix_t* matrix) {
     if (!canvas || !canvas->canvas || !matrix) {
         return;
     }
     canvas->canvas->setMatrix(skc_to_sk_matrix(*matrix));
+}
+
+void skc_canvas_set_m44(skc_canvas_t* canvas, const skc_m44_t* m44) {
+    if (!canvas || !canvas->canvas || !m44) {
+        return;
+    }
+    canvas->canvas->setMatrix(skc_to_sk_m44(*m44));
 }
 
 void skc_canvas_reset_matrix(skc_canvas_t* canvas) {
@@ -7160,6 +11303,13 @@ skc_matrix_t skc_canvas_get_total_matrix(const skc_canvas_t* canvas) {
     return skc_from_sk_matrix(canvas->canvas->getTotalMatrix());
 }
 
+void skc_canvas_get_local_to_device(const skc_canvas_t* canvas, skc_m44_t* out_m44) {
+    if (!canvas || !canvas->canvas || !out_m44) {
+        return;
+    }
+    *out_m44 = skc_from_sk_m44(canvas->canvas->getLocalToDevice());
+}
+
 void skc_canvas_clip_rect(skc_canvas_t* canvas,
                           const skc_rect_t* rect,
                           int32_t clip_op,
@@ -7170,6 +11320,283 @@ void skc_canvas_clip_rect(skc_canvas_t* canvas,
     canvas->canvas->clipRect(skc_to_sk_rect(*rect), static_cast<SkClipOp>(clip_op), do_anti_alias);
 }
 
+void skc_canvas_clip_rrect(skc_canvas_t* canvas,
+                           const skc_rrect_t* rrect,
+                           int32_t clip_op,
+                           bool do_anti_alias) {
+    if (!canvas || !canvas->canvas || !rrect) {
+        return;
+    }
+
+    canvas->canvas->clipRRect(
+            skc_to_sk_rrect(*rrect), static_cast<SkClipOp>(clip_op), do_anti_alias);
+}
+
+void skc_canvas_clip_path(skc_canvas_t* canvas,
+                          const skc_path_t* path,
+                          int32_t clip_op,
+                          bool do_anti_alias) {
+    if (!canvas || !canvas->canvas || !path) {
+        return;
+    }
+    canvas->canvas->clipPath(path->path, static_cast<SkClipOp>(clip_op), do_anti_alias);
+}
+
+void skc_canvas_clip_shader(skc_canvas_t* canvas, skc_shader_t* shader, int32_t clip_op) {
+    if (!canvas || !canvas->canvas || !shader || !shader->shader) {
+        return;
+    }
+    canvas->canvas->clipShader(shader->shader, static_cast<SkClipOp>(clip_op));
+}
+
+void skc_canvas_clip_region(skc_canvas_t* canvas, const skc_region_t* region, int32_t clip_op) {
+    if (!canvas || !canvas->canvas || !region) {
+        return;
+    }
+    canvas->canvas->clipRegion(region->region, static_cast<SkClipOp>(clip_op));
+}
+
+bool skc_canvas_quick_reject_rect(const skc_canvas_t* canvas, const skc_rect_t* rect) {
+    if (!canvas || !canvas->canvas || !rect) {
+        return true;
+    }
+    return canvas->canvas->quickReject(skc_to_sk_rect(*rect));
+}
+
+bool skc_canvas_quick_reject_path(const skc_canvas_t* canvas, const skc_path_t* path) {
+    if (!canvas || !canvas->canvas || !path) {
+        return true;
+    }
+    return canvas->canvas->quickReject(path->path);
+}
+
+void skc_canvas_get_local_clip_bounds(const skc_canvas_t* canvas, skc_rect_t* out_bounds) {
+    if (!canvas || !canvas->canvas || !out_bounds) {
+        return;
+    }
+    *out_bounds = skc_from_sk_rect(canvas->canvas->getLocalClipBounds());
+}
+
+void skc_canvas_get_device_clip_bounds(const skc_canvas_t* canvas, skc_irect_t* out_bounds) {
+    if (!canvas || !canvas->canvas || !out_bounds) {
+        return;
+    }
+    *out_bounds = skc_from_sk_irect(canvas->canvas->getDeviceClipBounds());
+}
+
+void* skc_canvas_access_top_layer_pixels(skc_canvas_t* canvas,
+                                         skc_image_info_t* out_info,
+                                         size_t* out_row_bytes,
+                                         skc_ipoint_t* out_origin) {
+    if (!canvas || !canvas->canvas) {
+        return nullptr;
+    }
+    SkImageInfo sk_info;
+    SkIPoint sk_origin;
+    void* pixels = canvas->canvas->accessTopLayerPixels(&sk_info, out_row_bytes, &sk_origin);
+    if (pixels) {
+        if (out_info) {
+            *out_info = skc_from_sk_image_info(sk_info);
+        }
+        if (out_origin) {
+            *out_origin = skc_from_sk_ipoint(sk_origin);
+        }
+    }
+    return pixels;
+}
+
+void skc_canvas_android_framework_set_device_clip_restriction(skc_canvas_t* canvas,
+                                                              const skc_irect_t* rect) {
+    if (!canvas || !canvas->canvas) {
+        return;
+    }
+    if (rect) {
+        canvas->canvas->androidFramework_setDeviceClipRestriction(skc_to_sk_irect(*rect));
+    } else {
+        canvas->canvas->androidFramework_setDeviceClipRestriction(SkIRect::MakeEmpty());
+    }
+}
+
+bool skc_android_framework_clip_with_stencil(skc_canvas_t* canvas) {
+#if defined(SK_GANESH)
+    return canvas && canvas->canvas ? SkAndroidFrameworkUtils::clipWithStencil(canvas->canvas) : false;
+#else
+    (void)canvas;
+    return false;
+#endif
+}
+
+void skc_android_framework_safety_net_log(const char* message) {
+    SkAndroidFrameworkUtils::SafetyNetLog(message ? message : "");
+}
+
+skc_surface_t* skc_android_framework_get_surface_from_canvas(skc_canvas_t* canvas) {
+    if (!canvas || !canvas->canvas) {
+        return nullptr;
+    }
+    sk_sp<SkSurface> surface = SkAndroidFrameworkUtils::getSurfaceFromCanvas(canvas->canvas);
+    if (!surface) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_surface_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->surface = std::move(surface);
+    return out;
+}
+
+int32_t skc_android_framework_save_behind(skc_canvas_t* canvas, const skc_rect_t* subset) {
+    if (!canvas || !canvas->canvas) {
+        return -1;
+    }
+    SkRect sk_subset;
+    const SkRect* sk_subset_ptr = nullptr;
+    if (subset) {
+        sk_subset = skc_to_sk_rect(*subset);
+        sk_subset_ptr = &sk_subset;
+    }
+    return SkAndroidFrameworkUtils::SaveBehind(canvas->canvas, sk_subset_ptr);
+}
+
+void skc_android_framework_reset_clip(skc_canvas_t* canvas) {
+    if (!canvas || !canvas->canvas) {
+        return;
+    }
+    SkAndroidFrameworkUtils::ResetClip(canvas->canvas);
+}
+
+skc_canvas_t* skc_android_framework_get_base_wrapped_canvas(skc_canvas_t* canvas) {
+    if (!canvas || !canvas->canvas) {
+        return nullptr;
+    }
+    SkCanvas* base = SkAndroidFrameworkUtils::getBaseWrappedCanvas(canvas->canvas);
+    if (!base) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_canvas_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->canvas = base;
+    return out;
+}
+
+bool skc_android_framework_shader_as_linear_gradient(const skc_shader_t* shader,
+                                                     skc_android_linear_gradient_info_t* info) {
+    if (!shader || !shader->shader) {
+        return false;
+    }
+    SkAndroidFrameworkUtils::LinearGradientInfo sk_info;
+    std::vector<SkColor4f> colors_storage;
+    std::vector<SkScalar> offsets_storage;
+    if (info && info->color_count > 0) {
+        const int32_t capacity = info->color_count;
+        colors_storage.resize(static_cast<size_t>(capacity));
+        offsets_storage.resize(static_cast<size_t>(capacity));
+        if (info->colors) {
+            for (int32_t i = 0; i < capacity; ++i) {
+                colors_storage[static_cast<size_t>(i)] = skc_to_sk_color4f(info->colors[i]);
+            }
+            sk_info.fColors = colors_storage.data();
+        }
+        if (info->color_offsets) {
+            sk_info.fColorOffsets = offsets_storage.data();
+        }
+        sk_info.fColorCount = capacity;
+    }
+    const bool ok = SkAndroidFrameworkUtils::ShaderAsALinearGradient(
+            const_cast<SkShader*>(shader->shader.get()), &sk_info);
+    if (!ok || !info) {
+        return ok;
+    }
+    const int32_t capacity = info->color_count;
+    info->color_count = sk_info.fColorCount;
+    info->points[0] = skc_from_sk_point(sk_info.fPoints[0]);
+    info->points[1] = skc_from_sk_point(sk_info.fPoints[1]);
+    info->tile_mode = static_cast<int32_t>(sk_info.fTileMode);
+    info->gradient_flags = sk_info.fGradientFlags;
+    const int32_t copy_count = (capacity < sk_info.fColorCount) ? capacity : sk_info.fColorCount;
+    if (info->colors && sk_info.fColors && copy_count > 0) {
+        for (int32_t i = 0; i < copy_count; ++i) {
+            info->colors[i] = skc_from_sk_color4f(colors_storage[static_cast<size_t>(i)]);
+        }
+    }
+    if (info->color_offsets && sk_info.fColorOffsets && copy_count > 0) {
+        for (int32_t i = 0; i < copy_count; ++i) {
+            info->color_offsets[i] = offsets_storage[static_cast<size_t>(i)];
+        }
+    }
+    return true;
+}
+
+void skc_canvas_android_top_layer_bounds(const skc_canvas_t* canvas, skc_irect_t* out_bounds) {
+    if (!canvas || !canvas->canvas || !out_bounds) {
+        return;
+    }
+    *out_bounds = skc_from_sk_irect(skgpu::ganesh::TopLayerBounds(canvas->canvas));
+}
+
+bool skc_canvas_android_top_layer_backend_render_target(
+        const skc_canvas_t* canvas,
+        skc_gr_backend_render_target_t* out_render_target) {
+    if (!canvas || !canvas->canvas || !out_render_target) {
+        return false;
+    }
+    out_render_target->render_target = skgpu::ganesh::TopLayerBackendRenderTarget(canvas->canvas);
+    return out_render_target->render_target.isValid();
+}
+
+void skc_canvas_discard(skc_canvas_t* canvas) {
+    if (!canvas || !canvas->canvas) {
+        return;
+    }
+    canvas->canvas->discard();
+}
+
+void skc_canvas_draw_paint(skc_canvas_t* canvas, const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !paint) {
+        return;
+    }
+    canvas->canvas->drawPaint(paint->paint);
+}
+
+void skc_canvas_draw_behind(skc_canvas_t* canvas, const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !paint) {
+        return;
+    }
+    canvas->canvas->drawPaint(paint->paint);
+}
+
+void skc_canvas_draw_point(skc_canvas_t* canvas, float x, float y, const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !paint) {
+        return;
+    }
+    canvas->canvas->drawPoint(x, y, paint->paint);
+}
+
+void skc_canvas_draw_points(skc_canvas_t* canvas,
+                            int32_t mode,
+                            size_t count,
+                            const skc_point_t* pts,
+                            const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !pts || count == 0 || !paint) {
+        return;
+    }
+    static_assert(sizeof(skc_point_t) == sizeof(SkPoint), "skc_point_t size mismatch");
+    canvas->canvas->drawPoints(static_cast<SkCanvas::PointMode>(mode),
+                               SkSpan<const SkPoint>(reinterpret_cast<const SkPoint*>(pts), count),
+                               paint->paint);
+}
+
+void skc_canvas_draw_line(
+        skc_canvas_t* canvas, float x0, float y0, float x1, float y1, const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !paint) {
+        return;
+    }
+    canvas->canvas->drawLine(x0, y0, x1, y1, paint->paint);
+}
+
 void skc_canvas_draw_rect(skc_canvas_t* canvas, const skc_rect_t* rect, const skc_paint_t* paint) {
     if (!canvas || !canvas->canvas || !rect || !paint) {
         return;
@@ -7177,11 +11604,117 @@ void skc_canvas_draw_rect(skc_canvas_t* canvas, const skc_rect_t* rect, const sk
     canvas->canvas->drawRect(skc_to_sk_rect(*rect), paint->paint);
 }
 
+void skc_canvas_draw_irect(skc_canvas_t* canvas,
+                           const skc_irect_t* rect,
+                           const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !rect || !paint) {
+        return;
+    }
+    canvas->canvas->drawIRect(skc_to_sk_irect(*rect), paint->paint);
+}
+
+void skc_canvas_draw_region(skc_canvas_t* canvas,
+                            const skc_region_t* region,
+                            const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !region || !paint) {
+        return;
+    }
+    canvas->canvas->drawRegion(region->region, paint->paint);
+}
+
+void skc_canvas_draw_oval(skc_canvas_t* canvas, const skc_rect_t* oval, const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !oval || !paint) {
+        return;
+    }
+    canvas->canvas->drawOval(skc_to_sk_rect(*oval), paint->paint);
+}
+
+void skc_canvas_draw_circle(
+        skc_canvas_t* canvas, float cx, float cy, float radius, const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !paint) {
+        return;
+    }
+    canvas->canvas->drawCircle(cx, cy, radius, paint->paint);
+}
+
+void skc_canvas_draw_arc(skc_canvas_t* canvas,
+                         const skc_rect_t* oval,
+                         float start_angle,
+                         float sweep_angle,
+                         bool use_center,
+                         const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !oval || !paint) {
+        return;
+    }
+    canvas->canvas->drawArc(
+            skc_to_sk_rect(*oval), start_angle, sweep_angle, use_center, paint->paint);
+}
+
+void skc_canvas_draw_arc_struct(skc_canvas_t* canvas,
+                                const skc_arc_t* arc,
+                                const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !arc || !paint) {
+        return;
+    }
+    canvas->canvas->drawArc(skc_to_sk_arc(*arc), paint->paint);
+}
+
+void skc_canvas_draw_round_rect(skc_canvas_t* canvas,
+                                const skc_rect_t* rect,
+                                float rx,
+                                float ry,
+                                const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !rect || !paint) {
+        return;
+    }
+    canvas->canvas->drawRoundRect(skc_to_sk_rect(*rect), rx, ry, paint->paint);
+}
+
+void skc_canvas_draw_rrect(skc_canvas_t* canvas,
+                           const skc_rrect_t* rrect,
+                           const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !rrect || !paint) {
+        return;
+    }
+    canvas->canvas->drawRRect(skc_to_sk_rrect(*rrect), paint->paint);
+}
+
+void skc_canvas_draw_drrect(skc_canvas_t* canvas,
+                            const skc_rrect_t* outer,
+                            const skc_rrect_t* inner,
+                            const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !outer || !inner || !paint) {
+        return;
+    }
+    canvas->canvas->drawDRRect(skc_to_sk_rrect(*outer), skc_to_sk_rrect(*inner), paint->paint);
+}
+
 void skc_canvas_draw_path(skc_canvas_t* canvas, const skc_path_t* path, const skc_paint_t* paint) {
     if (!canvas || !canvas->canvas || !path || !paint) {
         return;
     }
     canvas->canvas->drawPath(path->path, paint->paint);
+}
+
+void skc_canvas_draw_shadow(skc_canvas_t* canvas,
+                            const skc_path_t* path,
+                            const skc_point3_t* z_plane_params,
+                            const skc_point3_t* light_pos,
+                            float light_radius,
+                            skc_color_t ambient_color,
+                            skc_color_t spot_color,
+                            uint32_t flags) {
+    if (!canvas || !canvas->canvas || !path || !z_plane_params || !light_pos) {
+        return;
+    }
+    SkShadowUtils::DrawShadow(canvas->canvas,
+                              path->path,
+                              skc_to_sk_point3(*z_plane_params),
+                              skc_to_sk_point3(*light_pos),
+                              light_radius,
+                              ambient_color,
+                              spot_color,
+                              flags);
 }
 
 void skc_canvas_draw_image(skc_canvas_t* canvas,
@@ -7216,6 +11749,359 @@ void skc_canvas_draw_image_rect(skc_canvas_t* canvas,
     }
     canvas->canvas->drawImageRect(
             image->image.get(), skc_to_sk_rect(*dst), SkSamplingOptions(), sk_paint);
+}
+
+void skc_canvas_draw_image_rect_opts(skc_canvas_t* canvas,
+                                     const skc_image_t* image,
+                                     const skc_rect_t* src,
+                                     const skc_rect_t* dst,
+                                     const skc_sampling_options_t* sampling,
+                                     const skc_paint_t* paint,
+                                     int32_t constraint) {
+    if (!canvas || !canvas->canvas || !image || !image->image || !dst) {
+        return;
+    }
+    const SkPaint* sk_paint = paint ? &paint->paint : nullptr;
+    const SkSamplingOptions sk_sampling =
+            sampling ? skc_to_sk_sampling(*sampling) : SkSamplingOptions();
+    if (src) {
+        canvas->canvas->drawImageRect(image->image.get(),
+                                      skc_to_sk_rect(*src),
+                                      skc_to_sk_rect(*dst),
+                                      sk_sampling,
+                                      sk_paint,
+                                      static_cast<SkCanvas::SrcRectConstraint>(constraint));
+    } else {
+        canvas->canvas->drawImageRect(
+                image->image.get(), skc_to_sk_rect(*dst), sk_sampling, sk_paint);
+    }
+}
+
+void skc_canvas_draw_image_nine(skc_canvas_t* canvas,
+                                const skc_image_t* image,
+                                const skc_irect_t* center,
+                                const skc_rect_t* dst,
+                                int32_t filter,
+                                const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !image || !image->image || !center || !dst) {
+        return;
+    }
+    const SkPaint* sk_paint = paint ? &paint->paint : nullptr;
+    canvas->canvas->drawImageNine(image->image.get(),
+                                  skc_to_sk_irect(*center),
+                                  skc_to_sk_rect(*dst),
+                                  static_cast<SkFilterMode>(filter),
+                                  sk_paint);
+}
+
+void skc_canvas_draw_image_lattice(skc_canvas_t* canvas,
+                                   const skc_image_t* image,
+                                   const skc_lattice_t* lattice,
+                                   const skc_rect_t* dst,
+                                   int32_t filter,
+                                   const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !image || !image->image || !lattice || !dst) {
+        return;
+    }
+    const SkPaint* sk_paint = paint ? &paint->paint : nullptr;
+    SkCanvas::Lattice sk_lattice{};
+    sk_lattice.fXDivs = lattice->x_divs;
+    sk_lattice.fYDivs = lattice->y_divs;
+    sk_lattice.fRectTypes =
+            reinterpret_cast<const SkCanvas::Lattice::RectType*>(lattice->rect_types);
+    sk_lattice.fXCount = lattice->x_count;
+    sk_lattice.fYCount = lattice->y_count;
+    SkIRect sk_bounds;
+    if (lattice->bounds) {
+        sk_bounds = skc_to_sk_irect(*lattice->bounds);
+        sk_lattice.fBounds = &sk_bounds;
+    }
+    sk_lattice.fColors = reinterpret_cast<const SkColor*>(lattice->colors);
+
+    canvas->canvas->drawImageLattice(image->image.get(),
+                                     sk_lattice,
+                                     skc_to_sk_rect(*dst),
+                                     static_cast<SkFilterMode>(filter),
+                                     sk_paint);
+}
+
+void skc_canvas_draw_atlas(skc_canvas_t* canvas,
+                           const skc_image_t* atlas,
+                           const skc_rsxform_t* xform,
+                           const skc_rect_t* tex,
+                           const skc_color_t* colors,
+                           int32_t count,
+                           int32_t mode,
+                           const skc_sampling_options_t* sampling,
+                           const skc_rect_t* cull_rect,
+                           const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !atlas || !atlas->image || !xform || !tex || count <= 0) {
+        return;
+    }
+    const SkPaint* sk_paint = paint ? &paint->paint : nullptr;
+    const SkSamplingOptions sk_sampling =
+            sampling ? skc_to_sk_sampling(*sampling) : SkSamplingOptions();
+    SkRect sk_cull;
+    const SkRect* sk_cull_ptr = nullptr;
+    if (cull_rect) {
+        sk_cull = skc_to_sk_rect(*cull_rect);
+        sk_cull_ptr = &sk_cull;
+    }
+
+    static_assert(sizeof(skc_rsxform_t) == sizeof(SkRSXform), "skc_rsxform_t size mismatch");
+    static_assert(sizeof(skc_rect_t) == sizeof(SkRect), "skc_rect_t size mismatch");
+
+    canvas->canvas->drawAtlas(
+            atlas->image.get(),
+            SkSpan<const SkRSXform>(reinterpret_cast<const SkRSXform*>(xform), count),
+            SkSpan<const SkRect>(reinterpret_cast<const SkRect*>(tex), count),
+            colors ? SkSpan<const SkColor>(reinterpret_cast<const SkColor*>(colors), count)
+                   : SkSpan<const SkColor>(),
+            static_cast<SkBlendMode>(mode),
+            sk_sampling,
+            sk_cull_ptr,
+            sk_paint);
+}
+
+void skc_canvas_draw_vertices(skc_canvas_t* canvas,
+                              const skc_vertices_t* vertices,
+                              int32_t mode,
+                              const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !vertices || !vertices->vertices || !paint) {
+        return;
+    }
+    canvas->canvas->drawVertices(vertices->vertices, static_cast<SkBlendMode>(mode), paint->paint);
+}
+
+void skc_canvas_draw_mesh(skc_canvas_t* canvas,
+                          const skc_mesh_t* mesh,
+                          skc_blender_t* blender,
+                          const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !mesh || !paint) {
+        return;
+    }
+    sk_sp<SkBlender> sk_blender = blender ? blender->blender : nullptr;
+    canvas->canvas->drawMesh(mesh->mesh, std::move(sk_blender), paint->paint);
+}
+
+void skc_canvas_draw_patch(skc_canvas_t* canvas,
+                           const skc_point_t cubics[12],
+                           const skc_color_t colors[4],
+                           const skc_point_t tex_coords[4],
+                           int32_t mode,
+                           const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !cubics || !paint) {
+        return;
+    }
+    static_assert(sizeof(skc_point_t) == sizeof(SkPoint), "skc_point_t size mismatch");
+    canvas->canvas->drawPatch(reinterpret_cast<const SkPoint*>(cubics),
+                              reinterpret_cast<const SkColor*>(colors),
+                              reinterpret_cast<const SkPoint*>(tex_coords),
+                              static_cast<SkBlendMode>(mode),
+                              paint->paint);
+}
+
+void skc_canvas_draw_simple_text(skc_canvas_t* canvas,
+                                 const void* text,
+                                 size_t byte_length,
+                                 int32_t encoding,
+                                 float x,
+                                 float y,
+                                 const skc_font_t* font,
+                                 const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !text || !font || !paint) {
+        return;
+    }
+    canvas->canvas->drawSimpleText(text,
+                                   byte_length,
+                                   static_cast<SkTextEncoding>(encoding),
+                                   x,
+                                   y,
+                                   font->font,
+                                   paint->paint);
+}
+
+void skc_canvas_draw_string(skc_canvas_t* canvas,
+                            const char* str,
+                            float x,
+                            float y,
+                            const skc_font_t* font,
+                            const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !str || !font || !paint) {
+        return;
+    }
+    canvas->canvas->drawString(str, x, y, font->font, paint->paint);
+}
+
+void skc_canvas_draw_glyphs(skc_canvas_t* canvas,
+                            int32_t count,
+                            const uint16_t* glyphs,
+                            const skc_point_t* positions,
+                            skc_point_t origin,
+                            const skc_font_t* font,
+                            const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !glyphs || !positions || !font || !paint) {
+        return;
+    }
+    canvas->canvas->drawGlyphs(
+            SkSpan<const SkGlyphID>(reinterpret_cast<const SkGlyphID*>(glyphs), count),
+            SkSpan<const SkPoint>(reinterpret_cast<const SkPoint*>(positions), count),
+            skc_to_sk_point(origin),
+            font->font,
+            paint->paint);
+}
+
+void skc_canvas_draw_glyphs_with_clusters(skc_canvas_t* canvas,
+                                          int32_t count,
+                                          const uint16_t* glyphs,
+                                          const skc_point_t* positions,
+                                          const uint32_t* clusters,
+                                          int32_t text_byte_count,
+                                          const char* utf8text,
+                                          skc_point_t origin,
+                                          const skc_font_t* font,
+                                          const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !glyphs || !positions || !clusters || !utf8text || !font ||
+        !paint) {
+        return;
+    }
+    canvas->canvas->drawGlyphs(
+            SkSpan<const SkGlyphID>(reinterpret_cast<const SkGlyphID*>(glyphs), count),
+            SkSpan<const SkPoint>(reinterpret_cast<const SkPoint*>(positions), count),
+            SkSpan<const uint32_t>(clusters, count),
+            SkSpan<const char>(utf8text, text_byte_count),
+            skc_to_sk_point(origin),
+            font->font,
+            paint->paint);
+}
+
+void skc_canvas_draw_glyphs_rsxform(skc_canvas_t* canvas,
+                                    int32_t count,
+                                    const uint16_t* glyphs,
+                                    const skc_rsxform_t* xform,
+                                    skc_point_t origin,
+                                    const skc_font_t* font,
+                                    const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !glyphs || !xform || !font || !paint) {
+        return;
+    }
+    std::vector<SkPoint> positions(static_cast<size_t>(count));
+    for (int32_t i = 0; i < count; ++i) {
+        positions[static_cast<size_t>(i)] =
+                SkPoint::Make(xform[i].tx + origin.x, xform[i].ty + origin.y);
+    }
+    canvas->canvas->drawGlyphs(
+            SkSpan<const SkGlyphID>(reinterpret_cast<const SkGlyphID*>(glyphs), count),
+            SkSpan<const SkPoint>(positions.data(), positions.size()),
+            SkPoint::Make(0, 0),
+            font->font,
+            paint->paint);
+}
+
+void skc_canvas_draw_text_blob(skc_canvas_t* canvas,
+                               const skc_text_blob_t* blob,
+                               float x,
+                               float y,
+                               const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !blob || !blob->text_blob || !paint) {
+        return;
+    }
+    canvas->canvas->drawTextBlob(blob->text_blob.get(), x, y, paint->paint);
+}
+
+void skc_canvas_draw_slug(skc_canvas_t* canvas, const skc_slug_t* slug, const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !slug || !slug->slug || !paint) {
+        return;
+    }
+    slug->slug->draw(canvas->canvas, paint->paint);
+}
+
+void skc_canvas_draw_drawable(skc_canvas_t* canvas,
+                              skc_drawable_t* drawable,
+                              const skc_matrix_t* matrix) {
+    if (!canvas || !canvas->canvas || !drawable || !drawable->drawable) {
+        return;
+    }
+    SkMatrix sk_matrix;
+    const SkMatrix* sk_matrix_ptr = nullptr;
+    if (matrix) {
+        sk_matrix = skc_to_sk_matrix(*matrix);
+        sk_matrix_ptr = &sk_matrix;
+    }
+    canvas->canvas->drawDrawable(drawable->drawable.get(), sk_matrix_ptr);
+}
+
+void skc_canvas_draw_picture(skc_canvas_t* canvas,
+                             const skc_picture_t* picture,
+                             const skc_matrix_t* matrix,
+                             const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !picture || !picture->picture) {
+        return;
+    }
+    SkMatrix sk_matrix;
+    const SkMatrix* sk_matrix_ptr = nullptr;
+    if (matrix) {
+        sk_matrix = skc_to_sk_matrix(*matrix);
+        sk_matrix_ptr = &sk_matrix;
+    }
+    const SkPaint* sk_paint = paint ? &paint->paint : nullptr;
+    canvas->canvas->drawPicture(picture->picture.get(), sk_matrix_ptr, sk_paint);
+}
+
+void skc_canvas_draw_annotation(skc_canvas_t* canvas,
+                                const skc_rect_t* rect,
+                                const char* key,
+                                skc_data_t* value) {
+    if (!canvas || !canvas->canvas || !rect || !key) {
+        return;
+    }
+    sk_sp<SkData> sk_data = value ? value->data : nullptr;
+    canvas->canvas->drawAnnotation(skc_to_sk_rect(*rect), key, std::move(sk_data));
+}
+
+void skc_canvas_annotate_rect_with_url(skc_canvas_t* canvas,
+                                       const skc_rect_t* rect,
+                                       skc_data_t* value) {
+    if (!canvas || !canvas->canvas || !rect) {
+        return;
+    }
+    sk_sp<SkData> sk_data = value ? value->data : nullptr;
+    SkAnnotateRectWithURL(canvas->canvas, skc_to_sk_rect(*rect), sk_data.get());
+}
+
+void skc_canvas_annotate_named_destination(skc_canvas_t* canvas,
+                                           const skc_point_t* point,
+                                           skc_data_t* value) {
+    if (!canvas || !canvas->canvas || !point) {
+        return;
+    }
+    sk_sp<SkData> sk_data = value ? value->data : nullptr;
+    SkAnnotateNamedDestination(canvas->canvas, skc_to_sk_point(*point), sk_data.get());
+}
+
+void skc_canvas_annotate_link_to_destination(skc_canvas_t* canvas,
+                                             const skc_rect_t* rect,
+                                             skc_data_t* value) {
+    if (!canvas || !canvas->canvas || !rect) {
+        return;
+    }
+    sk_sp<SkData> sk_data = value ? value->data : nullptr;
+    SkAnnotateLinkToDestination(canvas->canvas, skc_to_sk_rect(*rect), sk_data.get());
+}
+
+void skc_canvas_experimental_draw_edge_aa_quad(skc_canvas_t* canvas,
+                                               const skc_rect_t* rect,
+                                               const skc_point_t clip[4],
+                                               int32_t aa_flags,
+                                               const skc_color4f_t* color,
+                                               int32_t mode) {
+    if (!canvas || !canvas->canvas || !rect || !color) {
+        return;
+    }
+    canvas->canvas->experimental_DrawEdgeAAQuad(
+            skc_to_sk_rect(*rect), reinterpret_cast<const SkPoint*>(clip),
+            static_cast<SkCanvas::QuadAAFlags>(aa_flags), skc_to_sk_color4f(*color),
+            static_cast<SkBlendMode>(mode));
 }
 
 void skc_canvas_draw_edge_aa_image_set(skc_canvas_t* canvas,
@@ -7773,6 +12659,97 @@ int32_t skc_image_height(const skc_image_t* image) {
     return image->image->height();
 }
 
+bool skc_image_get_image_info(const skc_image_t* image, skc_image_info_t* out_info) {
+    if (!image || !image->image || !out_info) {
+        return false;
+    }
+    *out_info = skc_from_sk_image_info(image->image->imageInfo());
+    return true;
+}
+
+skc_ipoint_t skc_image_dimensions(const skc_image_t* image) {
+    if (!image || !image->image) {
+        return skc_ipoint_t{0, 0};
+    }
+    const SkISize d = image->image->dimensions();
+    return skc_ipoint_t{d.width(), d.height()};
+}
+
+skc_irect_t skc_image_bounds(const skc_image_t* image) {
+    if (!image || !image->image) {
+        return skc_irect_make_ltrb(0, 0, 0, 0);
+    }
+    return skc_from_sk_irect(image->image->bounds());
+}
+
+uint32_t skc_image_unique_id(const skc_image_t* image) {
+    return (image && image->image) ? image->image->uniqueID() : 0;
+}
+
+bool skc_image_is_alpha_only(const skc_image_t* image) {
+    return image && image->image && image->image->isAlphaOnly();
+}
+
+bool skc_image_is_opaque(const skc_image_t* image) {
+    return image && image->image && image->image->isOpaque();
+}
+
+bool skc_image_is_texture_backed(const skc_image_t* image) {
+    return image && image->image && image->image->isTextureBacked();
+}
+
+bool skc_image_is_lazy_generated(const skc_image_t* image) {
+    return image && image->image && image->image->isLazyGenerated();
+}
+
+bool skc_image_has_mipmaps(const skc_image_t* image) {
+    return image && image->image && image->image->hasMipmaps();
+}
+
+int32_t skc_image_alpha_type(const skc_image_t* image) {
+    return image && image->image ? static_cast<int32_t>(image->image->alphaType())
+                                 : static_cast<int32_t>(SkAlphaType::kUnknown_SkAlphaType);
+}
+
+int32_t skc_image_color_type(const skc_image_t* image) {
+    return image && image->image ? static_cast<int32_t>(image->image->colorType())
+                                 : static_cast<int32_t>(SkColorType::kUnknown_SkColorType);
+}
+
+bool skc_image_is_valid(const skc_image_t* image) {
+    return image && image->image && image->image->isValid(nullptr);
+}
+
+bool skc_image_peek_pixels(const skc_image_t* image,
+                           skc_image_info_t* out_info,
+                           const void** out_pixels,
+                           size_t* out_row_bytes) {
+    if (!image || !image->image) {
+        return false;
+    }
+    SkPixmap pixmap;
+    if (!image->image->peekPixels(&pixmap)) {
+        return false;
+    }
+    if (out_info) {
+        *out_info = skc_from_sk_image_info(pixmap.info());
+    }
+    if (out_pixels) {
+        *out_pixels = pixmap.addr();
+    }
+    if (out_row_bytes) {
+        *out_row_bytes = pixmap.rowBytes();
+    }
+    return true;
+}
+
+skc_color_space_t* skc_image_ref_color_space(const skc_image_t* image) {
+    if (!image || !image->image) {
+        return nullptr;
+    }
+    return skc_color_space_wrap(image->image->refColorSpace());
+}
+
 bool skc_image_read_pixels(const skc_image_t* image,
                            const skc_image_info_t* dst_info,
                            void* dst_pixels,
@@ -7784,6 +12761,287 @@ bool skc_image_read_pixels(const skc_image_t* image,
     }
     return image->image->readPixels(
             skc_to_sk_image_info(*dst_info), dst_pixels, dst_row_bytes, src_x, src_y);
+}
+
+skc_shader_t* skc_image_make_shader(const skc_image_t* image,
+                                    int32_t tile_mode_x,
+                                    int32_t tile_mode_y,
+                                    const skc_sampling_options_t* sampling,
+                                    const skc_matrix_t* local_matrix) {
+    if (!image || !image->image || !sampling) {
+        return nullptr;
+    }
+    SkMatrix local;
+    const SkMatrix* lm = nullptr;
+    if (local_matrix) {
+        local = skc_to_sk_matrix(*local_matrix);
+        lm = &local;
+    }
+    return skc_shader_wrap(image->image->makeShader(static_cast<SkTileMode>(tile_mode_x),
+                                                    static_cast<SkTileMode>(tile_mode_y),
+                                                    skc_to_sk_sampling(*sampling),
+                                                    lm));
+}
+
+skc_shader_t* skc_image_make_raw_shader(const skc_image_t* image,
+                                        int32_t tile_mode_x,
+                                        int32_t tile_mode_y,
+                                        const skc_sampling_options_t* sampling,
+                                        const skc_matrix_t* local_matrix) {
+    if (!image || !image->image || !sampling) {
+        return nullptr;
+    }
+    SkMatrix local;
+    const SkMatrix* lm = nullptr;
+    if (local_matrix) {
+        local = skc_to_sk_matrix(*local_matrix);
+        lm = &local;
+    }
+    return skc_shader_wrap(image->image->makeRawShader(static_cast<SkTileMode>(tile_mode_x),
+                                                       static_cast<SkTileMode>(tile_mode_y),
+                                                       skc_to_sk_sampling(*sampling),
+                                                       lm));
+}
+
+bool skc_image_scale_pixels(const skc_image_t* image,
+                            const skc_image_info_t* dst_info,
+                            void* dst_pixels,
+                            size_t dst_row_bytes,
+                            const skc_sampling_options_t* sampling,
+                            int32_t caching_hint) {
+    if (!image || !image->image || !dst_info || !dst_pixels || !sampling) {
+        return false;
+    }
+    const SkPixmap dst = skc_make_pixmap(dst_info, dst_pixels, dst_row_bytes);
+    return image->image->scalePixels(
+            dst, skc_to_sk_sampling(*sampling), static_cast<SkImage::CachingHint>(caching_hint));
+}
+
+void skc_image_async_rescale_and_read_pixels(const skc_image_t* image,
+                                             const skc_image_info_t* dst_info,
+                                             const skc_irect_t* src_rect,
+                                             int32_t rescale_gamma,
+                                             int32_t rescale_mode,
+                                             skc_async_read_result_proc callback,
+                                             void* user_context) {
+    if (!image || !image->image || !dst_info || !src_rect || !callback) {
+        return;
+    }
+    auto* ctx = new (std::nothrow) skc_async_read_callback_ctx_t{callback, user_context};
+    if (!ctx) {
+        return;
+    }
+    image->image->asyncRescaleAndReadPixels(skc_to_sk_image_info(*dst_info),
+                                            skc_to_sk_irect(*src_rect),
+                                            skc_to_sk_rescale_gamma(rescale_gamma),
+                                            skc_to_sk_rescale_mode(rescale_mode),
+                                            skc_async_read_callback_trampoline,
+                                            ctx);
+}
+
+void skc_image_async_rescale_and_read_pixels_yuv420(const skc_image_t* image,
+                                                    int32_t yuv_color_space,
+                                                    const skc_color_space_t* dst_color_space,
+                                                    const skc_irect_t* src_rect,
+                                                    skc_ipoint_t dst_size,
+                                                    int32_t rescale_gamma,
+                                                    int32_t rescale_mode,
+                                                    skc_async_read_result_proc callback,
+                                                    void* user_context) {
+    if (!image || !image->image || !src_rect || !callback) {
+        return;
+    }
+    auto* ctx = new (std::nothrow) skc_async_read_callback_ctx_t{callback, user_context};
+    if (!ctx) {
+        return;
+    }
+    image->image->asyncRescaleAndReadPixelsYUV420(
+            static_cast<SkYUVColorSpace>(yuv_color_space),
+            dst_color_space ? dst_color_space->color_space : nullptr,
+            skc_to_sk_irect(*src_rect),
+            SkISize::Make(dst_size.x, dst_size.y),
+            skc_to_sk_rescale_gamma(rescale_gamma),
+            skc_to_sk_rescale_mode(rescale_mode),
+            skc_async_read_callback_trampoline,
+            ctx);
+}
+
+void skc_image_async_rescale_and_read_pixels_yuva420(const skc_image_t* image,
+                                                     int32_t yuv_color_space,
+                                                     const skc_color_space_t* dst_color_space,
+                                                     const skc_irect_t* src_rect,
+                                                     skc_ipoint_t dst_size,
+                                                     int32_t rescale_gamma,
+                                                     int32_t rescale_mode,
+                                                     skc_async_read_result_proc callback,
+                                                     void* user_context) {
+    if (!image || !image->image || !src_rect || !callback) {
+        return;
+    }
+    auto* ctx = new (std::nothrow) skc_async_read_callback_ctx_t{callback, user_context};
+    if (!ctx) {
+        return;
+    }
+    image->image->asyncRescaleAndReadPixelsYUVA420(
+            static_cast<SkYUVColorSpace>(yuv_color_space),
+            dst_color_space ? dst_color_space->color_space : nullptr,
+            skc_to_sk_irect(*src_rect),
+            SkISize::Make(dst_size.x, dst_size.y),
+            skc_to_sk_rescale_gamma(rescale_gamma),
+            skc_to_sk_rescale_mode(rescale_mode),
+            skc_async_read_callback_trampoline,
+            ctx);
+}
+
+int32_t skc_async_read_result_count(const skc_async_read_result_t* result) {
+    return (result && result->result) ? result->result->count() : 0;
+}
+
+const void* skc_async_read_result_data(const skc_async_read_result_t* result, int32_t plane_index) {
+    if (!result || !result->result || plane_index < 0 || plane_index >= result->result->count()) {
+        return nullptr;
+    }
+    return result->result->data(plane_index);
+}
+
+size_t skc_async_read_result_row_bytes(const skc_async_read_result_t* result, int32_t plane_index) {
+    if (!result || !result->result || plane_index < 0 || plane_index >= result->result->count()) {
+        return 0;
+    }
+    return result->result->rowBytes(plane_index);
+}
+
+skc_data_t* skc_image_ref_encoded_data(const skc_image_t* image) {
+    if (!image || !image->image) {
+        return nullptr;
+    }
+    sk_sp<const SkData> data = image->image->refEncodedData();
+    return data ? skc_data_create_copy(data->data(), data->size()) : nullptr;
+}
+
+skc_image_t* skc_image_make_subset(const skc_image_t* image, const skc_irect_t* subset) {
+    if (!image || !image->image || !subset) {
+        return nullptr;
+    }
+    sk_sp<SkImage> out_image = image->image->makeSubset(
+            nullptr, skc_to_sk_irect(*subset), SkImage::RequiredProperties{});
+    if (!out_image) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_image_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->image = std::move(out_image);
+    return out;
+}
+
+skc_image_t* skc_image_make_temporary_image(const skc_image_t* image) {
+    if (!image || !image->image) {
+        return nullptr;
+    }
+    sk_sp<SkImage> out_image = image->image;
+    if (!out_image) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_image_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->image = std::move(out_image);
+    return out;
+}
+
+skc_image_t* skc_image_reinterpret_color_space(const skc_image_t* image,
+                                               const skc_color_space_t* color_space) {
+    if (!image || !image->image || !color_space || !color_space->color_space) {
+        return nullptr;
+    }
+    sk_sp<SkImage> out_image = image->image->reinterpretColorSpace(color_space->color_space);
+    if (!out_image) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_image_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->image = std::move(out_image);
+    return out;
+}
+
+skc_image_t* skc_image_make_color_space(const skc_image_t* image,
+                                        const skc_color_space_t* color_space) {
+    if (!image || !image->image || !color_space || !color_space->color_space) {
+        return nullptr;
+    }
+    sk_sp<SkImage> out_image = image->image->makeColorSpace(
+            nullptr, color_space->color_space, SkImage::RequiredProperties{});
+    if (!out_image) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_image_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->image = std::move(out_image);
+    return out;
+}
+
+skc_image_t* skc_image_make_color_type_and_color_space(const skc_image_t* image,
+                                                       int32_t color_type,
+                                                       const skc_color_space_t* color_space) {
+    if (!image || !image->image || !color_space || !color_space->color_space) {
+        return nullptr;
+    }
+    sk_sp<SkImage> out_image =
+            image->image->makeColorTypeAndColorSpace(nullptr,
+                                                     static_cast<SkColorType>(color_type),
+                                                     color_space->color_space,
+                                                     SkImage::RequiredProperties{});
+    if (!out_image) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_image_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->image = std::move(out_image);
+    return out;
+}
+
+skc_image_t* skc_image_with_default_mipmaps(const skc_image_t* image) {
+    if (!image || !image->image) {
+        return nullptr;
+    }
+    sk_sp<SkImage> out_image = image->image->withDefaultMipmaps();
+    if (!out_image) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_image_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->image = std::move(out_image);
+    return out;
+}
+
+skc_image_t* skc_image_make_scaled(const skc_image_t* image,
+                                   const skc_image_info_t* info,
+                                   const skc_sampling_options_t* sampling) {
+    if (!image || !image->image || !info || !sampling) {
+        return nullptr;
+    }
+    sk_sp<SkImage> out_image =
+            image->image->makeScaled(skc_to_sk_image_info(*info), skc_to_sk_sampling(*sampling));
+    if (!out_image) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_image_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->image = std::move(out_image);
+    return out;
 }
 
 skc_image_generator_t* skc_image_generator_make_from_encoded(const skc_data_t* encoded_data,
@@ -8298,6 +13556,105 @@ uint32_t skc_mutable_texture_state_get_vk_queue_family_index(
     return skgpu::MutableTextureStates::GetVkQueueFamilyIndex(state->state);
 }
 
+skc_vk_memory_allocator_t* skc_vk_memory_allocator_wrap(void* allocator_handle) {
+    if (!allocator_handle) {
+        return nullptr;
+    }
+    return skc_vk_memory_allocator_wrap_sp(
+            sk_ref_sp(static_cast<skgpu::VulkanMemoryAllocator*>(allocator_handle)));
+}
+
+skc_vk_memory_allocator_t* skc_vk_memory_allocator_ref(const skc_vk_memory_allocator_t* allocator) {
+    return (allocator && allocator->allocator) ? skc_vk_memory_allocator_wrap_sp(allocator->allocator)
+                                               : nullptr;
+}
+
+void skc_vk_memory_allocator_destroy(skc_vk_memory_allocator_t* allocator) { delete allocator; }
+
+void* skc_vk_memory_allocator_get_handle(const skc_vk_memory_allocator_t* allocator) {
+    return (allocator && allocator->allocator) ? allocator->allocator.get() : nullptr;
+}
+
+skc_vk_memory_allocator_t* skc_android_vk_memory_allocator_make(
+        const skc_gr_vk_backend_context_t* backend_context,
+        bool thread_safe) {
+#if defined(SK_BUILD_FOR_ANDROID)
+    if (!backend_context) {
+        return nullptr;
+    }
+    SkiaVMA::Options options;
+    options.fThreadSafe = thread_safe;
+    return skc_vk_memory_allocator_wrap_sp(
+            SkiaVMA::Make(skc_to_sk_vulkan_backend_context(*backend_context), options));
+#else
+    (void)backend_context;
+    (void)thread_safe;
+    return nullptr;
+#endif
+}
+
+int32_t skc_android_ahardwarebuffer_external_format_color_type(void) {
+#if defined(__ANDROID_API__) && (__ANDROID_API__ >= 26)
+    return static_cast<int32_t>(AHardwareBufferUtils::kExternalFormatColorType);
+#else
+    return static_cast<int32_t>(SkColorType::kUnknown_SkColorType);
+#endif
+}
+
+int32_t skc_android_ahardwarebuffer_get_sk_color_type_from_buffer_format(uint32_t buffer_format) {
+#if defined(__ANDROID_API__) && (__ANDROID_API__ >= 26)
+    return static_cast<int32_t>(AHardwareBufferUtils::GetSkColorTypeFromBufferFormat(buffer_format));
+#else
+    (void)buffer_format;
+    return static_cast<int32_t>(SkColorType::kUnknown_SkColorType);
+#endif
+}
+
+bool skc_gr_ahardwarebuffer_get_gl_backend_format(const skc_gr_direct_context_t* context,
+                                                   uint32_t buffer_format,
+                                                   bool require_known_format,
+                                                   skc_gr_backend_format_t* out_format) {
+#if defined(SK_BUILD_FOR_ANDROID) && defined(__ANDROID_API__) && (__ANDROID_API__ >= 26)
+    if (!context || !context->context || !out_format) {
+        return false;
+    }
+    out_format->format = GrAHardwareBufferUtils::GetGLBackendFormat(
+            context->context.get(), buffer_format, require_known_format);
+    return out_format->format.isValid();
+#else
+    (void)context;
+    (void)buffer_format;
+    (void)require_known_format;
+    (void)out_format;
+    return false;
+#endif
+}
+
+bool skc_gr_ahardwarebuffer_get_vulkan_backend_format(const skc_gr_direct_context_t* context,
+                                                       void* hardware_buffer,
+                                                       uint32_t buffer_format,
+                                                       bool require_known_format,
+                                                       skc_gr_backend_format_t* out_format) {
+#if defined(SK_BUILD_FOR_ANDROID) && defined(__ANDROID_API__) && (__ANDROID_API__ >= 26)
+    if (!context || !context->context || !hardware_buffer || !out_format) {
+        return false;
+    }
+    out_format->format = GrAHardwareBufferUtils::GetVulkanBackendFormat(
+            context->context.get(),
+            static_cast<AHardwareBuffer*>(hardware_buffer),
+            buffer_format,
+            require_known_format);
+    return out_format->format.isValid();
+#else
+    (void)context;
+    (void)hardware_buffer;
+    (void)buffer_format;
+    (void)require_known_format;
+    (void)out_format;
+    return false;
+#endif
+}
+
 skc_vk_extensions_t* skc_vk_extensions_create(void) {
     return new (std::nothrow) skc_vk_extensions_t;
 }
@@ -8725,6 +14082,188 @@ bool skc_graphite_context_supports_protected_content(const void* context) {
     return c->supportsProtectedContent();
 }
 
+void skc_graphite_context_async_rescale_and_read_pixels_image(void* context,
+                                                              const skc_image_t* src,
+                                                              const skc_image_info_t* dst_info,
+                                                              const skc_irect_t* src_rect,
+                                                              int32_t rescale_gamma,
+                                                              int32_t rescale_mode,
+                                                              skc_async_read_result_proc callback,
+                                                              void* user_context) {
+    if (!context || !src || !src->image || !dst_info || !src_rect || !callback) {
+        return;
+    }
+    auto* ctx = new (std::nothrow) skc_async_read_callback_ctx_t{callback, user_context};
+    if (!ctx) {
+        return;
+    }
+    static_cast<skgpu::graphite::Context*>(context)->asyncRescaleAndReadPixels(
+            src->image.get(),
+            skc_to_sk_image_info(*dst_info),
+            skc_to_sk_irect(*src_rect),
+            static_cast<SkImage::RescaleGamma>(rescale_gamma),
+            static_cast<SkImage::RescaleMode>(rescale_mode),
+            skc_async_read_callback_trampoline,
+            ctx);
+}
+
+void skc_graphite_context_async_rescale_and_read_pixels_surface(void* context,
+                                                                const skc_surface_t* src,
+                                                                const skc_image_info_t* dst_info,
+                                                                const skc_irect_t* src_rect,
+                                                                int32_t rescale_gamma,
+                                                                int32_t rescale_mode,
+                                                                skc_async_read_result_proc callback,
+                                                                void* user_context) {
+    if (!context || !src || !src->surface || !dst_info || !src_rect || !callback) {
+        return;
+    }
+    auto* ctx = new (std::nothrow) skc_async_read_callback_ctx_t{callback, user_context};
+    if (!ctx) {
+        return;
+    }
+    static_cast<skgpu::graphite::Context*>(context)->asyncRescaleAndReadPixels(
+            src->surface.get(),
+            skc_to_sk_image_info(*dst_info),
+            skc_to_sk_irect(*src_rect),
+            static_cast<SkImage::RescaleGamma>(rescale_gamma),
+            static_cast<SkImage::RescaleMode>(rescale_mode),
+            skc_async_read_callback_trampoline,
+            ctx);
+}
+
+void skc_graphite_context_async_rescale_and_read_pixels_yuv420_image(
+        void* context,
+        const skc_image_t* src,
+        int32_t yuv_color_space,
+        const skc_color_space_t* dst_color_space,
+        const skc_irect_t* src_rect,
+        skc_ipoint_t dst_size,
+        int32_t rescale_gamma,
+        int32_t rescale_mode,
+        skc_async_read_result_proc callback,
+        void* user_context) {
+    if (!context || !src || !src->image || !src_rect || !callback) {
+        return;
+    }
+    auto* ctx = new (std::nothrow) skc_async_read_callback_ctx_t{callback, user_context};
+    if (!ctx) {
+        return;
+    }
+    static_cast<skgpu::graphite::Context*>(context)->asyncRescaleAndReadPixelsYUV420(
+            src->image.get(),
+            static_cast<SkYUVColorSpace>(yuv_color_space),
+            dst_color_space ? dst_color_space->color_space : nullptr,
+            skc_to_sk_irect(*src_rect),
+            SkISize::Make(dst_size.x, dst_size.y),
+            static_cast<SkImage::RescaleGamma>(rescale_gamma),
+            static_cast<SkImage::RescaleMode>(rescale_mode),
+            skc_async_read_callback_trampoline,
+            ctx);
+}
+
+void skc_graphite_context_async_rescale_and_read_pixels_yuv420_surface(
+        void* context,
+        const skc_surface_t* src,
+        int32_t yuv_color_space,
+        const skc_color_space_t* dst_color_space,
+        const skc_irect_t* src_rect,
+        skc_ipoint_t dst_size,
+        int32_t rescale_gamma,
+        int32_t rescale_mode,
+        skc_async_read_result_proc callback,
+        void* user_context) {
+    if (!context || !src || !src->surface || !src_rect || !callback) {
+        return;
+    }
+    auto* ctx = new (std::nothrow) skc_async_read_callback_ctx_t{callback, user_context};
+    if (!ctx) {
+        return;
+    }
+    static_cast<skgpu::graphite::Context*>(context)->asyncRescaleAndReadPixelsYUV420(
+            src->surface.get(),
+            static_cast<SkYUVColorSpace>(yuv_color_space),
+            dst_color_space ? dst_color_space->color_space : nullptr,
+            skc_to_sk_irect(*src_rect),
+            SkISize::Make(dst_size.x, dst_size.y),
+            static_cast<SkImage::RescaleGamma>(rescale_gamma),
+            static_cast<SkImage::RescaleMode>(rescale_mode),
+            skc_async_read_callback_trampoline,
+            ctx);
+}
+
+bool skc_graphite_context_has_unfinished_gpu_work_typed(const skc_graphite_context_t* context) {
+    return (context && context->context)
+                   ? skc_graphite_context_has_unfinished_gpu_work(context->context.get())
+                   : false;
+}
+
+void skc_graphite_context_check_async_work_completion_typed(skc_graphite_context_t* context) {
+    if (!context || !context->context) {
+        return;
+    }
+    skc_graphite_context_check_async_work_completion(context->context.get());
+}
+
+void skc_graphite_context_free_gpu_resources_typed(skc_graphite_context_t* context) {
+    if (!context || !context->context) {
+        return;
+    }
+    skc_graphite_context_free_gpu_resources(context->context.get());
+}
+
+void skc_graphite_context_perform_deferred_cleanup_ms_typed(skc_graphite_context_t* context,
+                                                            int64_t ms_not_used) {
+    if (!context || !context->context) {
+        return;
+    }
+    skc_graphite_context_perform_deferred_cleanup_ms(context->context.get(), ms_not_used);
+}
+
+size_t skc_graphite_context_current_budgeted_bytes_typed(const skc_graphite_context_t* context) {
+    return (context && context->context)
+                   ? skc_graphite_context_current_budgeted_bytes(context->context.get())
+                   : 0;
+}
+
+size_t skc_graphite_context_current_purgeable_bytes_typed(const skc_graphite_context_t* context) {
+    return (context && context->context)
+                   ? skc_graphite_context_current_purgeable_bytes(context->context.get())
+                   : 0;
+}
+
+size_t skc_graphite_context_max_budgeted_bytes_typed(const skc_graphite_context_t* context) {
+    return (context && context->context)
+                   ? skc_graphite_context_max_budgeted_bytes(context->context.get())
+                   : 0;
+}
+
+void skc_graphite_context_set_max_budgeted_bytes_typed(skc_graphite_context_t* context,
+                                                       size_t bytes) {
+    if (!context || !context->context) {
+        return;
+    }
+    skc_graphite_context_set_max_budgeted_bytes(context->context.get(), bytes);
+}
+
+bool skc_graphite_context_is_device_lost_typed(const skc_graphite_context_t* context) {
+    return (context && context->context)
+                   ? skc_graphite_context_is_device_lost(context->context.get())
+                   : false;
+}
+
+int32_t skc_graphite_context_max_texture_size_typed(const skc_graphite_context_t* context) {
+    return (context && context->context)
+                   ? skc_graphite_context_max_texture_size(context->context.get())
+                   : 0;
+}
+
+bool skc_graphite_context_supports_protected_content_typed(const skc_graphite_context_t* context) {
+    return (context && context->context)
+                   ? skc_graphite_context_supports_protected_content(context->context.get())
+                   : false;
+}
+
 skc_graphite_recorder_options_t* skc_graphite_recorder_options_create(void) {
     return new (std::nothrow) skc_graphite_recorder_options_t;
 }
@@ -8893,6 +14432,54 @@ void skc_graphite_recorder_set_max_budgeted_bytes(void* recorder, size_t bytes) 
     }
     auto* r = static_cast<skgpu::graphite::Recorder*>(recorder);
     r->setMaxBudgetedBytes(bytes);
+}
+
+int32_t skc_graphite_recorder_max_texture_size_typed(const skc_graphite_recorder_t* recorder) {
+    return (recorder && recorder->recorder)
+                   ? skc_graphite_recorder_max_texture_size(recorder->recorder.get())
+                   : 0;
+}
+
+void skc_graphite_recorder_free_gpu_resources_typed(skc_graphite_recorder_t* recorder) {
+    if (!recorder || !recorder->recorder) {
+        return;
+    }
+    skc_graphite_recorder_free_gpu_resources(recorder->recorder.get());
+}
+
+void skc_graphite_recorder_perform_deferred_cleanup_ms_typed(skc_graphite_recorder_t* recorder,
+                                                             int64_t ms_not_used) {
+    if (!recorder || !recorder->recorder) {
+        return;
+    }
+    skc_graphite_recorder_perform_deferred_cleanup_ms(recorder->recorder.get(), ms_not_used);
+}
+
+size_t skc_graphite_recorder_current_budgeted_bytes_typed(const skc_graphite_recorder_t* recorder) {
+    return (recorder && recorder->recorder)
+                   ? skc_graphite_recorder_current_budgeted_bytes(recorder->recorder.get())
+                   : 0;
+}
+
+size_t skc_graphite_recorder_current_purgeable_bytes_typed(
+        const skc_graphite_recorder_t* recorder) {
+    return (recorder && recorder->recorder)
+                   ? skc_graphite_recorder_current_purgeable_bytes(recorder->recorder.get())
+                   : 0;
+}
+
+size_t skc_graphite_recorder_max_budgeted_bytes_typed(const skc_graphite_recorder_t* recorder) {
+    return (recorder && recorder->recorder)
+                   ? skc_graphite_recorder_max_budgeted_bytes(recorder->recorder.get())
+                   : 0;
+}
+
+void skc_graphite_recorder_set_max_budgeted_bytes_typed(skc_graphite_recorder_t* recorder,
+                                                        size_t bytes) {
+    if (!recorder || !recorder->recorder) {
+        return;
+    }
+    skc_graphite_recorder_set_max_budgeted_bytes(recorder->recorder.get(), bytes);
 }
 
 skc_graphite_precompile_mask_filter_t* skc_graphite_precompile_mask_filter_blur(void) {
@@ -9890,6 +15477,107 @@ void* skc_graphite_context_make_dawn(
     return skc_graphite_context_make_dawn_with_options(dawn_backend_context, nullptr);
 }
 
+static skc_graphite_context_t* skc_graphite_context_wrap_typed(
+        std::unique_ptr<skgpu::graphite::Context> context) {
+    if (!context) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_graphite_context_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->context = std::move(context);
+    return out;
+}
+
+static skc_graphite_recorder_t* skc_graphite_recorder_wrap_typed(
+        std::unique_ptr<skgpu::graphite::Recorder> recorder) {
+    if (!recorder) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_graphite_recorder_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->recorder = std::move(recorder);
+    return out;
+}
+
+skc_graphite_context_t* skc_graphite_context_create_vulkan_with_options(
+        const void* vk_backend_context, const skc_graphite_context_options_t* options) {
+    return skc_graphite_context_wrap_typed(
+            std::unique_ptr<skgpu::graphite::Context>(static_cast<skgpu::graphite::Context*>(
+                    skc_graphite_context_make_vulkan_with_options(vk_backend_context, options))));
+}
+
+skc_graphite_context_t* skc_graphite_context_create_vulkan(const void* vk_backend_context) {
+    return skc_graphite_context_create_vulkan_with_options(vk_backend_context, nullptr);
+}
+
+skc_graphite_context_t* skc_graphite_context_create_metal_with_options(
+        const skc_gr_mtl_backend_context_t* mtl_backend_context,
+        const skc_graphite_context_options_t* options) {
+    return skc_graphite_context_wrap_typed(
+            std::unique_ptr<skgpu::graphite::Context>(static_cast<skgpu::graphite::Context*>(
+                    skc_graphite_context_make_metal_with_options(mtl_backend_context, options))));
+}
+
+skc_graphite_context_t* skc_graphite_context_create_metal(
+        const skc_gr_mtl_backend_context_t* mtl_backend_context) {
+    return skc_graphite_context_create_metal_with_options(mtl_backend_context, nullptr);
+}
+
+skc_graphite_context_t* skc_graphite_context_create_dawn_with_options(
+        const skc_graphite_dawn_backend_context_t* dawn_backend_context,
+        const skc_graphite_context_options_t* options) {
+    return skc_graphite_context_wrap_typed(
+            std::unique_ptr<skgpu::graphite::Context>(static_cast<skgpu::graphite::Context*>(
+                    skc_graphite_context_make_dawn_with_options(dawn_backend_context, options))));
+}
+
+skc_graphite_context_t* skc_graphite_context_create_dawn(
+        const skc_graphite_dawn_backend_context_t* dawn_backend_context) {
+    return skc_graphite_context_create_dawn_with_options(dawn_backend_context, nullptr);
+}
+
+void skc_graphite_context_release(skc_graphite_context_t* context) { delete context; }
+
+skc_graphite_recorder_t* skc_graphite_context_make_recorder(
+        skc_graphite_context_t* context, const skc_graphite_recorder_options_t* options) {
+    if (!context || !context->context) {
+        return nullptr;
+    }
+    const skgpu::graphite::RecorderOptions recorder_options =
+            options ? options->options : skgpu::graphite::RecorderOptions();
+    return skc_graphite_recorder_wrap_typed(context->context->makeRecorder(recorder_options));
+}
+
+static skc_graphite_callback_result_t skc_from_sk_graphite_callback_result(skgpu::CallbackResult result) {
+    switch (result) {
+        case skgpu::CallbackResult::kSuccess:
+            return SKC_GRAPHITE_CALLBACK_RESULT_SUCCESS;
+        case skgpu::CallbackResult::kFailed:
+            return SKC_GRAPHITE_CALLBACK_RESULT_FAILED;
+    }
+    return SKC_GRAPHITE_CALLBACK_RESULT_FAILED;
+}
+
+struct skc_graphite_gpu_finished_proc_ctx_t {
+    skc_graphite_gpu_finished_proc proc;
+    void* context;
+};
+
+static void skc_graphite_gpu_finished_proc_trampoline(skgpu::graphite::GpuFinishedContext context,
+                                                      skgpu::CallbackResult result) {
+    auto* ctx = static_cast<skc_graphite_gpu_finished_proc_ctx_t*>(context);
+    if (ctx && ctx->proc) {
+        ctx->proc(ctx->context, skc_from_sk_graphite_callback_result(result));
+    }
+    delete ctx;
+}
+
+void skc_graphite_recorder_release(skc_graphite_recorder_t* recorder) { delete recorder; }
+
 skc_graphite_persistent_pipeline_storage_t* skc_graphite_persistent_pipeline_storage_create(
         skc_graphite_persistent_pipeline_storage_load_proc load_proc,
         skc_graphite_persistent_pipeline_storage_store_proc store_proc,
@@ -9926,6 +15614,233 @@ skc_graphite_recording_t* skc_graphite_recorder_snap(void* recorder) {
     }
     out->recording = std::move(recording);
     return out;
+}
+
+skc_graphite_recording_t* skc_graphite_recorder_snap_typed(skc_graphite_recorder_t* recorder) {
+    if (!recorder || !recorder->recorder) {
+        return nullptr;
+    }
+    return skc_graphite_recorder_snap(recorder->recorder.get());
+}
+
+bool skc_graphite_recorder_create_backend_texture(skc_graphite_recorder_t* recorder,
+                                                  skc_isize_t dimensions,
+                                                  const skc_graphite_texture_info_t* info,
+                                                  skc_graphite_backend_texture_t* out_texture) {
+    if (!recorder || !recorder->recorder || !info || !out_texture) {
+        return false;
+    }
+    skgpu::graphite::BackendTexture texture = recorder->recorder->createBackendTexture(
+            SkISize::Make(dimensions.w, dimensions.h), info->info);
+    if (!texture.isValid()) {
+        return false;
+    }
+    out_texture->texture = texture;
+    return true;
+}
+
+bool skc_graphite_recorder_update_backend_texture(skc_graphite_recorder_t* recorder,
+                                                  const skc_graphite_backend_texture_t* texture,
+                                                  const skc_pixmap_t* src_data,
+                                                  int32_t num_levels,
+                                                  skc_graphite_gpu_finished_proc finished_proc,
+                                                  void* finished_context) {
+    if (!recorder || !recorder->recorder || !texture || !src_data || num_levels <= 0) {
+        return false;
+    }
+    skc_graphite_gpu_finished_proc_ctx_t* ctx = nullptr;
+    if (finished_proc) {
+        ctx = new (std::nothrow) skc_graphite_gpu_finished_proc_ctx_t{finished_proc, finished_context};
+        if (!ctx) {
+            return false;
+        }
+    }
+
+    // Convert skc_pixmap_t to SkPixmap
+    std::vector<SkPixmap> pixmaps;
+    pixmaps.reserve(static_cast<size_t>(num_levels));
+    for (int32_t i = 0; i < num_levels; ++i) {
+        pixmaps.push_back(skc_to_sk_pixmap(src_data[i]));
+    }
+
+    bool result = recorder->recorder->updateBackendTexture(
+            texture->texture, pixmaps.data(), num_levels,
+            finished_proc ? skc_graphite_gpu_finished_proc_trampoline : nullptr, ctx);
+    if (!result) {
+        delete ctx;
+    }
+    return result;
+}
+
+bool skc_graphite_recorder_update_compressed_backend_texture(
+        skc_graphite_recorder_t* recorder,
+        const skc_graphite_backend_texture_t* texture,
+        const void* data,
+        size_t data_size,
+        skc_graphite_gpu_finished_proc finished_proc,
+        void* finished_context) {
+    if (!recorder || !recorder->recorder || !texture || !data) {
+        return false;
+    }
+    skc_graphite_gpu_finished_proc_ctx_t* ctx = nullptr;
+    if (finished_proc) {
+        ctx = new (std::nothrow) skc_graphite_gpu_finished_proc_ctx_t{finished_proc, finished_context};
+        if (!ctx) {
+            return false;
+        }
+    }
+    bool result = recorder->recorder->updateCompressedBackendTexture(
+            texture->texture, data, data_size,
+            finished_proc ? skc_graphite_gpu_finished_proc_trampoline : nullptr, ctx);
+    if (!result) {
+        delete ctx;
+    }
+    return result;
+}
+
+void skc_graphite_recorder_delete_backend_texture(skc_graphite_recorder_t* recorder,
+                                                  const skc_graphite_backend_texture_t* texture) {
+    if (!recorder || !recorder->recorder || !texture) {
+        return;
+    }
+    recorder->recorder->deleteBackendTexture(texture->texture);
+}
+
+void skc_graphite_recorder_add_finish_info(skc_graphite_recorder_t* recorder,
+                                           const skc_graphite_insert_finish_info_t* info) {
+    if (!recorder || !recorder->recorder || !info) {
+        return;
+    }
+    skc_graphite_gpu_finished_proc_ctx_t* ctx = nullptr;
+    if (info->finished_proc) {
+        ctx = new (std::nothrow) skc_graphite_gpu_finished_proc_ctx_t{info->finished_proc,
+                                                                      info->finished_context};
+        if (!ctx) {
+            return;
+        }
+    }
+    skgpu::graphite::InsertFinishInfo finish_info;
+    finish_info.fFinishedContext = ctx;
+    finish_info.fFinishedProc = info->finished_proc ? skc_graphite_gpu_finished_proc_trampoline : nullptr;
+    recorder->recorder->addFinishInfo(finish_info);
+}
+
+skc_canvas_t* skc_graphite_recorder_make_deferred_canvas(
+        skc_graphite_recorder_t* recorder,
+        const skc_image_info_t* info,
+        const skc_graphite_texture_info_t* texture_info) {
+    if (!recorder || !recorder->recorder || !info || !texture_info) {
+        return nullptr;
+    }
+    SkCanvas* canvas = recorder->recorder->makeDeferredCanvas(skc_to_sk_image_info(*info),
+                                                             texture_info->info);
+    if (!canvas) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_canvas_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->canvas = canvas;
+    return out;
+}
+
+int32_t skc_graphite_context_insert_recording(void* context, skc_graphite_recording_t* recording) {
+    if (!context || !recording || !recording->recording) {
+        return static_cast<int32_t>(skgpu::graphite::InsertStatus::kInvalidRecording);
+    }
+    auto* c = static_cast<skgpu::graphite::Context*>(context);
+    skgpu::graphite::InsertRecordingInfo info;
+    info.fRecording = recording->recording.get();
+    const skgpu::graphite::InsertStatus status = c->insertRecording(info);
+    return static_cast<int32_t>(static_cast<skgpu::graphite::InsertStatus::V>(status));
+}
+
+int32_t skc_graphite_context_insert_recording_typed(skc_graphite_context_t* context,
+                                                   skc_graphite_recording_t* recording) {
+    if (!context || !context->context || !recording || !recording->recording) {
+        return static_cast<int32_t>(skgpu::graphite::InsertStatus::kInvalidRecording);
+    }
+    skgpu::graphite::InsertRecordingInfo info;
+    info.fRecording = recording->recording.get();
+    const skgpu::graphite::InsertStatus status = context->context->insertRecording(info);
+    return static_cast<int32_t>(static_cast<skgpu::graphite::InsertStatus::V>(status));
+}
+
+int32_t skc_graphite_context_insert_recording_info(skc_graphite_context_t* context,
+                                                   const skc_graphite_insert_recording_info_t* info) {
+    if (!context || !context->context || !info || !info->recording || !info->recording->recording) {
+        return static_cast<int32_t>(skgpu::graphite::InsertStatus::kInvalidRecording);
+    }
+    skgpu::graphite::InsertRecordingInfo sk_info;
+    sk_info.fRecording = info->recording->recording.get();
+    sk_info.fTargetSurface = info->target_surface ? info->target_surface->surface.get() : nullptr;
+    sk_info.fTargetTranslation = {info->target_translation.x, info->target_translation.y};
+    sk_info.fTargetClip = skc_to_sk_irect(info->target_clip);
+    sk_info.fTargetTextureState =
+            info->target_texture_state ? &info->target_texture_state->state : nullptr;
+
+    sk_info.fNumWaitSemaphores = info->num_wait_semaphores;
+    std::vector<skgpu::graphite::BackendSemaphore> wait_semaphores;
+    if (info->num_wait_semaphores > 0 && info->wait_semaphores) {
+        wait_semaphores.reserve(info->num_wait_semaphores);
+        for (size_t i = 0; i < info->num_wait_semaphores; ++i) {
+            wait_semaphores.push_back(info->wait_semaphores[i].semaphore);
+        }
+        sk_info.fWaitSemaphores = wait_semaphores.data();
+    }
+
+    sk_info.fNumSignalSemaphores = info->num_signal_semaphores;
+    std::vector<skgpu::graphite::BackendSemaphore> signal_semaphores;
+    if (info->num_signal_semaphores > 0 && info->signal_semaphores) {
+        signal_semaphores.reserve(info->num_signal_semaphores);
+        for (size_t i = 0; i < info->num_signal_semaphores; ++i) {
+            signal_semaphores.push_back(info->signal_semaphores[i].semaphore);
+        }
+        sk_info.fSignalSemaphores = signal_semaphores.data();
+    }
+
+    skc_graphite_gpu_finished_proc_ctx_t* ctx = nullptr;
+    if (info->finished_proc) {
+        ctx = new (std::nothrow) skc_graphite_gpu_finished_proc_ctx_t{info->finished_proc,
+                                                                      info->finished_context};
+        if (!ctx) {
+            return static_cast<int32_t>(skgpu::graphite::InsertStatus::kAddCommandsFailed);
+        }
+    }
+    sk_info.fFinishedContext = ctx;
+    sk_info.fFinishedProc = info->finished_proc ? skc_graphite_gpu_finished_proc_trampoline : nullptr;
+
+    const skgpu::graphite::InsertStatus status = context->context->insertRecording(sk_info);
+    if (status != skgpu::graphite::InsertStatus::kSuccess) {
+        delete ctx;
+    }
+    return static_cast<int32_t>(static_cast<skgpu::graphite::InsertStatus::V>(status));
+}
+
+bool skc_graphite_context_submit(void* context, int32_t sync_to_cpu) {
+    if (!context) {
+        return false;
+    }
+    auto* c = static_cast<skgpu::graphite::Context*>(context);
+    const skgpu::graphite::SyncToCpu sync =
+            sync_to_cpu ? skgpu::graphite::SyncToCpu::kYes : skgpu::graphite::SyncToCpu::kNo;
+    return c->submit(skgpu::graphite::SubmitInfo(sync));
+}
+
+bool skc_graphite_context_submit_typed(skc_graphite_context_t* context, int32_t sync_to_cpu) {
+    if (!context || !context->context) {
+        return false;
+    }
+    return skc_graphite_context_submit(context->context.get(), sync_to_cpu);
+}
+
+skc_graphite_precompile_context_t* skc_graphite_context_make_precompile_context_typed(
+        skc_graphite_context_t* context) {
+    if (!context || !context->context) {
+        return nullptr;
+    }
+    return skc_graphite_context_make_precompile_context(context->context.get());
 }
 
 void skc_graphite_recording_destroy(skc_graphite_recording_t* recording) { delete recording; }
@@ -10387,95 +16302,24 @@ skc_gr_direct_context_t* skc_gr_direct_context_make_metal(
 #endif
 }
 
-static skgpu::VulkanBackendContext skc_to_vk_backend_context(
-        const skc_vk_backend_context_t& in_ctx) {
-    skgpu::VulkanBackendContext out{};
-    out.fInstance = reinterpret_cast<VkInstance>(static_cast<uintptr_t>(in_ctx.instance_handle));
-    out.fPhysicalDevice =
-            reinterpret_cast<VkPhysicalDevice>(static_cast<uintptr_t>(in_ctx.physical_device_handle));
-    out.fDevice = reinterpret_cast<VkDevice>(static_cast<uintptr_t>(in_ctx.device_handle));
-    out.fQueue = reinterpret_cast<VkQueue>(static_cast<uintptr_t>(in_ctx.queue_handle));
-    out.fGraphicsQueueIndex = in_ctx.graphics_queue_index;
-    out.fMaxAPIVersion = in_ctx.max_api_version;
-    out.fVkExtensions = in_ctx.extensions ? &in_ctx.extensions->extensions : nullptr;
-    out.fDeviceFeatures = static_cast<const VkPhysicalDeviceFeatures*>(in_ctx.device_features);
-    out.fDeviceFeatures2 = static_cast<const VkPhysicalDeviceFeatures2*>(in_ctx.device_features2);
-    if (in_ctx.get_proc) {
-        auto get_proc = in_ctx.get_proc;
-        auto user_context = in_ctx.user_context;
-        out.fGetProc = [get_proc, user_context](const char* name, VkInstance instance, VkDevice device) {
-            return reinterpret_cast<PFN_vkVoidFunction>(get_proc(
-                    name,
-                    static_cast<uint64_t>(reinterpret_cast<uintptr_t>(instance)),
-                    static_cast<uint64_t>(reinterpret_cast<uintptr_t>(device)),
-                    user_context));
-        };
-    }
-    out.fProtectedContext = in_ctx.protected_context ? skgpu::Protected::kYes : skgpu::Protected::kNo;
-    return out;
-}
-
 skc_gr_direct_context_t* skc_gr_direct_context_make_vulkan_with_options(
-        const void* vk_backend_context, const skc_gr_context_options_t* options) {
+        const skc_gr_vk_backend_context_t* vk_backend_context,
+        const skc_gr_context_options_t* options) {
     if (!vk_backend_context || !options) {
         return nullptr;
     }
-    const auto* ctx = static_cast<const skgpu::VulkanBackendContext*>(vk_backend_context);
-    return skc_gr_direct_context_wrap(GrDirectContexts::MakeVulkan(*ctx, options->options));
+    return skc_gr_direct_context_wrap(
+            GrDirectContexts::MakeVulkan(skc_to_sk_vulkan_backend_context(*vk_backend_context),
+                                         options->options));
 }
 
-skc_gr_direct_context_t* skc_gr_direct_context_make_vulkan(const void* vk_backend_context) {
+skc_gr_direct_context_t* skc_gr_direct_context_make_vulkan(
+        const skc_gr_vk_backend_context_t* vk_backend_context) {
     if (!vk_backend_context) {
         return nullptr;
     }
-    const auto* ctx = static_cast<const skgpu::VulkanBackendContext*>(vk_backend_context);
-    return skc_gr_direct_context_wrap(GrDirectContexts::MakeVulkan(*ctx));
-}
-
-skc_gr_direct_context_t* skc_gr_direct_context_make_vulkan_from_context_with_options(
-        const skc_vk_backend_context_t* vk_backend_context, const skc_gr_context_options_t* options) {
-    if (!vk_backend_context || !options) {
-        return nullptr;
-    }
-    auto ctx = skc_to_vk_backend_context(*vk_backend_context);
-    return skc_gr_direct_context_wrap(GrDirectContexts::MakeVulkan(ctx, options->options));
-}
-
-skc_gr_direct_context_t* skc_gr_direct_context_make_vulkan_from_context(
-        const skc_vk_backend_context_t* vk_backend_context) {
-    if (!vk_backend_context) {
-        return nullptr;
-    }
-    auto ctx = skc_to_vk_backend_context(*vk_backend_context);
-    return skc_gr_direct_context_wrap(GrDirectContexts::MakeVulkan(ctx));
-}
-
-skc_vk_backend_context_t skc_vk_backend_context_make(uint64_t instance_handle,
-                                                     uint64_t physical_device_handle,
-                                                     uint64_t device_handle,
-                                                     uint64_t queue_handle,
-                                                     uint32_t graphics_queue_index,
-                                                     uint32_t max_api_version,
-                                                     const skc_vk_extensions_t* extensions,
-                                                     const void* device_features,
-                                                     const void* device_features2,
-                                                     skc_vk_get_proc_fn get_proc,
-                                                     void* user_context,
-                                                     bool protected_context) {
-    skc_vk_backend_context_t out{};
-    out.instance_handle = instance_handle;
-    out.physical_device_handle = physical_device_handle;
-    out.device_handle = device_handle;
-    out.queue_handle = queue_handle;
-    out.graphics_queue_index = graphics_queue_index;
-    out.max_api_version = max_api_version;
-    out.extensions = extensions;
-    out.device_features = device_features;
-    out.device_features2 = device_features2;
-    out.get_proc = get_proc;
-    out.user_context = user_context;
-    out.protected_context = protected_context;
-    return out;
+    return skc_gr_direct_context_wrap(
+            GrDirectContexts::MakeVulkan(skc_to_sk_vulkan_backend_context(*vk_backend_context)));
 }
 
 skc_gr_mtl_backend_context_t skc_gr_mtl_backend_context_make(const void* device_handle,
@@ -10584,6 +16428,46 @@ void skc_gr_direct_context_get_resource_cache_usage(const skc_gr_direct_context_
     }
 }
 
+bool skc_gr_direct_context_default_backend_format(const skc_gr_direct_context_t* context,
+                                                  int32_t color_type,
+                                                  int32_t renderable,
+                                                  skc_gr_backend_format_t* out_format) {
+    if (!context || !context->context || !out_format) {
+        return false;
+    }
+    out_format->format = context->context->defaultBackendFormat(
+            static_cast<SkColorType>(color_type), static_cast<GrRenderable>(renderable));
+    return true;
+}
+
+bool skc_gr_direct_context_compressed_backend_format(const skc_gr_direct_context_t* context,
+                                                     int32_t compression_type,
+                                                     skc_gr_backend_format_t* out_format) {
+    if (!context || !context->context || !out_format) {
+        return false;
+    }
+    out_format->format = context->context->compressedBackendFormat(
+            static_cast<SkTextureCompressionType>(compression_type));
+    return true;
+}
+
+int32_t skc_gr_direct_context_max_surface_sample_count_for_color_type(
+        const skc_gr_direct_context_t* context, int32_t color_type) {
+    if (!context || !context->context) {
+        return 0;
+    }
+    return context->context->maxSurfaceSampleCountForColorType(
+            static_cast<SkColorType>(color_type));
+}
+
+size_t skc_gr_direct_context_get_resource_cache_purgeable_bytes(
+        const skc_gr_direct_context_t* context) {
+    if (!context || !context->context) {
+        return 0;
+    }
+    return context->context->getResourceCachePurgeableBytes();
+}
+
 void skc_gr_direct_context_free_gpu_resources(skc_gr_direct_context_t* context) {
     if (!context || !context->context) {
         return;
@@ -10597,6 +16481,299 @@ void skc_gr_direct_context_perform_deferred_cleanup_ms(skc_gr_direct_context_t* 
         return;
     }
     context->context->performDeferredCleanup(std::chrono::milliseconds(ms_not_used));
+}
+
+void skc_gr_direct_context_purge_resources_not_used_in_ms(skc_gr_direct_context_t* context,
+                                                          int64_t ms_not_used) {
+    if (!context || !context->context || ms_not_used < 0) {
+        return;
+    }
+    context->context->purgeResourcesNotUsedInMs(std::chrono::milliseconds(ms_not_used));
+}
+
+void skc_gr_direct_context_purge_unlocked_resources(skc_gr_direct_context_t* context,
+                                                    size_t bytes_to_purge,
+                                                    bool prefer_scratch_resources) {
+    if (!context || !context->context) {
+        return;
+    }
+    context->context->purgeUnlockedResources(bytes_to_purge, prefer_scratch_resources);
+}
+
+void skc_gr_direct_context_purge_unlocked_resources_options(skc_gr_direct_context_t* context,
+                                                            int32_t purge_options) {
+    if (!context || !context->context) {
+        return;
+    }
+    context->context->purgeUnlockedResources(static_cast<GrPurgeResourceOptions>(purge_options));
+}
+
+void skc_gr_direct_context_flush(skc_gr_direct_context_t* context) {
+    if (!context || !context->context) {
+        return;
+    }
+    context->context->flush();
+}
+
+int32_t skc_gr_direct_context_flush_result(skc_gr_direct_context_t* context) {
+    if (!context || !context->context) {
+        return static_cast<int32_t>(GrSemaphoresSubmitted::kNo);
+    }
+    return static_cast<int32_t>(context->context->flush(GrFlushInfo()));
+}
+
+bool skc_gr_direct_context_submit(skc_gr_direct_context_t* context, int32_t sync_cpu) {
+    if (!context || !context->context) {
+        return false;
+    }
+    return context->context->submit(static_cast<GrSyncCpu>(sync_cpu));
+}
+
+void skc_gr_direct_context_flush_and_submit(skc_gr_direct_context_t* context, int32_t sync_cpu) {
+    if (!context || !context->context) {
+        return;
+    }
+    context->context->flushAndSubmit(static_cast<GrSyncCpu>(sync_cpu));
+}
+
+void skc_gr_direct_context_check_async_work_completion(skc_gr_direct_context_t* context) {
+    if (!context || !context->context) {
+        return;
+    }
+    context->context->checkAsyncWorkCompletion();
+}
+
+void skc_gr_direct_context_flush_image(skc_gr_direct_context_t* context, const skc_image_t* image) {
+    if (!context || !context->context || !image || !image->image) {
+        return;
+    }
+    context->context->flush(image->image);
+}
+
+int32_t skc_gr_direct_context_flush_image_result(skc_gr_direct_context_t* context,
+                                                 const skc_image_t* image) {
+    if (!context || !context->context || !image || !image->image) {
+        return static_cast<int32_t>(GrSemaphoresSubmitted::kNo);
+    }
+    return static_cast<int32_t>(context->context->flush(image->image, GrFlushInfo()));
+}
+
+void skc_gr_direct_context_flush_and_submit_image(skc_gr_direct_context_t* context,
+                                                  const skc_image_t* image) {
+    if (!context || !context->context || !image || !image->image) {
+        return;
+    }
+    context->context->flushAndSubmit(image->image);
+}
+
+void skc_gr_direct_context_flush_surface(skc_gr_direct_context_t* context, skc_surface_t* surface) {
+    if (!context || !context->context || !surface || !surface->surface) {
+        return;
+    }
+    context->context->flush(surface->surface.get());
+}
+
+int32_t skc_gr_direct_context_flush_surface_result(skc_gr_direct_context_t* context,
+                                                   skc_surface_t* surface,
+                                                   int32_t backend_surface_access) {
+    if (!context || !context->context || !surface || !surface->surface) {
+        return static_cast<int32_t>(GrSemaphoresSubmitted::kNo);
+    }
+    return static_cast<int32_t>(context->context->flush(
+            surface->surface.get(),
+            static_cast<SkSurfaces::BackendSurfaceAccess>(backend_surface_access),
+            GrFlushInfo()));
+}
+
+void skc_gr_direct_context_flush_and_submit_surface(skc_gr_direct_context_t* context,
+                                                    skc_surface_t* surface,
+                                                    int32_t sync_cpu) {
+    if (!context || !context->context || !surface || !surface->surface) {
+        return;
+    }
+    context->context->flushAndSubmit(surface->surface.get(), static_cast<GrSyncCpu>(sync_cpu));
+}
+
+bool skc_gr_direct_context_create_backend_texture(skc_gr_direct_context_t* context,
+                                                  int32_t width,
+                                                  int32_t height,
+                                                  int32_t color_type,
+                                                  int32_t mipmapped,
+                                                  int32_t renderable,
+                                                  int32_t is_protected,
+                                                  const char* label,
+                                                  skc_gr_backend_texture_t* out_texture) {
+    if (!context || !context->context || !out_texture || width <= 0 || height <= 0) {
+        return false;
+    }
+    out_texture->texture = context->context->createBackendTexture(
+            width,
+            height,
+            static_cast<SkColorType>(color_type),
+            static_cast<skgpu::Mipmapped>(mipmapped),
+            static_cast<GrRenderable>(renderable),
+            static_cast<GrProtected>(is_protected),
+            label ? std::string_view(label) : std::string_view());
+    return out_texture->texture.isValid();
+}
+
+bool skc_gr_direct_context_create_backend_texture_with_format(
+        skc_gr_direct_context_t* context,
+        int32_t width,
+        int32_t height,
+        const skc_gr_backend_format_t* backend_format,
+        int32_t mipmapped,
+        int32_t renderable,
+        int32_t is_protected,
+        const char* label,
+        skc_gr_backend_texture_t* out_texture) {
+    if (!context || !context->context || !backend_format || !out_texture || width <= 0 ||
+        height <= 0) {
+        return false;
+    }
+    out_texture->texture = context->context->createBackendTexture(
+            width,
+            height,
+            backend_format->format,
+            static_cast<skgpu::Mipmapped>(mipmapped),
+            static_cast<GrRenderable>(renderable),
+            static_cast<GrProtected>(is_protected),
+            label ? std::string_view(label) : std::string_view());
+    return out_texture->texture.isValid();
+}
+
+bool skc_gr_direct_context_create_backend_texture_with_color(
+        skc_gr_direct_context_t* context,
+        int32_t width,
+        int32_t height,
+        int32_t color_type,
+        const skc_color4f_t* color,
+        int32_t mipmapped,
+        int32_t renderable,
+        int32_t is_protected,
+        const char* label,
+        skc_gr_backend_texture_t* out_texture) {
+    if (!context || !context->context || !out_texture || !color || width <= 0 || height <= 0) {
+        return false;
+    }
+    out_texture->texture = context->context->createBackendTexture(
+            width,
+            height,
+            static_cast<SkColorType>(color_type),
+            skc_to_sk_color4f(*color),
+            static_cast<skgpu::Mipmapped>(mipmapped),
+            static_cast<GrRenderable>(renderable),
+            static_cast<GrProtected>(is_protected),
+            nullptr,
+            nullptr,
+            label ? std::string_view(label) : std::string_view());
+    return out_texture->texture.isValid();
+}
+
+bool skc_gr_direct_context_create_backend_texture_with_format_and_color(
+        skc_gr_direct_context_t* context,
+        int32_t width,
+        int32_t height,
+        const skc_gr_backend_format_t* backend_format,
+        const skc_color4f_t* color,
+        int32_t mipmapped,
+        int32_t renderable,
+        int32_t is_protected,
+        const char* label,
+        skc_gr_backend_texture_t* out_texture) {
+    if (!context || !context->context || !backend_format || !out_texture || !color || width <= 0 ||
+        height <= 0) {
+        return false;
+    }
+    out_texture->texture = context->context->createBackendTexture(
+            width,
+            height,
+            backend_format->format,
+            skc_to_sk_color4f(*color),
+            static_cast<skgpu::Mipmapped>(mipmapped),
+            static_cast<GrRenderable>(renderable),
+            static_cast<GrProtected>(is_protected),
+            nullptr,
+            nullptr,
+            label ? std::string_view(label) : std::string_view());
+    return out_texture->texture.isValid();
+}
+
+bool skc_gr_direct_context_update_backend_texture(skc_gr_direct_context_t* context,
+                                                  const skc_gr_backend_texture_t* texture,
+                                                  const skc_color4f_t* color) {
+    if (!context || !context->context || !texture || !texture->texture.isValid() || !color) {
+        return false;
+    }
+    return context->context->updateBackendTexture(
+            texture->texture, skc_to_sk_color4f(*color), nullptr, nullptr);
+}
+
+bool skc_gr_direct_context_update_backend_texture_with_color_type(
+        skc_gr_direct_context_t* context,
+        const skc_gr_backend_texture_t* texture,
+        int32_t color_type,
+        const skc_color4f_t* color) {
+    if (!context || !context->context || !texture || !texture->texture.isValid() || !color) {
+        return false;
+    }
+    return context->context->updateBackendTexture(texture->texture,
+                                                  static_cast<SkColorType>(color_type),
+                                                  skc_to_sk_color4f(*color),
+                                                  nullptr,
+                                                  nullptr);
+}
+
+bool skc_gr_direct_context_create_backend_texture_from_pixmap(
+        skc_gr_direct_context_t* context,
+        const skc_image_info_t* info,
+        const void* pixels,
+        size_t row_bytes,
+        int32_t texture_origin,
+        int32_t renderable,
+        int32_t is_protected,
+        const char* label,
+        skc_gr_backend_texture_t* out_texture) {
+    if (!context || !context->context || !info || !pixels || !out_texture) {
+        return false;
+    }
+    const SkPixmap pixmap = skc_make_pixmap(info, pixels, row_bytes);
+    out_texture->texture = context->context->createBackendTexture(
+            pixmap,
+            static_cast<GrSurfaceOrigin>(texture_origin),
+            static_cast<GrRenderable>(renderable),
+            static_cast<GrProtected>(is_protected),
+            nullptr,
+            nullptr,
+            label ? std::string_view(label) : std::string_view());
+    return out_texture->texture.isValid();
+}
+
+bool skc_gr_direct_context_update_backend_texture_from_pixmap(
+        skc_gr_direct_context_t* context,
+        const skc_gr_backend_texture_t* texture,
+        const skc_image_info_t* info,
+        const void* pixels,
+        size_t row_bytes,
+        int32_t texture_origin) {
+    if (!context || !context->context || !texture || !texture->texture.isValid() || !info ||
+        !pixels) {
+        return false;
+    }
+    const SkPixmap pixmap = skc_make_pixmap(info, pixels, row_bytes);
+    return context->context->updateBackendTexture(texture->texture,
+                                                  pixmap,
+                                                  static_cast<GrSurfaceOrigin>(texture_origin),
+                                                  nullptr,
+                                                  nullptr);
+}
+
+void skc_gr_direct_context_delete_backend_texture(skc_gr_direct_context_t* context,
+                                                  const skc_gr_backend_texture_t* texture) {
+    if (!context || !context->context || !texture || !texture->texture.isValid()) {
+        return;
+    }
+    context->context->deleteBackendTexture(texture->texture);
 }
 
 skc_surface_t* skc_surface_wrap_ca_metal_layer(const skc_gr_recording_context_t* context,
@@ -11340,6 +17517,32 @@ skc_image_t* skc_graphite_image_wrap_texture(void* recorder,
     return out;
 }
 
+skc_image_t* skc_graphite_image_wrap_texture_typed(
+        skc_graphite_recorder_t* recorder,
+        const skc_graphite_backend_texture_t* backend_texture,
+        int32_t color_type,
+        int32_t alpha_type,
+        const skc_color_space_t* color_space,
+        int32_t origin,
+        bool generate_mipmaps_from_base,
+        skc_gr_texture_release_proc release_proc,
+        void* user_context,
+        const char* label) {
+    if (!recorder || !recorder->recorder) {
+        return nullptr;
+    }
+    return skc_graphite_image_wrap_texture(recorder->recorder.get(),
+                                           backend_texture,
+                                           color_type,
+                                           alpha_type,
+                                           color_space,
+                                           origin,
+                                           generate_mipmaps_from_base,
+                                           release_proc,
+                                           user_context,
+                                           label);
+}
+
 skc_image_t* skc_graphite_image_texture_from_image(void* recorder,
                                                    const skc_image_t* image,
                                                    bool required_mipmapped) {
@@ -11360,6 +17563,16 @@ skc_image_t* skc_graphite_image_texture_from_image(void* recorder,
     }
     out->image = std::move(out_image);
     return out;
+}
+
+skc_image_t* skc_graphite_image_texture_from_image_typed(skc_graphite_recorder_t* recorder,
+                                                         const skc_image_t* image,
+                                                         bool required_mipmapped) {
+    if (!recorder || !recorder->recorder) {
+        return nullptr;
+    }
+    return skc_graphite_image_texture_from_image(
+            recorder->recorder.get(), image, required_mipmapped);
 }
 
 skc_image_t* skc_graphite_image_texture_from_yuva_pixmaps(
@@ -11391,6 +17604,24 @@ skc_image_t* skc_graphite_image_texture_from_yuva_pixmaps(
     }
     out->image = std::move(image);
     return out;
+}
+
+skc_image_t* skc_graphite_image_texture_from_yuva_pixmaps_typed(
+        skc_graphite_recorder_t* recorder,
+        const skc_yuva_pixmaps_t* pixmaps,
+        bool required_mipmapped,
+        bool limit_to_max_texture_size,
+        const skc_color_space_t* image_color_space,
+        const char* label) {
+    if (!recorder || !recorder->recorder) {
+        return nullptr;
+    }
+    return skc_graphite_image_texture_from_yuva_pixmaps(recorder->recorder.get(),
+                                                        pixmaps,
+                                                        required_mipmapped,
+                                                        limit_to_max_texture_size,
+                                                        image_color_space,
+                                                        label);
 }
 
 skc_image_t* skc_graphite_image_texture_from_yuva_textures(
@@ -11432,6 +17663,24 @@ skc_image_t* skc_graphite_image_texture_from_yuva_textures(
     return out;
 }
 
+skc_image_t* skc_graphite_image_texture_from_yuva_textures_typed(
+        skc_graphite_recorder_t* recorder,
+        const skc_graphite_yuva_backend_textures_t* yuva_backend_textures,
+        const skc_color_space_t* image_color_space,
+        skc_gr_texture_release_proc release_proc,
+        void* user_context,
+        const char* label) {
+    if (!recorder || !recorder->recorder) {
+        return nullptr;
+    }
+    return skc_graphite_image_texture_from_yuva_textures(recorder->recorder.get(),
+                                                         yuva_backend_textures,
+                                                         image_color_space,
+                                                         release_proc,
+                                                         user_context,
+                                                         label);
+}
+
 skc_image_t* skc_graphite_image_texture_from_yuva_images(
         void* recorder,
         const skc_yuva_info_t* yuva_info,
@@ -11466,6 +17715,19 @@ skc_image_t* skc_graphite_image_texture_from_yuva_images(
     return out;
 }
 
+skc_image_t* skc_graphite_image_texture_from_yuva_images_typed(
+        skc_graphite_recorder_t* recorder,
+        const skc_yuva_info_t* yuva_info,
+        const skc_image_t* const* images,
+        int32_t image_count,
+        const skc_color_space_t* image_color_space) {
+    if (!recorder || !recorder->recorder) {
+        return nullptr;
+    }
+    return skc_graphite_image_texture_from_yuva_images(
+            recorder->recorder.get(), yuva_info, images, image_count, image_color_space);
+}
+
 skc_image_t* skc_graphite_image_subset_texture_from(void* recorder,
                                                     const skc_image_t* image,
                                                     const skc_irect_t* subset,
@@ -11487,6 +17749,17 @@ skc_image_t* skc_graphite_image_subset_texture_from(void* recorder,
     }
     out->image = std::move(out_image);
     return out;
+}
+
+skc_image_t* skc_graphite_image_subset_texture_from_typed(skc_graphite_recorder_t* recorder,
+                                                          const skc_image_t* image,
+                                                          const skc_irect_t* subset,
+                                                          bool required_mipmapped) {
+    if (!recorder || !recorder->recorder) {
+        return nullptr;
+    }
+    return skc_graphite_image_subset_texture_from(
+            recorder->recorder.get(), image, subset, required_mipmapped);
 }
 
 skc_image_t* skc_graphite_image_make_with_filter(void* recorder,
@@ -11521,6 +17794,20 @@ skc_image_t* skc_graphite_image_make_with_filter(void* recorder,
     }
     out->image = std::move(out_image);
     return out;
+}
+
+skc_image_t* skc_graphite_image_make_with_filter_typed(skc_graphite_recorder_t* recorder,
+                                                       const skc_image_t* src,
+                                                       const skc_image_filter_t* filter,
+                                                       const skc_irect_t* subset,
+                                                       const skc_irect_t* clip_bounds,
+                                                       skc_irect_t* out_subset,
+                                                       skc_ipoint_t* out_offset) {
+    if (!recorder || !recorder->recorder) {
+        return nullptr;
+    }
+    return skc_graphite_image_make_with_filter(
+            recorder->recorder.get(), src, filter, subset, clip_bounds, out_subset, out_offset);
 }
 
 struct skc_graphite_promise_callbacks_t {
@@ -11654,6 +17941,40 @@ skc_image_t* skc_graphite_image_promise_texture_from(
     return out;
 }
 
+skc_image_t* skc_graphite_image_promise_texture_from_typed(
+        skc_graphite_recorder_t* recorder,
+        int32_t width,
+        int32_t height,
+        const skc_graphite_texture_info_t* texture_info,
+        int32_t color_type,
+        int32_t alpha_type,
+        const skc_color_space_t* color_space,
+        int32_t origin,
+        bool is_volatile,
+        skc_graphite_promise_texture_fulfill_proc fulfill_proc,
+        skc_graphite_promise_image_release_proc image_release_proc,
+        skc_graphite_promise_texture_release_proc texture_release_proc,
+        void* image_context,
+        const char* label) {
+    if (!recorder || !recorder->recorder) {
+        return nullptr;
+    }
+    return skc_graphite_image_promise_texture_from(recorder->recorder.get(),
+                                                   width,
+                                                   height,
+                                                   texture_info,
+                                                   color_type,
+                                                   alpha_type,
+                                                   color_space,
+                                                   origin,
+                                                   is_volatile,
+                                                   fulfill_proc,
+                                                   image_release_proc,
+                                                   texture_release_proc,
+                                                   image_context,
+                                                   label);
+}
+
 skc_image_t* skc_graphite_image_promise_texture_from_yuva(
         void* recorder,
         const skc_graphite_yuva_backend_texture_info_t* backend_texture_info,
@@ -11736,6 +18057,32 @@ skc_image_t* skc_graphite_image_promise_texture_from_yuva(
     return out;
 }
 
+skc_image_t* skc_graphite_image_promise_texture_from_yuva_typed(
+        skc_graphite_recorder_t* recorder,
+        const skc_graphite_yuva_backend_texture_info_t* backend_texture_info,
+        const skc_color_space_t* image_color_space,
+        bool is_volatile,
+        skc_graphite_promise_texture_fulfill_proc fulfill_proc,
+        skc_graphite_promise_image_release_proc image_release_proc,
+        skc_graphite_promise_texture_release_proc texture_release_proc,
+        void* image_context,
+        void* plane_contexts[4],
+        const char* label) {
+    if (!recorder || !recorder->recorder) {
+        return nullptr;
+    }
+    return skc_graphite_image_promise_texture_from_yuva(recorder->recorder.get(),
+                                                        backend_texture_info,
+                                                        image_color_space,
+                                                        is_volatile,
+                                                        fulfill_proc,
+                                                        image_release_proc,
+                                                        texture_release_proc,
+                                                        image_context,
+                                                        plane_contexts,
+                                                        label);
+}
+
 skc_image_t* skc_graphite_surface_as_image(const skc_surface_t* surface) {
     if (!surface || !surface->surface) {
         return nullptr;
@@ -11811,6 +18158,18 @@ skc_surface_t* skc_graphite_surface_render_target(void* recorder,
     return out;
 }
 
+skc_surface_t* skc_graphite_surface_render_target_typed(skc_graphite_recorder_t* recorder,
+                                                        const skc_image_info_t* image_info,
+                                                        bool mipmapped,
+                                                        const skc_surface_props_t* surface_props,
+                                                        const char* label) {
+    if (!recorder || !recorder->recorder) {
+        return nullptr;
+    }
+    return skc_graphite_surface_render_target(
+            recorder->recorder.get(), image_info, mipmapped, surface_props, label);
+}
+
 skc_surface_t* skc_graphite_surface_wrap_backend_texture_with_color_type(
         void* recorder,
         const skc_graphite_backend_texture_t* backend_texture,
@@ -11860,6 +18219,28 @@ skc_surface_t* skc_graphite_surface_wrap_backend_texture_with_color_type(
     return out;
 }
 
+skc_surface_t* skc_graphite_surface_wrap_backend_texture_with_color_type_typed(
+        skc_graphite_recorder_t* recorder,
+        const skc_graphite_backend_texture_t* backend_texture,
+        int32_t color_type,
+        const skc_color_space_t* color_space,
+        const skc_surface_props_t* surface_props,
+        skc_gr_texture_release_proc release_proc,
+        void* user_context,
+        const char* label) {
+    if (!recorder || !recorder->recorder) {
+        return nullptr;
+    }
+    return skc_graphite_surface_wrap_backend_texture_with_color_type(recorder->recorder.get(),
+                                                                     backend_texture,
+                                                                     color_type,
+                                                                     color_space,
+                                                                     surface_props,
+                                                                     release_proc,
+                                                                     user_context,
+                                                                     label);
+}
+
 skc_surface_t* skc_graphite_surface_wrap_backend_texture(
         void* recorder,
         const skc_graphite_backend_texture_t* backend_texture,
@@ -11905,6 +18286,26 @@ skc_surface_t* skc_graphite_surface_wrap_backend_texture(
     }
     out->surface = std::move(surface);
     return out;
+}
+
+skc_surface_t* skc_graphite_surface_wrap_backend_texture_typed(
+        skc_graphite_recorder_t* recorder,
+        const skc_graphite_backend_texture_t* backend_texture,
+        const skc_color_space_t* color_space,
+        const skc_surface_props_t* surface_props,
+        skc_gr_texture_release_proc release_proc,
+        void* user_context,
+        const char* label) {
+    if (!recorder || !recorder->recorder) {
+        return nullptr;
+    }
+    return skc_graphite_surface_wrap_backend_texture(recorder->recorder.get(),
+                                                     backend_texture,
+                                                     color_space,
+                                                     surface_props,
+                                                     release_proc,
+                                                     user_context,
+                                                     label);
 }
 
 skc_surface_t* skc_surface_ganesh_render_target(const skc_gr_recording_context_t* context,
@@ -12086,6 +18487,64 @@ void skc_surface_ganesh_flush_and_submit(skc_surface_t* surface) {
     skgpu::ganesh::FlushAndSubmit(surface->surface.get());
 }
 
+bool skc_surface_ganesh_wait(skc_surface_t* surface,
+                             const skc_gr_backend_semaphore_t* semaphores,
+                             int32_t semaphore_count,
+                             bool delete_semaphores_after_wait) {
+    if (!surface || !surface->surface || semaphore_count < 0 ||
+        (semaphore_count > 0 && !semaphores)) {
+        return false;
+    }
+    std::vector<GrBackendSemaphore> backend_semaphores(static_cast<size_t>(semaphore_count));
+    for (int32_t i = 0; i < semaphore_count; ++i) {
+        backend_semaphores[static_cast<size_t>(i)] = semaphores[static_cast<size_t>(i)].semaphore;
+    }
+    return surface->surface->wait(
+            semaphore_count, backend_semaphores.data(), delete_semaphores_after_wait);
+}
+
+skc_gr_surface_characterization_t* skc_gr_surface_characterization_create(void) {
+    return new (std::nothrow) skc_gr_surface_characterization_t;
+}
+
+skc_gr_surface_characterization_t* skc_gr_surface_characterization_copy(
+        const skc_gr_surface_characterization_t* characterization) {
+    if (!characterization) {
+        return nullptr;
+    }
+    auto* out = new (std::nothrow) skc_gr_surface_characterization_t;
+    if (!out) {
+        return nullptr;
+    }
+    out->characterization = characterization->characterization;
+    return out;
+}
+
+void skc_gr_surface_characterization_destroy(skc_gr_surface_characterization_t* characterization) {
+    delete characterization;
+}
+
+bool skc_gr_surface_characterization_is_valid(
+        const skc_gr_surface_characterization_t* characterization) {
+    return characterization && characterization->characterization.isValid();
+}
+
+bool skc_surface_ganesh_characterize(const skc_surface_t* surface,
+                                     skc_gr_surface_characterization_t* characterization) {
+    if (!surface || !surface->surface || !characterization) {
+        return false;
+    }
+    return surface->surface->characterize(&characterization->characterization);
+}
+
+bool skc_surface_ganesh_is_compatible(const skc_surface_t* surface,
+                                      const skc_gr_surface_characterization_t* characterization) {
+    if (!surface || !surface->surface || !characterization) {
+        return false;
+    }
+    return surface->surface->isCompatible(characterization->characterization);
+}
+
 skc_gr_recording_context_t* skc_gr_recording_context_from_direct_context(
         const skc_gr_direct_context_t* context) {
     if (!context || !context->context) {
@@ -12212,6 +18671,44 @@ bool skc_gr_context_threadsafe_proxy_compressed_backend_format(
     return true;
 }
 
+bool skc_gr_context_threadsafe_proxy_create_characterization(
+        const skc_gr_context_threadsafe_proxy_t* proxy,
+        size_t cache_max_resource_bytes,
+        const skc_image_info_t* image_info,
+        const skc_gr_backend_format_t* backend_format,
+        int32_t sample_count,
+        int32_t origin,
+        const skc_surface_props_t* surface_props,
+        int32_t mipmapped,
+        bool will_use_gl_fbo0,
+        bool is_textureable,
+        int32_t is_protected,
+        bool vk_rt_supports_input_attachment,
+        bool for_vulkan_secondary_command_buffer,
+        skc_gr_surface_characterization_t* out_characterization) {
+    if (!proxy || !proxy->proxy || !image_info || !backend_format || !out_characterization) {
+        return false;
+    }
+    SkSurfaceProps props;
+    if (surface_props) {
+        props = skc_to_sk_surface_props(*surface_props);
+    }
+    out_characterization->characterization =
+            proxy->proxy->createCharacterization(cache_max_resource_bytes,
+                                                 skc_to_sk_image_info(*image_info),
+                                                 backend_format->format,
+                                                 sample_count,
+                                                 static_cast<GrSurfaceOrigin>(origin),
+                                                 props,
+                                                 static_cast<skgpu::Mipmapped>(mipmapped),
+                                                 will_use_gl_fbo0,
+                                                 is_textureable,
+                                                 static_cast<skgpu::Protected>(is_protected),
+                                                 vk_rt_supports_input_attachment,
+                                                 for_vulkan_secondary_command_buffer);
+    return out_characterization->characterization.isValid();
+}
+
 static GrGLTextureInfo skc_to_gr_gl_texture_info(const skc_gr_gl_texture_info_t& info) {
     GrGLTextureInfo out{};
     out.fTarget = static_cast<GrGLenum>(info.target);
@@ -12286,6 +18783,63 @@ static skc_gr_vk_image_info_t skc_from_gr_vk_image_info(const GrVkImageInfo& inf
     out.current_queue_family = info.fCurrentQueueFamily;
     out.is_protected = (info.fProtected == skgpu::Protected::kYes);
     out.sharing_mode = static_cast<int32_t>(info.fSharingMode);
+    return out;
+}
+
+static skgpu::VulkanBackendContext skc_to_sk_vulkan_backend_context(
+        const skc_gr_vk_backend_context_t& info) {
+    using skc_device_lost_proc_t = void (*)(void* context,
+                                            const char* description,
+                                            const void* fault_info);
+    static std::mutex s_device_lost_proc_mutex;
+    static std::unordered_map<void*, skc_device_lost_proc_t> s_device_lost_procs;
+    static auto s_device_lost_bridge = [](skgpu::VulkanDeviceLostContext fault_context,
+                                          const std::string& description,
+                                          const std::vector<VkDeviceFaultAddressInfoEXT>&,
+                                          const std::vector<VkDeviceFaultVendorInfoEXT>&,
+                                          const std::vector<std::byte>&) {
+        skc_device_lost_proc_t proc = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(s_device_lost_proc_mutex);
+            auto it = s_device_lost_procs.find(fault_context);
+            if (it != s_device_lost_procs.end()) {
+                proc = it->second;
+            }
+        }
+        if (proc) {
+            // C API currently does not expose structured Vulkan fault details.
+            proc(fault_context, description.c_str(), nullptr);
+        }
+    };
+
+    skgpu::VulkanBackendContext out{};
+    out.fInstance = reinterpret_cast<VkInstance>(static_cast<uintptr_t>(info.instance));
+    out.fPhysicalDevice =
+            reinterpret_cast<VkPhysicalDevice>(static_cast<uintptr_t>(info.physical_device));
+    out.fDevice = reinterpret_cast<VkDevice>(static_cast<uintptr_t>(info.device));
+    out.fQueue = reinterpret_cast<VkQueue>(static_cast<uintptr_t>(info.queue));
+    out.fGraphicsQueueIndex = info.graphics_queue_index;
+    out.fMaxAPIVersion = info.max_api_version;
+    out.fVkExtensions = reinterpret_cast<const skgpu::VulkanExtensions*>(info.vk_extensions);
+    out.fDeviceFeatures = static_cast<const VkPhysicalDeviceFeatures*>(info.device_features);
+    out.fDeviceFeatures2 = static_cast<const VkPhysicalDeviceFeatures2*>(info.device_features2);
+    out.fMemoryAllocator.reset(static_cast<skgpu::VulkanMemoryAllocator*>(info.memory_allocator));
+    if (info.get_proc) {
+        out.fGetProc = [info](const char* name, VkInstance instance, VkDevice device) {
+            return reinterpret_cast<PFN_vkVoidFunction>(
+                    info.get_proc(name,
+                                  static_cast<uint64_t>(reinterpret_cast<uintptr_t>(instance)),
+                                  static_cast<uint64_t>(reinterpret_cast<uintptr_t>(device)),
+                                  info.get_proc_context));
+        };
+    }
+    out.fProtectedContext = info.protected_context ? skgpu::Protected::kYes : skgpu::Protected::kNo;
+    out.fDeviceLostContext = info.device_lost_context;
+    if (info.device_lost_proc) {
+        std::lock_guard<std::mutex> lock(s_device_lost_proc_mutex);
+        s_device_lost_procs[info.device_lost_context] = info.device_lost_proc;
+        out.fDeviceLostProc = s_device_lost_bridge;
+    }
     return out;
 }
 
@@ -13963,6 +20517,35 @@ skc_text_blob_t* skc_text_blob_ref(const skc_text_blob_t* text_blob) {
 }
 
 void skc_text_blob_unref(skc_text_blob_t* text_blob) { delete text_blob; }
+
+skc_slug_t* skc_slug_convert_blob(
+        skc_canvas_t* canvas, const skc_text_blob_t* blob, float x, float y, const skc_paint_t* paint) {
+    if (!canvas || !canvas->canvas || !blob || !blob->text_blob || !paint) {
+        return nullptr;
+    }
+    return skc_slug_wrap(sktext::gpu::Slug::ConvertBlob(
+            canvas->canvas, *blob->text_blob, {x, y}, paint->paint));
+}
+
+skc_slug_t* skc_slug_ref(const skc_slug_t* slug) {
+    return (slug && slug->slug) ? skc_slug_wrap(slug->slug) : nullptr;
+}
+
+void skc_slug_unref(skc_slug_t* slug) { delete slug; }
+
+skc_data_t* skc_slug_serialize(const skc_slug_t* slug) {
+    if (!slug || !slug->slug) {
+        return nullptr;
+    }
+    return skc_data_wrap(slug->slug->serialize());
+}
+
+skc_slug_t* skc_slug_deserialize(const void* data, size_t size) {
+    if (!data || size == 0) {
+        return nullptr;
+    }
+    return skc_slug_wrap(sktext::gpu::Slug::Deserialize(data, size));
+}
 
 void skc_text_blob_get_bounds(const skc_text_blob_t* text_blob, skc_rect_t* out_bounds) {
     if (!text_blob || !text_blob->text_blob || !out_bounds) {

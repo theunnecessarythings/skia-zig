@@ -28,11 +28,6 @@ typedef struct skc_gr_mtl_backend_context_t {
     const void* queue_handle;
 } skc_gr_mtl_backend_context_t;
 
-typedef void* (*skc_vk_get_proc_fn)(const char* name,
-                                    uint64_t instance_handle,
-                                    uint64_t device_handle,
-                                    void* user_context);
-
 typedef struct skc_vk_alloc_t {
     uint64_t memory_handle;
     uint64_t offset;
@@ -40,21 +35,6 @@ typedef struct skc_vk_alloc_t {
     uint32_t flags;
     intptr_t backend_memory;
 } skc_vk_alloc_t;
-
-typedef struct skc_vk_backend_context_t {
-    uint64_t instance_handle;
-    uint64_t physical_device_handle;
-    uint64_t device_handle;
-    uint64_t queue_handle;
-    uint32_t graphics_queue_index;
-    uint32_t max_api_version;
-    const skc_vk_extensions_t* extensions;
-    const void* device_features;
-    const void* device_features2;
-    skc_vk_get_proc_fn get_proc;
-    void* user_context;
-    bool protected_context;
-} skc_vk_backend_context_t;
 
 typedef struct skc_gr_vk_image_info_t {
     uint64_t image_handle;
@@ -122,6 +102,42 @@ typedef void (*skc_gr_external_texture_dispose_proc)(void* user_context);
 typedef void (*skc_gr_texture_release_proc)(void* user_context);
 typedef void (*skc_gr_backend_texture_release_proc)(const skc_gr_backend_texture_t* texture,
                                                     void* user_context);
+typedef enum {
+    SKC_GRAPHITE_CALLBACK_RESULT_SUCCESS,
+    SKC_GRAPHITE_CALLBACK_RESULT_FAILED,
+} skc_graphite_callback_result_t;
+
+typedef void (*skc_graphite_gpu_finished_proc)(void* finished_context,
+                                               skc_graphite_callback_result_t result);
+
+typedef struct skc_graphite_insert_finish_info_t {
+    void* finished_context;
+    skc_graphite_gpu_finished_proc finished_proc;
+} skc_graphite_insert_finish_info_t;
+
+typedef enum {
+    SKC_GRAPHITE_INSERT_STATUS_SUCCESS,
+    SKC_GRAPHITE_INSERT_STATUS_INVALID_RECORDING,
+    SKC_GRAPHITE_INSERT_STATUS_PROMISE_IMAGE_INSTANTIATION_FAILED,
+    SKC_GRAPHITE_INSERT_STATUS_ADD_COMMANDS_FAILED,
+    SKC_GRAPHITE_INSERT_STATUS_ASYNC_SHADER_COMPILES_FAILED,
+    SKC_GRAPHITE_INSERT_STATUS_OUT_OF_ORDER_RECORDING,
+} skc_graphite_insert_status_t;
+
+typedef struct skc_graphite_insert_recording_info_t {
+    skc_graphite_recording_t* recording;
+    skc_surface_t* target_surface;
+    skc_ipoint_t target_translation;
+    skc_irect_t target_clip;
+    skc_mutable_texture_state_t* target_texture_state;
+    size_t num_wait_semaphores;
+    skc_graphite_backend_semaphore_t* wait_semaphores;
+    size_t num_signal_semaphores;
+    skc_graphite_backend_semaphore_t* signal_semaphores;
+    void* finished_context;
+    skc_graphite_gpu_finished_proc finished_proc;
+} skc_graphite_insert_recording_info_t;
+
 typedef skc_image_t* (*skc_graphite_image_provider_find_or_create_proc)(void* recorder,
                                                                         const skc_image_t* image,
                                                                         bool required_mipmapped,
@@ -167,6 +183,57 @@ SKC_API int32_t
 skc_mutable_texture_state_get_vk_image_layout(const skc_mutable_texture_state_t* state);
 SKC_API uint32_t
 skc_mutable_texture_state_get_vk_queue_family_index(const skc_mutable_texture_state_t* state);
+
+typedef void* (*skc_vk_get_proc_fn)(const char* name,
+                                    uint64_t instance_handle,
+                                    uint64_t device_handle,
+                                    void* user_context);
+
+typedef struct skc_gr_vk_backend_context_t {
+    uint64_t instance;
+    uint64_t physical_device;
+    uint64_t device;
+    uint64_t queue;
+    uint32_t graphics_queue_index;
+    uint32_t max_api_version;
+    const skc_vk_extensions_t* vk_extensions;
+    const void* device_features;
+    const void* device_features2;
+    void* memory_allocator;
+    skc_vk_get_proc_fn get_proc;
+    void* get_proc_context;
+    bool protected_context;
+    void* device_lost_context;
+    void (*device_lost_proc)(void* context, const char* description, const void* fault_info);
+} skc_gr_vk_backend_context_t;
+
+/* include/gpu/vk/VulkanMemoryAllocator.h + include/android/vk/AndroidVulkanMemoryAllocator.h */
+SKC_API skc_vk_memory_allocator_t* skc_vk_memory_allocator_wrap(void* allocator_handle);
+SKC_API skc_vk_memory_allocator_t* skc_vk_memory_allocator_ref(
+        const skc_vk_memory_allocator_t* allocator);
+SKC_API void skc_vk_memory_allocator_destroy(skc_vk_memory_allocator_t* allocator);
+SKC_API void* skc_vk_memory_allocator_get_handle(const skc_vk_memory_allocator_t* allocator);
+SKC_API skc_vk_memory_allocator_t* skc_android_vk_memory_allocator_make(
+        const skc_gr_vk_backend_context_t* backend_context,
+        bool thread_safe);
+
+/* include/android/GrAHardwareBufferUtils.h */
+SKC_API bool skc_gr_ahardwarebuffer_get_gl_backend_format(
+        const skc_gr_direct_context_t* context,
+        uint32_t buffer_format,
+        bool require_known_format,
+        skc_gr_backend_format_t* out_format);
+SKC_API bool skc_gr_ahardwarebuffer_get_vulkan_backend_format(
+        const skc_gr_direct_context_t* context,
+        void* hardware_buffer,
+        uint32_t buffer_format,
+        bool require_known_format,
+        skc_gr_backend_format_t* out_format);
+
+/* include/android/AHardwareBufferUtils.h */
+SKC_API int32_t skc_android_ahardwarebuffer_external_format_color_type(void);
+SKC_API int32_t skc_android_ahardwarebuffer_get_sk_color_type_from_buffer_format(
+        uint32_t buffer_format);
 
 /* include/gpu/ganesh/GrBackendSemaphore.h */
 SKC_API skc_gr_backend_semaphore_t* skc_gr_backend_semaphore_create(void);
@@ -247,6 +314,66 @@ SKC_API void skc_graphite_context_set_max_budgeted_bytes(void* context, size_t b
 SKC_API bool skc_graphite_context_is_device_lost(const void* context);
 SKC_API int32_t skc_graphite_context_max_texture_size(const void* context);
 SKC_API bool skc_graphite_context_supports_protected_content(const void* context);
+SKC_API void skc_graphite_context_async_rescale_and_read_pixels_image(
+        void* context,
+        const skc_image_t* src,
+        const skc_image_info_t* dst_info,
+        const skc_irect_t* src_rect,
+        int32_t rescale_gamma,
+        int32_t rescale_mode,
+        skc_async_read_result_proc callback,
+        void* user_context);
+SKC_API void skc_graphite_context_async_rescale_and_read_pixels_surface(
+        void* context,
+        const skc_surface_t* src,
+        const skc_image_info_t* dst_info,
+        const skc_irect_t* src_rect,
+        int32_t rescale_gamma,
+        int32_t rescale_mode,
+        skc_async_read_result_proc callback,
+        void* user_context);
+SKC_API void skc_graphite_context_async_rescale_and_read_pixels_yuv420_image(
+        void* context,
+        const skc_image_t* src,
+        int32_t yuv_color_space,
+        const skc_color_space_t* dst_color_space,
+        const skc_irect_t* src_rect,
+        skc_ipoint_t dst_size,
+        int32_t rescale_gamma,
+        int32_t rescale_mode,
+        skc_async_read_result_proc callback,
+        void* user_context);
+SKC_API void skc_graphite_context_async_rescale_and_read_pixels_yuv420_surface(
+        void* context,
+        const skc_surface_t* src,
+        int32_t yuv_color_space,
+        const skc_color_space_t* dst_color_space,
+        const skc_irect_t* src_rect,
+        skc_ipoint_t dst_size,
+        int32_t rescale_gamma,
+        int32_t rescale_mode,
+        skc_async_read_result_proc callback,
+        void* user_context);
+SKC_API bool skc_graphite_context_has_unfinished_gpu_work_typed(
+        const skc_graphite_context_t* context);
+SKC_API void skc_graphite_context_check_async_work_completion_typed(
+        skc_graphite_context_t* context);
+SKC_API void skc_graphite_context_free_gpu_resources_typed(skc_graphite_context_t* context);
+SKC_API void skc_graphite_context_perform_deferred_cleanup_ms_typed(
+        skc_graphite_context_t* context, int64_t ms_not_used);
+SKC_API size_t skc_graphite_context_current_budgeted_bytes_typed(
+        const skc_graphite_context_t* context);
+SKC_API size_t skc_graphite_context_current_purgeable_bytes_typed(
+        const skc_graphite_context_t* context);
+SKC_API size_t skc_graphite_context_max_budgeted_bytes_typed(
+        const skc_graphite_context_t* context);
+SKC_API void skc_graphite_context_set_max_budgeted_bytes_typed(
+        skc_graphite_context_t* context, size_t bytes);
+SKC_API bool skc_graphite_context_is_device_lost_typed(const skc_graphite_context_t* context);
+SKC_API int32_t skc_graphite_context_max_texture_size_typed(
+        const skc_graphite_context_t* context);
+SKC_API bool skc_graphite_context_supports_protected_content_typed(
+        const skc_graphite_context_t* context);
 
 /* include/gpu/graphite/Recorder.h (RecorderOptions only) */
 SKC_API skc_graphite_recorder_options_t* skc_graphite_recorder_options_create(void);
@@ -283,6 +410,19 @@ SKC_API size_t skc_graphite_recorder_current_budgeted_bytes(const void* recorder
 SKC_API size_t skc_graphite_recorder_current_purgeable_bytes(const void* recorder);
 SKC_API size_t skc_graphite_recorder_max_budgeted_bytes(const void* recorder);
 SKC_API void skc_graphite_recorder_set_max_budgeted_bytes(void* recorder, size_t bytes);
+SKC_API int32_t skc_graphite_recorder_max_texture_size_typed(
+        const skc_graphite_recorder_t* recorder);
+SKC_API void skc_graphite_recorder_free_gpu_resources_typed(skc_graphite_recorder_t* recorder);
+SKC_API void skc_graphite_recorder_perform_deferred_cleanup_ms_typed(
+        skc_graphite_recorder_t* recorder, int64_t ms_not_used);
+SKC_API size_t skc_graphite_recorder_current_budgeted_bytes_typed(
+        const skc_graphite_recorder_t* recorder);
+SKC_API size_t skc_graphite_recorder_current_purgeable_bytes_typed(
+        const skc_graphite_recorder_t* recorder);
+SKC_API size_t skc_graphite_recorder_max_budgeted_bytes_typed(
+        const skc_graphite_recorder_t* recorder);
+SKC_API void skc_graphite_recorder_set_max_budgeted_bytes_typed(
+        skc_graphite_recorder_t* recorder, size_t bytes);
 
 /* include/gpu/graphite/precompile/PrecompileMaskFilter.h */
 SKC_API skc_graphite_precompile_mask_filter_t* skc_graphite_precompile_mask_filter_blur(void);
@@ -475,6 +615,64 @@ SKC_API skc_graphite_precompile_blender_t* skc_graphite_precompile_runtime_effec
         const skc_runtime_effect_t* effect);
 
 /* include/gpu/graphite/PrecompileContext.h + include/gpu/graphite/Recording.h */
+SKC_API skc_graphite_context_t* skc_graphite_context_create_vulkan_with_options(
+        const void* vk_backend_context, const skc_graphite_context_options_t* options);
+SKC_API skc_graphite_context_t* skc_graphite_context_create_vulkan(
+        const void* vk_backend_context);
+SKC_API skc_graphite_context_t* skc_graphite_context_create_metal_with_options(
+        const skc_gr_mtl_backend_context_t* mtl_backend_context,
+        const skc_graphite_context_options_t* options);
+SKC_API skc_graphite_context_t* skc_graphite_context_create_metal(
+        const skc_gr_mtl_backend_context_t* mtl_backend_context);
+SKC_API skc_graphite_context_t* skc_graphite_context_create_dawn_with_options(
+        const skc_graphite_dawn_backend_context_t* dawn_backend_context,
+        const skc_graphite_context_options_t* options);
+SKC_API skc_graphite_context_t* skc_graphite_context_create_dawn(
+        const skc_graphite_dawn_backend_context_t* dawn_backend_context);
+SKC_API void skc_graphite_context_release(skc_graphite_context_t* context);
+SKC_API skc_graphite_recorder_t* skc_graphite_context_make_recorder(
+        skc_graphite_context_t* context, const skc_graphite_recorder_options_t* options);
+SKC_API void skc_graphite_recorder_release(skc_graphite_recorder_t* recorder);
+SKC_API skc_graphite_recording_t* skc_graphite_recorder_snap_typed(
+        skc_graphite_recorder_t* recorder);
+SKC_API bool skc_graphite_recorder_create_backend_texture(
+        skc_graphite_recorder_t* recorder,
+        skc_isize_t dimensions,
+        const skc_graphite_texture_info_t* info,
+        skc_graphite_backend_texture_t* out_texture);
+SKC_API bool skc_graphite_recorder_update_backend_texture(
+        skc_graphite_recorder_t* recorder,
+        const skc_graphite_backend_texture_t* texture,
+        const skc_pixmap_t* src_data,
+        int32_t num_levels,
+        skc_graphite_gpu_finished_proc finished_proc,
+        void* finished_context);
+SKC_API bool skc_graphite_recorder_update_compressed_backend_texture(
+        skc_graphite_recorder_t* recorder,
+        const skc_graphite_backend_texture_t* texture,
+        const void* data,
+        size_t data_size,
+        skc_graphite_gpu_finished_proc finished_proc,
+        void* finished_context);
+SKC_API void skc_graphite_recorder_delete_backend_texture(
+        skc_graphite_recorder_t* recorder,
+        const skc_graphite_backend_texture_t* texture);
+SKC_API void skc_graphite_recorder_add_finish_info(
+        skc_graphite_recorder_t* recorder,
+        const skc_graphite_insert_finish_info_t* info);
+SKC_API skc_canvas_t* skc_graphite_recorder_make_deferred_canvas(
+        skc_graphite_recorder_t* recorder,
+        const skc_image_info_t* info,
+        const skc_graphite_texture_info_t* texture_info);
+SKC_API int32_t skc_graphite_context_insert_recording_typed(
+        skc_graphite_context_t* context, skc_graphite_recording_t* recording);
+SKC_API int32_t skc_graphite_context_insert_recording_info(
+        skc_graphite_context_t* context,
+        const skc_graphite_insert_recording_info_t* info);
+SKC_API bool skc_graphite_context_submit_typed(skc_graphite_context_t* context, int32_t sync_to_cpu);
+SKC_API skc_graphite_precompile_context_t* skc_graphite_context_make_precompile_context_typed(
+        skc_graphite_context_t* context);
+
 SKC_API skc_graphite_precompile_context_t* skc_graphite_context_make_precompile_context(
         void* context);
 SKC_API void skc_graphite_precompile_context_destroy(skc_graphite_precompile_context_t* context);
@@ -499,6 +697,9 @@ SKC_API void* skc_graphite_context_make_dawn_with_options(
 SKC_API void* skc_graphite_context_make_dawn(
         const skc_graphite_dawn_backend_context_t* dawn_backend_context);
 SKC_API skc_graphite_recording_t* skc_graphite_recorder_snap(void* recorder);
+SKC_API int32_t skc_graphite_context_insert_recording(void* context,
+                                                      skc_graphite_recording_t* recording);
+SKC_API bool skc_graphite_context_submit(void* context, int32_t sync_to_cpu);
 SKC_API void skc_graphite_recording_destroy(skc_graphite_recording_t* recording);
 SKC_API skc_graphite_persistent_pipeline_storage_t* skc_graphite_persistent_pipeline_storage_create(
         skc_graphite_persistent_pipeline_storage_load_proc load_proc,
@@ -920,25 +1121,10 @@ SKC_API skc_gr_direct_context_t* skc_gr_direct_context_make_metal_with_options(
 SKC_API skc_gr_direct_context_t* skc_gr_direct_context_make_metal(
         const skc_gr_mtl_backend_context_t* mtl_backend_context);
 SKC_API skc_gr_direct_context_t* skc_gr_direct_context_make_vulkan_with_options(
-        const void* vk_backend_context, const skc_gr_context_options_t* options);
-SKC_API skc_gr_direct_context_t* skc_gr_direct_context_make_vulkan(const void* vk_backend_context);
-SKC_API skc_gr_direct_context_t* skc_gr_direct_context_make_vulkan_from_context_with_options(
-        const skc_vk_backend_context_t* vk_backend_context, const skc_gr_context_options_t* options);
-SKC_API skc_gr_direct_context_t* skc_gr_direct_context_make_vulkan_from_context(
-        const skc_vk_backend_context_t* vk_backend_context);
-SKC_API skc_vk_backend_context_t skc_vk_backend_context_make(
-        uint64_t instance_handle,
-        uint64_t physical_device_handle,
-        uint64_t device_handle,
-        uint64_t queue_handle,
-        uint32_t graphics_queue_index,
-        uint32_t max_api_version,
-        const skc_vk_extensions_t* extensions,
-        const void* device_features,
-        const void* device_features2,
-        skc_vk_get_proc_fn get_proc,
-        void* user_context,
-        bool protected_context);
+        const skc_gr_vk_backend_context_t* vk_backend_context,
+        const skc_gr_context_options_t* options);
+SKC_API skc_gr_direct_context_t* skc_gr_direct_context_make_vulkan(
+        const skc_gr_vk_backend_context_t* vk_backend_context);
 SKC_API skc_gr_mtl_backend_context_t skc_gr_mtl_backend_context_make(const void* device_handle,
                                                                      const void* queue_handle);
 SKC_API skc_gr_d3d_backend_context_t
@@ -962,9 +1148,118 @@ SKC_API void skc_gr_direct_context_set_resource_cache_limit(skc_gr_direct_contex
 SKC_API void skc_gr_direct_context_get_resource_cache_usage(const skc_gr_direct_context_t* context,
                                                             int32_t* out_resource_count,
                                                             size_t* out_resource_bytes);
+SKC_API bool skc_gr_direct_context_default_backend_format(
+        const skc_gr_direct_context_t* context,
+        int32_t color_type,
+        int32_t renderable,
+        skc_gr_backend_format_t* out_format);
+SKC_API bool skc_gr_direct_context_compressed_backend_format(
+        const skc_gr_direct_context_t* context,
+        int32_t compression_type,
+        skc_gr_backend_format_t* out_format);
+SKC_API int32_t skc_gr_direct_context_max_surface_sample_count_for_color_type(
+        const skc_gr_direct_context_t* context, int32_t color_type);
+SKC_API size_t skc_gr_direct_context_get_resource_cache_purgeable_bytes(
+        const skc_gr_direct_context_t* context);
 SKC_API void skc_gr_direct_context_free_gpu_resources(skc_gr_direct_context_t* context);
 SKC_API void skc_gr_direct_context_perform_deferred_cleanup_ms(skc_gr_direct_context_t* context,
                                                                int64_t ms_not_used);
+SKC_API void skc_gr_direct_context_purge_resources_not_used_in_ms(
+        skc_gr_direct_context_t* context, int64_t ms_not_used);
+SKC_API void skc_gr_direct_context_purge_unlocked_resources(skc_gr_direct_context_t* context,
+                                                            size_t bytes_to_purge,
+                                                            bool prefer_scratch_resources);
+SKC_API void skc_gr_direct_context_purge_unlocked_resources_options(
+        skc_gr_direct_context_t* context, int32_t purge_options);
+SKC_API void skc_gr_direct_context_flush(skc_gr_direct_context_t* context);
+SKC_API int32_t skc_gr_direct_context_flush_result(skc_gr_direct_context_t* context);
+SKC_API bool skc_gr_direct_context_submit(skc_gr_direct_context_t* context, int32_t sync_cpu);
+SKC_API void skc_gr_direct_context_flush_and_submit(skc_gr_direct_context_t* context,
+                                                    int32_t sync_cpu);
+SKC_API void skc_gr_direct_context_check_async_work_completion(skc_gr_direct_context_t* context);
+SKC_API void skc_gr_direct_context_flush_image(skc_gr_direct_context_t* context,
+                                               const skc_image_t* image);
+SKC_API int32_t skc_gr_direct_context_flush_image_result(skc_gr_direct_context_t* context,
+                                                         const skc_image_t* image);
+SKC_API void skc_gr_direct_context_flush_and_submit_image(skc_gr_direct_context_t* context,
+                                                          const skc_image_t* image);
+SKC_API void skc_gr_direct_context_flush_surface(skc_gr_direct_context_t* context,
+                                                 skc_surface_t* surface);
+SKC_API int32_t skc_gr_direct_context_flush_surface_result(skc_gr_direct_context_t* context,
+                                                           skc_surface_t* surface,
+                                                           int32_t backend_surface_access);
+SKC_API void skc_gr_direct_context_flush_and_submit_surface(skc_gr_direct_context_t* context,
+                                                            skc_surface_t* surface,
+                                                            int32_t sync_cpu);
+SKC_API bool skc_gr_direct_context_create_backend_texture(skc_gr_direct_context_t* context,
+                                                          int32_t width,
+                                                          int32_t height,
+                                                          int32_t color_type,
+                                                          int32_t mipmapped,
+                                                          int32_t renderable,
+                                                          int32_t is_protected,
+                                                          const char* label,
+                                                          skc_gr_backend_texture_t* out_texture);
+SKC_API bool skc_gr_direct_context_create_backend_texture_with_format(
+        skc_gr_direct_context_t* context,
+        int32_t width,
+        int32_t height,
+        const skc_gr_backend_format_t* backend_format,
+        int32_t mipmapped,
+        int32_t renderable,
+        int32_t is_protected,
+        const char* label,
+        skc_gr_backend_texture_t* out_texture);
+SKC_API bool skc_gr_direct_context_create_backend_texture_with_color(
+        skc_gr_direct_context_t* context,
+        int32_t width,
+        int32_t height,
+        int32_t color_type,
+        const skc_color4f_t* color,
+        int32_t mipmapped,
+        int32_t renderable,
+        int32_t is_protected,
+        const char* label,
+        skc_gr_backend_texture_t* out_texture);
+SKC_API bool skc_gr_direct_context_create_backend_texture_with_format_and_color(
+        skc_gr_direct_context_t* context,
+        int32_t width,
+        int32_t height,
+        const skc_gr_backend_format_t* backend_format,
+        const skc_color4f_t* color,
+        int32_t mipmapped,
+        int32_t renderable,
+        int32_t is_protected,
+        const char* label,
+        skc_gr_backend_texture_t* out_texture);
+SKC_API bool skc_gr_direct_context_update_backend_texture(
+        skc_gr_direct_context_t* context,
+        const skc_gr_backend_texture_t* texture,
+        const skc_color4f_t* color);
+SKC_API bool skc_gr_direct_context_update_backend_texture_with_color_type(
+        skc_gr_direct_context_t* context,
+        const skc_gr_backend_texture_t* texture,
+        int32_t color_type,
+        const skc_color4f_t* color);
+SKC_API bool skc_gr_direct_context_create_backend_texture_from_pixmap(
+        skc_gr_direct_context_t* context,
+        const skc_image_info_t* info,
+        const void* pixels,
+        size_t row_bytes,
+        int32_t texture_origin,
+        int32_t renderable,
+        int32_t is_protected,
+        const char* label,
+        skc_gr_backend_texture_t* out_texture);
+SKC_API bool skc_gr_direct_context_update_backend_texture_from_pixmap(
+        skc_gr_direct_context_t* context,
+        const skc_gr_backend_texture_t* texture,
+        const skc_image_info_t* info,
+        const void* pixels,
+        size_t row_bytes,
+        int32_t texture_origin);
+SKC_API void skc_gr_direct_context_delete_backend_texture(skc_gr_direct_context_t* context,
+                                                          const skc_gr_backend_texture_t* texture);
 
 /* include/gpu/ganesh/mtl/SkSurfaceMetal.h */
 SKC_API skc_surface_t* skc_surface_wrap_ca_metal_layer(const skc_gr_recording_context_t* context,
@@ -1109,11 +1404,31 @@ SKC_API skc_image_t* skc_graphite_image_wrap_texture(
         skc_gr_texture_release_proc release_proc,
         void* user_context,
         const char* label);
+SKC_API skc_image_t* skc_graphite_image_wrap_texture_typed(
+        skc_graphite_recorder_t* recorder,
+        const skc_graphite_backend_texture_t* backend_texture,
+        int32_t color_type,
+        int32_t alpha_type,
+        const skc_color_space_t* color_space,
+        int32_t origin,
+        bool generate_mipmaps_from_base,
+        skc_gr_texture_release_proc release_proc,
+        void* user_context,
+        const char* label);
 SKC_API skc_image_t* skc_graphite_image_texture_from_image(void* recorder,
                                                            const skc_image_t* image,
                                                            bool required_mipmapped);
+SKC_API skc_image_t* skc_graphite_image_texture_from_image_typed(
+        skc_graphite_recorder_t* recorder, const skc_image_t* image, bool required_mipmapped);
 SKC_API skc_image_t* skc_graphite_image_texture_from_yuva_pixmaps(
         void* recorder,
+        const skc_yuva_pixmaps_t* pixmaps,
+        bool required_mipmapped,
+        bool limit_to_max_texture_size,
+        const skc_color_space_t* image_color_space,
+        const char* label);
+SKC_API skc_image_t* skc_graphite_image_texture_from_yuva_pixmaps_typed(
+        skc_graphite_recorder_t* recorder,
         const skc_yuva_pixmaps_t* pixmaps,
         bool required_mipmapped,
         bool limit_to_max_texture_size,
@@ -1126,8 +1441,21 @@ SKC_API skc_image_t* skc_graphite_image_texture_from_yuva_textures(
         skc_gr_texture_release_proc release_proc,
         void* user_context,
         const char* label);
+SKC_API skc_image_t* skc_graphite_image_texture_from_yuva_textures_typed(
+        skc_graphite_recorder_t* recorder,
+        const skc_graphite_yuva_backend_textures_t* yuva_backend_textures,
+        const skc_color_space_t* image_color_space,
+        skc_gr_texture_release_proc release_proc,
+        void* user_context,
+        const char* label);
 SKC_API skc_image_t* skc_graphite_image_texture_from_yuva_images(
         void* recorder,
+        const skc_yuva_info_t* yuva_info,
+        const skc_image_t* const* images,
+        int32_t image_count,
+        const skc_color_space_t* image_color_space);
+SKC_API skc_image_t* skc_graphite_image_texture_from_yuva_images_typed(
+        skc_graphite_recorder_t* recorder,
         const skc_yuva_info_t* yuva_info,
         const skc_image_t* const* images,
         int32_t image_count,
@@ -1136,6 +1464,11 @@ SKC_API skc_image_t* skc_graphite_image_subset_texture_from(void* recorder,
                                                             const skc_image_t* image,
                                                             const skc_irect_t* subset,
                                                             bool required_mipmapped);
+SKC_API skc_image_t* skc_graphite_image_subset_texture_from_typed(
+        skc_graphite_recorder_t* recorder,
+        const skc_image_t* image,
+        const skc_irect_t* subset,
+        bool required_mipmapped);
 SKC_API skc_image_t* skc_graphite_image_make_with_filter(void* recorder,
                                                          const skc_image_t* src,
                                                          const skc_image_filter_t* filter,
@@ -1143,8 +1476,31 @@ SKC_API skc_image_t* skc_graphite_image_make_with_filter(void* recorder,
                                                          const skc_irect_t* clip_bounds,
                                                          skc_irect_t* out_subset,
                                                          skc_ipoint_t* out_offset);
+SKC_API skc_image_t* skc_graphite_image_make_with_filter_typed(
+        skc_graphite_recorder_t* recorder,
+        const skc_image_t* src,
+        const skc_image_filter_t* filter,
+        const skc_irect_t* subset,
+        const skc_irect_t* clip_bounds,
+        skc_irect_t* out_subset,
+        skc_ipoint_t* out_offset);
 SKC_API skc_image_t* skc_graphite_image_promise_texture_from(
         void* recorder,
+        int32_t width,
+        int32_t height,
+        const skc_graphite_texture_info_t* texture_info,
+        int32_t color_type,
+        int32_t alpha_type,
+        const skc_color_space_t* color_space,
+        int32_t origin,
+        bool is_volatile,
+        skc_graphite_promise_texture_fulfill_proc fulfill_proc,
+        skc_graphite_promise_image_release_proc image_release_proc,
+        skc_graphite_promise_texture_release_proc texture_release_proc,
+        void* image_context,
+        const char* label);
+SKC_API skc_image_t* skc_graphite_image_promise_texture_from_typed(
+        skc_graphite_recorder_t* recorder,
         int32_t width,
         int32_t height,
         const skc_graphite_texture_info_t* texture_info,
@@ -1169,6 +1525,17 @@ SKC_API skc_image_t* skc_graphite_image_promise_texture_from_yuva(
         void* image_context,
         void* plane_contexts[4],
         const char* label);
+SKC_API skc_image_t* skc_graphite_image_promise_texture_from_yuva_typed(
+        skc_graphite_recorder_t* recorder,
+        const skc_graphite_yuva_backend_texture_info_t* backend_texture_info,
+        const skc_color_space_t* image_color_space,
+        bool is_volatile,
+        skc_graphite_promise_texture_fulfill_proc fulfill_proc,
+        skc_graphite_promise_image_release_proc image_release_proc,
+        skc_graphite_promise_texture_release_proc texture_release_proc,
+        void* image_context,
+        void* plane_contexts[4],
+        const char* label);
 
 /* include/gpu/graphite/Surface.h */
 SKC_API skc_image_t* skc_graphite_surface_as_image(const skc_surface_t* surface);
@@ -1180,6 +1547,12 @@ SKC_API skc_surface_t* skc_graphite_surface_render_target(void* recorder,
                                                           bool mipmapped,
                                                           const skc_surface_props_t* surface_props,
                                                           const char* label);
+SKC_API skc_surface_t* skc_graphite_surface_render_target_typed(
+        skc_graphite_recorder_t* recorder,
+        const skc_image_info_t* image_info,
+        bool mipmapped,
+        const skc_surface_props_t* surface_props,
+        const char* label);
 SKC_API skc_surface_t* skc_graphite_surface_wrap_backend_texture_with_color_type(
         void* recorder,
         const skc_graphite_backend_texture_t* backend_texture,
@@ -1189,8 +1562,25 @@ SKC_API skc_surface_t* skc_graphite_surface_wrap_backend_texture_with_color_type
         skc_gr_texture_release_proc release_proc,
         void* user_context,
         const char* label);
+SKC_API skc_surface_t* skc_graphite_surface_wrap_backend_texture_with_color_type_typed(
+        skc_graphite_recorder_t* recorder,
+        const skc_graphite_backend_texture_t* backend_texture,
+        int32_t color_type,
+        const skc_color_space_t* color_space,
+        const skc_surface_props_t* surface_props,
+        skc_gr_texture_release_proc release_proc,
+        void* user_context,
+        const char* label);
 SKC_API skc_surface_t* skc_graphite_surface_wrap_backend_texture(
         void* recorder,
+        const skc_graphite_backend_texture_t* backend_texture,
+        const skc_color_space_t* color_space,
+        const skc_surface_props_t* surface_props,
+        skc_gr_texture_release_proc release_proc,
+        void* user_context,
+        const char* label);
+SKC_API skc_surface_t* skc_graphite_surface_wrap_backend_texture_typed(
+        skc_graphite_recorder_t* recorder,
         const skc_graphite_backend_texture_t* backend_texture,
         const skc_color_space_t* color_space,
         const skc_surface_props_t* surface_props,
@@ -1236,6 +1626,22 @@ SKC_API bool skc_surface_ganesh_get_backend_render_target(
 SKC_API void skc_surface_ganesh_resolve_msaa(skc_surface_t* surface);
 SKC_API int32_t skc_surface_ganesh_flush(skc_surface_t* surface);
 SKC_API void skc_surface_ganesh_flush_and_submit(skc_surface_t* surface);
+SKC_API bool skc_surface_ganesh_wait(skc_surface_t* surface,
+                                     const skc_gr_backend_semaphore_t* semaphores,
+                                     int32_t semaphore_count,
+                                     bool delete_semaphores_after_wait);
+SKC_API skc_gr_surface_characterization_t* skc_gr_surface_characterization_create(void);
+SKC_API skc_gr_surface_characterization_t* skc_gr_surface_characterization_copy(
+        const skc_gr_surface_characterization_t* characterization);
+SKC_API void skc_gr_surface_characterization_destroy(
+        skc_gr_surface_characterization_t* characterization);
+SKC_API bool skc_gr_surface_characterization_is_valid(
+        const skc_gr_surface_characterization_t* characterization);
+SKC_API bool skc_surface_ganesh_characterize(
+        const skc_surface_t* surface, skc_gr_surface_characterization_t* characterization);
+SKC_API bool skc_surface_ganesh_is_compatible(
+        const skc_surface_t* surface,
+        const skc_gr_surface_characterization_t* characterization);
 
 /* include/gpu/ganesh/GrRecordingContext.h (query subset) */
 SKC_API skc_gr_recording_context_t* skc_gr_recording_context_from_direct_context(
@@ -1275,6 +1681,21 @@ SKC_API bool skc_gr_context_threadsafe_proxy_compressed_backend_format(
         const skc_gr_context_threadsafe_proxy_t* proxy,
         int32_t compression_type,
         skc_gr_backend_format_t* out_format);
+SKC_API bool skc_gr_context_threadsafe_proxy_create_characterization(
+        const skc_gr_context_threadsafe_proxy_t* proxy,
+        size_t cache_max_resource_bytes,
+        const skc_image_info_t* image_info,
+        const skc_gr_backend_format_t* backend_format,
+        int32_t sample_count,
+        int32_t origin,
+        const skc_surface_props_t* surface_props,
+        int32_t mipmapped,
+        bool will_use_gl_fbo0,
+        bool is_textureable,
+        int32_t is_protected,
+        bool vk_rt_supports_input_attachment,
+        bool for_vulkan_secondary_command_buffer,
+        skc_gr_surface_characterization_t* out_characterization);
 
 SKC_EXTERN_C_END
 

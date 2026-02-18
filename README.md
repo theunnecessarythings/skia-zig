@@ -56,6 +56,7 @@ Build Zig demos:
 ```sh
 zig build example-sdl-gl
 zig build example-sdl-vk
+zig build example-api-showcase
 ```
 
 Run Zig demos:
@@ -63,6 +64,7 @@ Run Zig demos:
 ```sh
 zig build run-sdl-gl
 zig build run-sdl-vk
+zig build run-api-showcase
 ```
 
 Notes:

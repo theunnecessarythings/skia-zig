@@ -7,7 +7,7 @@ const c = @cImport({
     @cInclude("SDL2/SDL_opengl.h");
 });
 
-const SKC_COLOR_TYPE_RGBA_8888: i32 = 4;
+const SKC_COLOR_TYPE_RGBA_8888: i32 = @intCast(skia.c_api.SKC_COLOR_TYPE_RGBA_8888);
 const SKC_SURFACE_ORIGIN_BOTTOM_LEFT: i32 = 1;
 
 fn sdlGlGetProc(_: ?*anyopaque, name: [*c]const u8) callconv(.c) ?*anyopaque {

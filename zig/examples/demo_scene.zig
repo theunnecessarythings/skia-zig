@@ -75,6 +75,32 @@ pub fn draw(
         var dst = skia.Rect.xywh(56.0, @as(f32, @floatFromInt(height)) - 184.0, 128.0, 128.0);
         paint.setStyle(0);
         canvas.drawImageRect(img, &src, &dst, paint);
+
+        var nine_center = skia.IRect.xywh(16, 16, 32, 32);
+        var nine_dst = skia.Rect.xywh(208.0, @as(f32, @floatFromInt(height)) - 184.0, 168.0, 128.0);
+        canvas.drawImageNine(img, &nine_center, &nine_dst, @intCast(skia.c_api.SKC_FILTER_MODE_LINEAR), paint);
+
+        var xforms = [_]skia.RSXform{
+            skia.RSXform.fromRadians(1.0, t_seconds * 0.8, 470.0, @as(f32, @floatFromInt(height)) - 120.0, 32.0, 32.0),
+            skia.RSXform.fromRadians(0.85, -t_seconds, 560.0, @as(f32, @floatFromInt(height)) - 122.0, 32.0, 32.0),
+        };
+        var tex = [_]skia.Rect{
+            skia.Rect.xywh(0.0, 0.0, 64.0, 64.0),
+            skia.Rect.xywh(0.0, 0.0, 64.0, 64.0),
+        };
+        var sampling = skia.SamplingOptions.init(
+            @intCast(skia.c_api.SKC_FILTER_MODE_LINEAR),
+            @intCast(skia.c_api.SKC_MIPMAP_MODE_NONE),
+        );
+        canvas.drawAtlas(
+            img,
+            xforms[0..],
+            tex[0..],
+            null,
+            @intCast(skia.c_api.SKC_BLEND_MODE_SRC_OVER),
+            &sampling,
+            null,
+            paint,
+        );
     }
 }
-

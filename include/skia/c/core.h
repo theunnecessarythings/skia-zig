@@ -7,7 +7,258 @@
 
 SKC_EXTERN_C_BEGIN
 
+typedef struct skc_irect_t skc_irect_t;
 typedef uint32_t skc_color_t;
+
+typedef enum {
+    SKC_ALPHA_TYPE_UNKNOWN = 0,
+    SKC_ALPHA_TYPE_OPAQUE = 1,
+    SKC_ALPHA_TYPE_PREMUL = 2,
+    SKC_ALPHA_TYPE_UNPREMUL = 3,
+} skc_alpha_type_t;
+
+typedef enum {
+    SKC_COLOR_TYPE_UNKNOWN = 0,
+    SKC_COLOR_TYPE_ALPHA_8 = 1,
+    SKC_COLOR_TYPE_RGB_565 = 2,
+    SKC_COLOR_TYPE_ARGB_4444 = 3,
+    SKC_COLOR_TYPE_RGBA_8888 = 4,
+    SKC_COLOR_TYPE_RGB_888X = 5,
+    SKC_COLOR_TYPE_BGRA_8888 = 6,
+    SKC_COLOR_TYPE_RGBA_1010102 = 7,
+    SKC_COLOR_TYPE_BGRA_1010102 = 8,
+    SKC_COLOR_TYPE_RGB_101010X = 9,
+    SKC_COLOR_TYPE_BGR_101010X = 10,
+    SKC_COLOR_TYPE_BGR_101010X_XR = 11,
+    SKC_COLOR_TYPE_BGRA_10101010_XR = 12,
+    SKC_COLOR_TYPE_RGBA_10X6 = 13,
+    SKC_COLOR_TYPE_GRAY_8 = 14,
+    SKC_COLOR_TYPE_RGBA_F16NORM = 15,
+    SKC_COLOR_TYPE_RGBA_F16 = 16,
+    SKC_COLOR_TYPE_RGB_F16F16F16X = 17,
+    SKC_COLOR_TYPE_RGBA_F32 = 18,
+    SKC_COLOR_TYPE_R8G8_UNORM = 19,
+    SKC_COLOR_TYPE_A16_FLOAT = 20,
+    SKC_COLOR_TYPE_R16G16_FLOAT = 21,
+    SKC_COLOR_TYPE_A16_UNORM = 22,
+    SKC_COLOR_TYPE_R16_UNORM = 23,
+    SKC_COLOR_TYPE_R16G16_UNORM = 24,
+    SKC_COLOR_TYPE_R16G16B16A16_UNORM = 25,
+    SKC_COLOR_TYPE_SRGBA_8888 = 26,
+    SKC_COLOR_TYPE_R8_UNORM = 27,
+} skc_color_type_t;
+
+typedef enum {
+    SKC_PIXEL_GEOMETRY_UNKNOWN = 0,
+    SKC_PIXEL_GEOMETRY_RGB_H = 1,
+    SKC_PIXEL_GEOMETRY_BGR_H = 2,
+    SKC_PIXEL_GEOMETRY_RGB_V = 3,
+    SKC_PIXEL_GEOMETRY_BGR_V = 4,
+} skc_pixel_geometry_t;
+
+typedef enum {
+    SKC_YUV_COLOR_SPACE_JPEG_FULL = 0,
+    SKC_YUV_COLOR_SPACE_REC601_LIMITED = 1,
+    SKC_YUV_COLOR_SPACE_REC709_FULL = 2,
+    SKC_YUV_COLOR_SPACE_REC709_LIMITED = 3,
+    SKC_YUV_COLOR_SPACE_BT2020_8BIT_FULL = 4,
+    SKC_YUV_COLOR_SPACE_BT2020_8BIT_LIMITED = 5,
+    SKC_YUV_COLOR_SPACE_BT2020_10BIT_FULL = 6,
+    SKC_YUV_COLOR_SPACE_BT2020_10BIT_LIMITED = 7,
+    SKC_YUV_COLOR_SPACE_BT2020_12BIT_FULL = 8,
+    SKC_YUV_COLOR_SPACE_BT2020_12BIT_LIMITED = 9,
+    SKC_YUV_COLOR_SPACE_BT2020_16BIT_FULL = 10,
+    SKC_YUV_COLOR_SPACE_BT2020_16BIT_LIMITED = 11,
+    SKC_YUV_COLOR_SPACE_FCC_FULL = 12,
+    SKC_YUV_COLOR_SPACE_FCC_LIMITED = 13,
+    SKC_YUV_COLOR_SPACE_SMPTE240_FULL = 14,
+    SKC_YUV_COLOR_SPACE_SMPTE240_LIMITED = 15,
+    SKC_YUV_COLOR_SPACE_YDZDX_FULL = 16,
+    SKC_YUV_COLOR_SPACE_YDZDX_LIMITED = 17,
+    SKC_YUV_COLOR_SPACE_GBR_FULL = 18,
+    SKC_YUV_COLOR_SPACE_GBR_LIMITED = 19,
+    SKC_YUV_COLOR_SPACE_YCGCO_8BIT_FULL = 20,
+    SKC_YUV_COLOR_SPACE_YCGCO_8BIT_LIMITED = 21,
+    SKC_YUV_COLOR_SPACE_YCGCO_10BIT_FULL = 22,
+    SKC_YUV_COLOR_SPACE_YCGCO_10BIT_LIMITED = 23,
+    SKC_YUV_COLOR_SPACE_YCGCO_12BIT_FULL = 24,
+    SKC_YUV_COLOR_SPACE_YCGCO_12BIT_LIMITED = 25,
+    SKC_YUV_COLOR_SPACE_YCGCO_16BIT_FULL = 26,
+    SKC_YUV_COLOR_SPACE_YCGCO_16BIT_LIMITED = 27,
+    SKC_YUV_COLOR_SPACE_IDENTITY = 28,
+} skc_yuv_color_space_t;
+
+typedef enum {
+    SKC_BLEND_MODE_CLEAR = 0,
+    SKC_BLEND_MODE_SRC = 1,
+    SKC_BLEND_MODE_DST = 2,
+    SKC_BLEND_MODE_SRC_OVER = 3,
+    SKC_BLEND_MODE_DST_OVER = 4,
+    SKC_BLEND_MODE_SRC_IN = 5,
+    SKC_BLEND_MODE_DST_IN = 6,
+    SKC_BLEND_MODE_SRC_OUT = 7,
+    SKC_BLEND_MODE_DST_OUT = 8,
+    SKC_BLEND_MODE_SRC_ATOP = 9,
+    SKC_BLEND_MODE_DST_ATOP = 10,
+    SKC_BLEND_MODE_XOR = 11,
+    SKC_BLEND_MODE_PLUS = 12,
+    SKC_BLEND_MODE_MODULATE = 13,
+    SKC_BLEND_MODE_SCREEN = 14,
+    SKC_BLEND_MODE_OVERLAY = 15,
+    SKC_BLEND_MODE_DARKEN = 16,
+    SKC_BLEND_MODE_LIGHTEN = 17,
+    SKC_BLEND_MODE_COLOR_DODGE = 18,
+    SKC_BLEND_MODE_COLOR_BURN = 19,
+    SKC_BLEND_MODE_HARD_LIGHT = 20,
+    SKC_BLEND_MODE_SOFT_LIGHT = 21,
+    SKC_BLEND_MODE_DIFFERENCE = 22,
+    SKC_BLEND_MODE_EXCLUSION = 23,
+    SKC_BLEND_MODE_MULTIPLY = 24,
+    SKC_BLEND_MODE_HUE = 25,
+    SKC_BLEND_MODE_SATURATION = 26,
+    SKC_BLEND_MODE_COLOR = 27,
+    SKC_BLEND_MODE_LUMINOSITY = 28,
+} skc_blend_mode_t;
+
+typedef enum {
+    SKC_CLIP_OP_DIFFERENCE = 0,
+    SKC_CLIP_OP_INTERSECT = 1,
+} skc_clip_op_t;
+
+typedef enum {
+    SKC_PATH_FILL_TYPE_WINDING = 0,
+    SKC_PATH_FILL_TYPE_EVEN_ODD = 1,
+    SKC_PATH_FILL_TYPE_INVERSE_WINDING = 2,
+    SKC_PATH_FILL_TYPE_INVERSE_EVEN_ODD = 3,
+} skc_path_fill_type_t;
+
+typedef enum {
+    SKC_PATH_DIRECTION_CW = 0,
+    SKC_PATH_DIRECTION_CCW = 1,
+} skc_path_direction_t;
+
+typedef enum {
+    SKC_PATH_VERB_MOVE = 0,
+    SKC_PATH_VERB_LINE = 1,
+    SKC_PATH_VERB_QUAD = 2,
+    SKC_PATH_VERB_CONIC = 3,
+    SKC_PATH_VERB_CUBIC = 4,
+    SKC_PATH_VERB_CLOSE = 5,
+} skc_path_verb_t;
+
+typedef enum {
+    SKC_FILTER_MODE_NEAREST = 0,
+    SKC_FILTER_MODE_LINEAR = 1,
+} skc_filter_mode_t;
+
+typedef enum {
+    SKC_MIPMAP_MODE_NONE = 0,
+    SKC_MIPMAP_MODE_NEAREST = 1,
+    SKC_MIPMAP_MODE_LINEAR = 2,
+} skc_mipmap_mode_t;
+
+typedef enum {
+    SKC_TILE_MODE_CLAMP = 0,
+    SKC_TILE_MODE_REPEAT = 1,
+    SKC_TILE_MODE_MIRROR = 2,
+    SKC_TILE_MODE_DECAL = 3,
+} skc_tile_mode_t;
+
+typedef enum {
+    SKC_BLUR_STYLE_NORMAL = 0,
+    SKC_BLUR_STYLE_SOLID = 1,
+    SKC_BLUR_STYLE_OUTER = 2,
+    SKC_BLUR_STYLE_INNER = 3,
+} skc_blur_style_t;
+
+typedef enum {
+    SKC_COVERAGE_MODE_UNION = 0,
+    SKC_COVERAGE_MODE_INTERSECT = 1,
+    SKC_COVERAGE_MODE_DIFFERENCE = 2,
+    SKC_COVERAGE_MODE_REVERSE_DIFFERENCE = 3,
+    SKC_COVERAGE_MODE_XOR = 4,
+} skc_coverage_mode_t;
+
+typedef enum {
+    SKC_TEXT_ENCODING_UTF8 = 0,
+    SKC_TEXT_ENCODING_UTF16 = 1,
+    SKC_TEXT_ENCODING_UTF32 = 2,
+    SKC_TEXT_ENCODING_GLYPH_ID = 3,
+} skc_text_encoding_t;
+
+typedef enum {
+    SKC_FONT_HINTING_NONE = 0,
+    SKC_FONT_HINTING_SLIGHT = 1,
+    SKC_FONT_HINTING_NORMAL = 2,
+    SKC_FONT_HINTING_FULL = 3,
+} skc_font_hinting_t;
+
+typedef enum {
+    SKC_RESCALE_GAMMA_SRC = 0,
+    SKC_RESCALE_GAMMA_LINEAR = 1,
+} skc_rescale_gamma_t;
+
+typedef enum {
+    SKC_RESCALE_MODE_NEAREST = 0,
+    SKC_RESCALE_MODE_LINEAR = 1,
+    SKC_RESCALE_MODE_REPEATED_LINEAR = 2,
+    SKC_RESCALE_MODE_REPEATED_CUBIC = 3,
+} skc_rescale_mode_t;
+
+typedef enum {
+    SKC_TRACE_EVENT_PHASE_BEGIN = 'B',
+    SKC_TRACE_EVENT_PHASE_END = 'E',
+    SKC_TRACE_EVENT_PHASE_COMPLETE = 'X',
+    SKC_TRACE_EVENT_PHASE_INSTANT = 'I',
+    SKC_TRACE_EVENT_PHASE_ASYNC_BEGIN = 'S',
+    SKC_TRACE_EVENT_PHASE_ASYNC_END = 'F',
+    SKC_TRACE_EVENT_PHASE_COUNTER = 'C',
+    SKC_TRACE_EVENT_PHASE_CREATE_OBJECT = 'N',
+    SKC_TRACE_EVENT_PHASE_SNAPSHOT_OBJECT = 'O',
+    SKC_TRACE_EVENT_PHASE_DELETE_OBJECT = 'D',
+} skc_trace_event_phase_t;
+
+typedef enum {
+    SKC_POINT_MODE_POINTS = 0,
+    SKC_POINT_MODE_LINES = 1,
+    SKC_POINT_MODE_POLYGON = 2,
+} skc_point_mode_t;
+
+typedef enum {
+    SKC_FLATTENABLE_TYPE_COLOR_FILTER = 0,
+    SKC_FLATTENABLE_TYPE_BLENDER = 1,
+    SKC_FLATTENABLE_TYPE_DRAWABLE = 2,
+    SKC_FLATTENABLE_TYPE_DRAW_LOOPER = 3,
+    SKC_FLATTENABLE_TYPE_IMAGE_FILTER = 4,
+    SKC_FLATTENABLE_TYPE_MASK_FILTER = 5,
+    SKC_FLATTENABLE_TYPE_PATH_EFFECT = 6,
+    SKC_FLATTENABLE_TYPE_SHADER = 7,
+} skc_flattenable_type_t;
+
+typedef enum {
+    SKC_SRC_RECT_CONSTRAINT_STRICT = 0,
+    SKC_SRC_RECT_CONSTRAINT_FAST = 1,
+} skc_src_rect_constraint_t;
+
+typedef enum {
+    SKC_QUAD_AA_FLAGS_LEFT = 0b0001,
+    SKC_QUAD_AA_FLAGS_TOP = 0b0010,
+    SKC_QUAD_AA_FLAGS_RIGHT = 0b0100,
+    SKC_QUAD_AA_FLAGS_BOTTOM = 0b1000,
+    SKC_QUAD_AA_FLAGS_NONE = 0b0000,
+    SKC_QUAD_AA_FLAGS_ALL = 0b1111,
+} skc_quad_aa_flags_t;
+
+typedef struct skc_lattice_t {
+    const int32_t* x_divs;
+    const int32_t* y_divs;
+    const uint8_t* rect_types;
+    int32_t x_count;
+    int32_t y_count;
+    const skc_irect_t* bounds;
+    const skc_color_t* colors;
+} skc_lattice_t;
+
 typedef uint32_t skc_pmcolor_t;
 
 typedef struct skc_image_info_t {
@@ -36,10 +287,33 @@ typedef struct skc_rrect_t {
     float radii[8];
 } skc_rrect_t;
 
+typedef enum {
+    SKC_ARC_TYPE_ARC = 0,
+    SKC_ARC_TYPE_WEDGE = 1,
+} skc_arc_type_t;
+
+typedef struct skc_arc_t {
+    skc_rect_t oval;
+    float start_angle;
+    float sweep_angle;
+    skc_arc_type_t type;
+} skc_arc_t;
+
 typedef struct skc_ipoint_t {
     int32_t x;
     int32_t y;
 } skc_ipoint_t;
+
+typedef struct skc_isize_t {
+    int32_t w;
+    int32_t h;
+} skc_isize_t;
+
+typedef struct skc_pixmap_t {
+    skc_image_info_t info;
+    const void* pixels;
+    size_t row_bytes;
+} skc_pixmap_t;
 
 typedef struct skc_matrix_t {
     float m[9];
@@ -94,6 +368,37 @@ typedef struct skc_font_metrics_t {
     float strikeout_position;
 } skc_font_metrics_t;
 
+typedef struct skc_font_variation_coord_t {
+    uint32_t axis;
+    float value;
+} skc_font_variation_coord_t;
+
+typedef struct skc_font_variation_axis_t {
+    uint32_t tag;
+    float min;
+    float def;
+    float max;
+    bool hidden;
+} skc_font_variation_axis_t;
+
+typedef struct skc_font_palette_override_t {
+    uint16_t index;
+    skc_color_t color;
+} skc_font_palette_override_t;
+
+typedef struct skc_font_arguments_t {
+    int32_t collection_index;
+    const skc_font_variation_coord_t* variation_coords;
+    int32_t variation_coord_count;
+    int32_t palette_index;
+    const skc_font_palette_override_t* palette_overrides;
+    int32_t palette_override_count;
+    bool has_synthetic_bold;
+    bool synthetic_bold;
+    bool has_synthetic_oblique;
+    bool synthetic_oblique;
+} skc_font_arguments_t;
+
 typedef struct skc_point_t {
     float x;
     float y;
@@ -108,6 +413,14 @@ typedef struct skc_canvas_image_set_entry_t {
     uint32_t aa_flags;
     bool has_clip;
 } skc_canvas_image_set_entry_t;
+
+typedef struct skc_save_layer_rec_t {
+    const skc_rect_t* bounds;
+    const skc_paint_t* paint;
+    const skc_image_filter_t* backdrop;
+    const skc_blender_t* blender;
+    uint32_t flags;
+} skc_save_layer_rec_t;
 
 typedef struct skc_rsxform_t {
     float scos;
@@ -156,6 +469,15 @@ typedef struct skc_color4f_t {
     float a;
 } skc_color4f_t;
 
+typedef struct skc_android_linear_gradient_info_t {
+    int32_t color_count;
+    skc_color4f_t* colors;
+    float* color_offsets;
+    skc_point_t points[2];
+    int32_t tile_mode;
+    uint32_t gradient_flags;
+} skc_android_linear_gradient_info_t;
+
 typedef struct skc_color_info_t {
     int32_t color_type;
     int32_t alpha_type;
@@ -171,6 +493,19 @@ typedef struct skc_color_space_primaries_t {
     float wx;
     float wy;
 } skc_color_space_primaries_t;
+
+typedef struct skc_path_raw_t {
+    const skc_point_t* points;
+    size_t point_count;
+    const uint8_t* verbs;
+    size_t verb_count;
+    const float* conics;
+    size_t conic_count;
+    skc_rect_t bounds;
+    int32_t fill_type;
+    int32_t convexity;
+    uint8_t segment_mask;
+} skc_path_raw_t;
 
 typedef skc_data_t* (*skc_serial_picture_proc)(skc_picture_t* picture, void* context);
 typedef skc_data_t* (*skc_serial_image_proc)(skc_image_t* image, void* context);
@@ -223,6 +558,11 @@ typedef bool (*skc_paint_filter_proc)(skc_paint_t* paint, void* user_context);
 typedef bool (*skc_picture_abort_proc)(void* user_context);
 typedef void (*skc_typeface_ensure_logfont_accessible_proc)(const void* logfont,
                                                             void* user_context);
+typedef void (*skc_font_glyph_path_proc)(const skc_path_t* path,
+                                         const skc_matrix_t* matrix,
+                                         void* user_context);
+typedef void (*skc_async_read_result_proc)(void* user_context,
+                                           const skc_async_read_result_t* result);
 typedef void (*skc_shader_compile_error_proc)(const char* shader,
                                               const char* errors,
                                               bool shader_was_cached,
@@ -310,6 +650,12 @@ SKC_API skc_rrect_t skc_rrect_make_rect_xy(const skc_rect_t* rect, float x_rad, 
 SKC_API skc_rrect_t skc_rrect_make_nine_patch(
         const skc_rect_t* rect, float left_rad, float top_rad, float right_rad, float bottom_rad);
 SKC_API skc_rrect_t skc_rrect_make_rect_radii(const skc_rect_t* rect, const float radii8[8]);
+
+SKC_API skc_arc_t skc_arc_make(const skc_rect_t* oval,
+                               float start_angle,
+                               float sweep_angle,
+                               skc_arc_type_t type);
+
 SKC_API int32_t skc_rrect_type(const skc_rrect_t* rrect);
 SKC_API bool skc_rrect_is_empty(const skc_rrect_t* rrect);
 SKC_API bool skc_rrect_is_rect(const skc_rrect_t* rrect);
@@ -333,6 +679,27 @@ SKC_API bool skc_matrix_equal(const skc_matrix_t* a, const skc_matrix_t* b);
 SKC_API bool skc_matrix_not_equal(const skc_matrix_t* a, const skc_matrix_t* b);
 SKC_API void skc_matrix_map_point(
         const skc_matrix_t* matrix, float x, float y, float* out_x, float* out_y);
+SKC_API skc_point_t skc_matrix_map_origin(const skc_matrix_t* matrix);
+SKC_API skc_point_t skc_matrix_map_vector(const skc_matrix_t* matrix, skc_point_t vector);
+SKC_API bool skc_matrix_map_rect(const skc_matrix_t* matrix,
+                                 const skc_rect_t* src,
+                                 skc_rect_t* out_dst);
+SKC_API bool skc_matrix_is_similarity(const skc_matrix_t* matrix);
+SKC_API bool skc_matrix_preserves_right_angles(const skc_matrix_t* matrix);
+SKC_API bool skc_matrix_set_poly_to_poly(skc_matrix_t* matrix,
+                                         const skc_point_t* src,
+                                         const skc_point_t* dst,
+                                         int32_t count);
+SKC_API float skc_matrix_map_radius(const skc_matrix_t* matrix, float radius);
+SKC_API float skc_matrix_get_min_scale(const skc_matrix_t* matrix);
+SKC_API float skc_matrix_get_max_scale(const skc_matrix_t* matrix);
+SKC_API bool skc_matrix_decompose_scale(const skc_matrix_t* matrix,
+                                        float* out_scale_x,
+                                        float* out_scale_y,
+                                        skc_matrix_t* out_remaining);
+SKC_API void skc_matrix_map_rect_to_quad(const skc_matrix_t* matrix,
+                                         const skc_rect_t* rect,
+                                         skc_point_t out_quad4[4]);
 
 SKC_API skc_sampling_options_t skc_sampling_options_make(int32_t filter, int32_t mipmap);
 SKC_API skc_sampling_options_t skc_sampling_options_make_cubic(float b, float c);
@@ -411,11 +778,29 @@ SKC_API skc_m44_t skc_m44_make_identity(void);
 SKC_API skc_m44_t skc_m44_make_translate(float x, float y, float z);
 SKC_API skc_m44_t skc_m44_make_scale(float x, float y, float z);
 SKC_API skc_m44_t skc_m44_make_rotate(skc_v3_t axis, float radians);
+SKC_API skc_m44_t skc_m44_make_rect_to_rect(const skc_rect_t* src, const skc_rect_t* dst);
+SKC_API skc_m44_t skc_m44_make_look_at(skc_v3_t eye, skc_v3_t center, skc_v3_t up);
+SKC_API skc_m44_t skc_m44_make_perspective(float near, float far, float angle);
+SKC_API skc_m44_t skc_m44_make_rows(skc_v4_t r0, skc_v4_t r1, skc_v4_t r2, skc_v4_t r3);
+SKC_API skc_m44_t skc_m44_make_cols(skc_v4_t c0, skc_v4_t c1, skc_v4_t c2, skc_v4_t c3);
 SKC_API skc_m44_t skc_m44_from_row_major(const float src16[16]);
+SKC_API skc_m44_t skc_m44_from_col_major(const float src16[16]);
 SKC_API void skc_m44_to_row_major(const skc_m44_t* matrix, float dst16[16]);
+SKC_API void skc_m44_to_col_major(const skc_m44_t* matrix, float dst16[16]);
 SKC_API void skc_m44_concat(skc_m44_t* dst, const skc_m44_t* a, const skc_m44_t* b);
+SKC_API void skc_m44_pre_concat(skc_m44_t* matrix, const skc_m44_t* other);
+SKC_API void skc_m44_post_concat(skc_m44_t* matrix, const skc_m44_t* other);
+SKC_API skc_m44_t skc_m44_transpose(const skc_m44_t* matrix);
+SKC_API void skc_m44_normalize_perspective(skc_m44_t* matrix);
 SKC_API bool skc_m44_invert(const skc_m44_t* src, skc_m44_t* inverse);
 SKC_API bool skc_m44_equal(const skc_m44_t* a, const skc_m44_t* b);
+SKC_API void skc_m44_set_translate(skc_m44_t* matrix, float x, float y, float z);
+SKC_API void skc_m44_set_scale(skc_m44_t* matrix, float x, float y, float z);
+SKC_API void skc_m44_set_rotate(skc_m44_t* matrix, skc_v3_t axis, float radians);
+SKC_API void skc_m44_pre_translate(skc_m44_t* matrix, float x, float y, float z);
+SKC_API void skc_m44_post_translate(skc_m44_t* matrix, float x, float y, float z);
+SKC_API void skc_m44_pre_scale(skc_m44_t* matrix, float x, float y, float z);
+SKC_API void skc_m44_post_scale(skc_m44_t* matrix, float x, float y, float z);
 SKC_API skc_v4_t skc_m44_map(const skc_m44_t* matrix, skc_v4_t v);
 
 /* include/core/SkBlendMode.h */
@@ -493,6 +878,30 @@ SKC_API skc_refcnt_t* skc_refcnt_from_typeface(const skc_typeface_t* typeface);
 SKC_API skc_refcnt_t* skc_refcnt_ref(const skc_refcnt_t* refcnt);
 SKC_API void skc_refcnt_unref(skc_refcnt_t* refcnt);
 SKC_API bool skc_refcnt_unique(const skc_refcnt_t* refcnt);
+
+/* include/core/SkFlattenable.h */
+SKC_API skc_flattenable_t* skc_flattenable_ref(const skc_flattenable_t* flattenable);
+SKC_API void skc_flattenable_unref(skc_flattenable_t* flattenable);
+SKC_API int32_t skc_flattenable_get_type(const skc_flattenable_t* flattenable);
+SKC_API const char* skc_flattenable_get_type_name(const skc_flattenable_t* flattenable);
+SKC_API skc_data_t* skc_flattenable_serialize(const skc_flattenable_t* flattenable);
+SKC_API skc_flattenable_t* skc_flattenable_deserialize(int32_t type,
+                                                       const void* data,
+                                                       size_t length);
+SKC_API skc_flattenable_t* skc_flattenable_from_shader(const skc_shader_t* shader);
+SKC_API skc_flattenable_t* skc_flattenable_from_color_filter(const skc_color_filter_t* filter);
+SKC_API skc_flattenable_t* skc_flattenable_from_blender(const skc_blender_t* blender);
+SKC_API skc_flattenable_t* skc_flattenable_from_image_filter(const skc_image_filter_t* filter);
+SKC_API skc_flattenable_t* skc_flattenable_from_mask_filter(const skc_mask_filter_t* filter);
+SKC_API skc_flattenable_t* skc_flattenable_from_path_effect(const skc_path_effect_t* effect);
+SKC_API skc_flattenable_t* skc_flattenable_from_drawable(const skc_drawable_t* drawable);
+SKC_API skc_shader_t* skc_flattenable_as_shader(const skc_flattenable_t* flattenable);
+SKC_API skc_color_filter_t* skc_flattenable_as_color_filter(const skc_flattenable_t* flattenable);
+SKC_API skc_blender_t* skc_flattenable_as_blender(const skc_flattenable_t* flattenable);
+SKC_API skc_image_filter_t* skc_flattenable_as_image_filter(const skc_flattenable_t* flattenable);
+SKC_API skc_mask_filter_t* skc_flattenable_as_mask_filter(const skc_flattenable_t* flattenable);
+SKC_API skc_path_effect_t* skc_flattenable_as_path_effect(const skc_flattenable_t* flattenable);
+SKC_API skc_drawable_t* skc_flattenable_as_drawable(const skc_flattenable_t* flattenable);
 SKC_API skc_yuva_info_t* skc_yuva_info_create(int32_t width,
                                               int32_t height,
                                               int32_t plane_config,
@@ -546,6 +955,17 @@ SKC_API void skc_yuva_pixmaps_destroy(skc_yuva_pixmaps_t* pixmaps);
 SKC_API bool skc_yuva_pixmaps_is_valid(const skc_yuva_pixmaps_t* pixmaps);
 SKC_API int32_t skc_yuva_pixmaps_num_planes(const skc_yuva_pixmaps_t* pixmaps);
 
+SKC_API void skc_yuva_info_get_yuva_locations(int32_t plane_config,
+                                              const uint32_t plane_channel_flags[4],
+                                              int32_t out_plane_indices[4],
+                                              int32_t out_channel_indices[4]);
+
+SKC_API skc_yuva_info_t* skc_yuva_info_make_subsampling(const skc_yuva_info_t* info,
+                                                        int32_t subsampling);
+SKC_API skc_yuva_info_t* skc_yuva_info_make_dimensions(const skc_yuva_info_t* info,
+                                                       int32_t width,
+                                                       int32_t height);
+
 /* include/core/SkPixelRef.h and include/core/SkMallocPixelRef.h */
 SKC_API skc_pixel_ref_t* skc_pixel_ref_ref(const skc_pixel_ref_t* pixel_ref);
 SKC_API void skc_pixel_ref_unref(skc_pixel_ref_t* pixel_ref);
@@ -582,6 +1002,8 @@ SKC_API skc_string_t* skc_string_printf(const char* format, ...);
 
 /* include/core/SkGraphics.h */
 SKC_API void skc_graphics_init(void);
+/* include/core/SkMilestone.h */
+SKC_API int32_t skc_milestone(void);
 SKC_API size_t skc_graphics_get_font_cache_limit(void);
 SKC_API size_t skc_graphics_set_font_cache_limit(size_t bytes);
 SKC_API void skc_graphics_purge_font_cache(void);
@@ -629,6 +1051,31 @@ SKC_API skc_font_mgr_t* skc_font_mgr_create_custom_data(const skc_data_t* const*
                                                         int32_t data_count);
 SKC_API skc_font_scanner_t* skc_font_scanner_make_freetype(void);
 SKC_API skc_font_scanner_t* skc_font_scanner_make_fontations(void);
+SKC_API bool skc_font_scanner_scan_file(const skc_font_scanner_t* scanner,
+                                        const skc_data_t* data,
+                                        int32_t* out_num_faces);
+SKC_API bool skc_font_scanner_scan_face(const skc_font_scanner_t* scanner,
+                                        const skc_data_t* data,
+                                        int32_t face_index,
+                                        int32_t* out_num_instances);
+SKC_API bool skc_font_scanner_scan_instance(const skc_font_scanner_t* scanner,
+                                            const skc_data_t* data,
+                                            int32_t face_index,
+                                            int32_t instance_index,
+                                            skc_string_t* out_name,
+                                            skc_font_style_t* out_style,
+                                            bool* out_is_fixed_pitch,
+                                            skc_font_variation_axis_t* out_axes,
+                                            int32_t axis_capacity,
+                                            int32_t* out_axis_count,
+                                            skc_font_variation_coord_t* out_position,
+                                            int32_t position_capacity,
+                                            int32_t* out_position_count);
+SKC_API skc_typeface_t* skc_font_scanner_make_typeface_from_stream_data(
+        const skc_font_scanner_t* scanner,
+        const skc_data_t* data,
+        const skc_font_arguments_t* args);
+SKC_API uint32_t skc_font_scanner_factory_id(const skc_font_scanner_t* scanner);
 SKC_API void skc_font_scanner_destroy(skc_font_scanner_t* scanner);
 SKC_API skc_ordered_font_mgr_t* skc_ordered_font_mgr_create(void);
 SKC_API void skc_ordered_font_mgr_destroy(skc_ordered_font_mgr_t* mgr);
@@ -637,12 +1084,46 @@ SKC_API skc_font_mgr_t* skc_ordered_font_mgr_as_font_mgr(const skc_ordered_font_
 SKC_API skc_font_mgr_t* skc_font_mgr_ref(const skc_font_mgr_t* mgr);
 SKC_API void skc_font_mgr_unref(skc_font_mgr_t* mgr);
 SKC_API int32_t skc_font_mgr_count_families(const skc_font_mgr_t* mgr);
+SKC_API void skc_font_mgr_get_family_name(const skc_font_mgr_t* mgr,
+                                          int32_t index,
+                                          skc_string_t* out_family_name);
+SKC_API skc_font_style_set_t* skc_font_mgr_create_style_set(const skc_font_mgr_t* mgr, int32_t index);
 SKC_API skc_font_style_set_t* skc_font_mgr_match_family(const skc_font_mgr_t* mgr,
                                                         const char* family_name);
+SKC_API skc_typeface_t* skc_font_mgr_match_family_style(const skc_font_mgr_t* mgr,
+                                                        const char* family_name,
+                                                        const skc_font_style_t* style);
+SKC_API skc_typeface_t* skc_font_mgr_match_family_style_character(
+        const skc_font_mgr_t* mgr,
+        const char* family_name,
+        const skc_font_style_t* style,
+        const char* const* bcp47,
+        int32_t bcp47_count,
+        int32_t character);
+SKC_API skc_typeface_t* skc_font_mgr_make_from_data(const skc_font_mgr_t* mgr,
+                                                     const skc_data_t* data,
+                                                     int32_t ttc_index);
+SKC_API skc_typeface_t* skc_font_mgr_make_from_stream_data(const skc_font_mgr_t* mgr,
+                                                            const skc_data_t* data,
+                                                            int32_t ttc_index);
+SKC_API skc_typeface_t* skc_font_mgr_make_from_file(const skc_font_mgr_t* mgr,
+                                                     const char* path,
+                                                     int32_t ttc_index);
+SKC_API skc_typeface_t* skc_font_mgr_legacy_make_typeface(const skc_font_mgr_t* mgr,
+                                                           const char* family_name,
+                                                           const skc_font_style_t* style);
 SKC_API skc_font_style_set_t* skc_font_style_set_create_empty(void);
 SKC_API skc_font_style_set_t* skc_font_style_set_ref(const skc_font_style_set_t* set);
 SKC_API void skc_font_style_set_unref(skc_font_style_set_t* set);
 SKC_API int32_t skc_font_style_set_count(const skc_font_style_set_t* set);
+SKC_API void skc_font_style_set_get_style(const skc_font_style_set_t* set,
+                                          int32_t index,
+                                          skc_font_style_t* out_style,
+                                          skc_string_t* out_style_name);
+SKC_API skc_typeface_t* skc_font_style_set_create_typeface(const skc_font_style_set_t* set,
+                                                            int32_t index);
+SKC_API skc_typeface_t* skc_font_style_set_match_style(const skc_font_style_set_t* set,
+                                                        const skc_font_style_t* style);
 
 /* include/utils/SkCustomTypeface.h */
 SKC_API skc_custom_typeface_builder_t* skc_custom_typeface_builder_create(void);
@@ -671,13 +1152,54 @@ SKC_API skc_typeface_t* skc_typeface_make_from_ctfont(const void* ct_font_ref);
 SKC_API const void* skc_typeface_get_ctfont_ref(const skc_typeface_t* typeface);
 SKC_API skc_typeface_t* skc_typeface_ref(const skc_typeface_t* typeface);
 SKC_API void skc_typeface_unref(skc_typeface_t* typeface);
+SKC_API skc_typeface_t* skc_typeface_make_clone_with_variations(
+        const skc_typeface_t* typeface,
+        const skc_font_variation_coord_t* coords,
+        int32_t coord_count);
+SKC_API skc_typeface_t* skc_typeface_make_clone_with_font_arguments(
+        const skc_typeface_t* typeface, const skc_font_arguments_t* args);
 SKC_API uint32_t skc_typeface_unique_id(const skc_typeface_t* typeface);
 SKC_API skc_font_style_t skc_typeface_font_style(const skc_typeface_t* typeface);
 SKC_API bool skc_typeface_is_bold(const skc_typeface_t* typeface);
 SKC_API bool skc_typeface_is_italic(const skc_typeface_t* typeface);
 SKC_API bool skc_typeface_is_fixed_pitch(const skc_typeface_t* typeface);
+SKC_API void skc_typeface_get_family_name(const skc_typeface_t* typeface,
+                                          skc_string_t* out_family_name);
+SKC_API bool skc_typeface_get_postscript_name(const skc_typeface_t* typeface,
+                                              skc_string_t* out_name);
+SKC_API int32_t skc_typeface_get_resource_name(const skc_typeface_t* typeface,
+                                               skc_string_t* out_name);
+SKC_API skc_font_family_name_iterator_t* skc_typeface_create_family_name_iterator(
+        const skc_typeface_t* typeface);
+SKC_API void skc_font_family_name_iterator_destroy(skc_font_family_name_iterator_t* iterator);
+SKC_API bool skc_font_family_name_iterator_next(skc_font_family_name_iterator_t* iterator,
+                                                skc_string_t* out_name,
+                                                skc_string_t* out_language);
 SKC_API int32_t skc_typeface_count_glyphs(const skc_typeface_t* typeface);
+SKC_API int32_t skc_typeface_get_variation_design_position(const skc_typeface_t* typeface,
+                                                            skc_font_variation_coord_t* out_coords,
+                                                            int32_t coord_count);
+SKC_API int32_t skc_typeface_get_variation_design_parameters(const skc_typeface_t* typeface,
+                                                              skc_font_variation_axis_t* out_axes,
+                                                              int32_t axis_count);
 SKC_API skc_data_t* skc_typeface_serialize(const skc_typeface_t* typeface, int32_t behavior);
+SKC_API int32_t skc_typeface_count_tables(const skc_typeface_t* typeface);
+SKC_API size_t skc_typeface_get_table_size(const skc_typeface_t* typeface, uint32_t table_tag);
+SKC_API size_t skc_typeface_get_table_data(const skc_typeface_t* typeface,
+                                           uint32_t table_tag,
+                                           size_t offset,
+                                           size_t length,
+                                           void* out_data);
+SKC_API int32_t skc_typeface_read_table_tags(const skc_typeface_t* typeface,
+                                             uint32_t* out_tags,
+                                             int32_t tag_count);
+SKC_API skc_data_t* skc_typeface_copy_table_data(const skc_typeface_t* typeface, uint32_t table_tag);
+SKC_API int32_t skc_typeface_get_units_per_em(const skc_typeface_t* typeface);
+SKC_API bool skc_typeface_get_kerning_pair_adjustments(const skc_typeface_t* typeface,
+                                                       const uint16_t* glyphs,
+                                                       size_t glyph_count,
+                                                       int32_t* out_adjustments,
+                                                       size_t adjustment_count);
 
 /* include/core/SkFont.h */
 SKC_API skc_font_t* skc_font_create(void);
@@ -694,18 +1216,69 @@ SKC_API float skc_font_get_skew_x(const skc_font_t* font);
 SKC_API void skc_font_set_skew_x(skc_font_t* font, float skew_x);
 SKC_API bool skc_font_is_subpixel(const skc_font_t* font);
 SKC_API void skc_font_set_subpixel(skc_font_t* font, bool subpixel);
+SKC_API bool skc_font_is_force_auto_hinting(const skc_font_t* font);
+SKC_API void skc_font_set_force_auto_hinting(skc_font_t* font, bool value);
+SKC_API bool skc_font_is_embedded_bitmaps(const skc_font_t* font);
+SKC_API void skc_font_set_embedded_bitmaps(skc_font_t* font, bool value);
+SKC_API bool skc_font_is_linear_metrics(const skc_font_t* font);
+SKC_API void skc_font_set_linear_metrics(skc_font_t* font, bool value);
+SKC_API bool skc_font_is_embolden(const skc_font_t* font);
+SKC_API void skc_font_set_embolden(skc_font_t* font, bool value);
+SKC_API bool skc_font_is_baseline_snap(const skc_font_t* font);
+SKC_API void skc_font_set_baseline_snap(skc_font_t* font, bool value);
+SKC_API int32_t skc_font_get_edging(const skc_font_t* font);
+SKC_API void skc_font_set_edging(skc_font_t* font, int32_t edging);
 SKC_API float skc_font_measure_text(const skc_font_t* font,
                                     const void* text,
                                     size_t byte_length,
                                     int32_t text_encoding,
                                     skc_rect_t* bounds);
+SKC_API size_t skc_font_count_text(const skc_font_t* font,
+                                   const void* text,
+                                   size_t byte_length,
+                                   int32_t text_encoding);
 SKC_API uint16_t skc_font_unichar_to_glyph(const skc_font_t* font, int32_t unichar);
+SKC_API void skc_font_unichars_to_glyphs(const skc_font_t* font,
+                                         const int32_t* unichars,
+                                         size_t count,
+                                         uint16_t* out_glyphs);
 SKC_API size_t skc_font_text_to_glyphs(const skc_font_t* font,
                                        const void* text,
                                        size_t byte_length,
                                        int32_t text_encoding,
                                        uint16_t* glyphs,
                                        size_t glyph_count);
+SKC_API void skc_font_get_widths_bounds(const skc_font_t* font,
+                                        const uint16_t* glyphs,
+                                        size_t glyph_count,
+                                        float* out_widths,
+                                        skc_rect_t* out_bounds,
+                                        const skc_paint_t* paint);
+SKC_API void skc_font_get_pos(const skc_font_t* font,
+                              const uint16_t* glyphs,
+                              size_t glyph_count,
+                              skc_point_t* out_pos,
+                              skc_point_t origin);
+SKC_API void skc_font_get_xpos(const skc_font_t* font,
+                               const uint16_t* glyphs,
+                               size_t glyph_count,
+                               float* out_xpos,
+                               float origin);
+SKC_API size_t skc_font_get_intercepts(const skc_font_t* font,
+                                       const uint16_t* glyphs,
+                                       size_t glyph_count,
+                                       const skc_point_t* pos,
+                                       float top,
+                                       float bottom,
+                                       const skc_paint_t* paint,
+                                       float* out_intercepts,
+                                       size_t intercept_capacity);
+SKC_API bool skc_font_get_path(const skc_font_t* font, uint16_t glyph, skc_path_t* out_path);
+SKC_API void skc_font_get_paths(const skc_font_t* font,
+                                const uint16_t* glyphs,
+                                size_t glyph_count,
+                                skc_font_glyph_path_proc proc,
+                                void* user_context);
 SKC_API float skc_font_get_metrics(const skc_font_t* font, skc_font_metrics_t* metrics);
 
 /* include/core/SkData.h */
@@ -764,6 +1337,83 @@ SKC_API size_t skc_pixmap_compute_byte_size(const skc_image_info_t* info,
 SKC_API bool skc_pixmap_compute_is_opaque(const skc_image_info_t* info,
                                           const void* pixels,
                                           size_t row_bytes);
+SKC_API const void* skc_pixmap_addr(const skc_image_info_t* info,
+                                    const void* pixels,
+                                    size_t row_bytes,
+                                    int32_t x,
+                                    int32_t y);
+SKC_API void* skc_pixmap_writable_addr(const skc_image_info_t* info,
+                                       void* pixels,
+                                       size_t row_bytes,
+                                       int32_t x,
+                                       int32_t y);
+SKC_API const uint8_t* skc_pixmap_addr8(const skc_image_info_t* info,
+                                        const void* pixels,
+                                        size_t row_bytes,
+                                        int32_t x,
+                                        int32_t y);
+SKC_API const uint16_t* skc_pixmap_addr16(const skc_image_info_t* info,
+                                          const void* pixels,
+                                          size_t row_bytes,
+                                          int32_t x,
+                                          int32_t y);
+SKC_API const uint32_t* skc_pixmap_addr32(const skc_image_info_t* info,
+                                          const void* pixels,
+                                          size_t row_bytes,
+                                          int32_t x,
+                                          int32_t y);
+SKC_API const uint64_t* skc_pixmap_addr64(const skc_image_info_t* info,
+                                          const void* pixels,
+                                          size_t row_bytes,
+                                          int32_t x,
+                                          int32_t y);
+SKC_API const uint16_t* skc_pixmap_addr_f16(const skc_image_info_t* info,
+                                            const void* pixels,
+                                            size_t row_bytes,
+                                            int32_t x,
+                                            int32_t y);
+SKC_API uint8_t* skc_pixmap_writable_addr8(const skc_image_info_t* info,
+                                           void* pixels,
+                                           size_t row_bytes,
+                                           int32_t x,
+                                           int32_t y);
+SKC_API uint16_t* skc_pixmap_writable_addr16(const skc_image_info_t* info,
+                                             void* pixels,
+                                             size_t row_bytes,
+                                             int32_t x,
+                                             int32_t y);
+SKC_API uint32_t* skc_pixmap_writable_addr32(const skc_image_info_t* info,
+                                             void* pixels,
+                                             size_t row_bytes,
+                                             int32_t x,
+                                             int32_t y);
+SKC_API uint64_t* skc_pixmap_writable_addr64(const skc_image_info_t* info,
+                                             void* pixels,
+                                             size_t row_bytes,
+                                             int32_t x,
+                                             int32_t y);
+SKC_API uint16_t* skc_pixmap_writable_addr_f16(const skc_image_info_t* info,
+                                               void* pixels,
+                                               size_t row_bytes,
+                                               int32_t x,
+                                               int32_t y);
+SKC_API bool skc_pixmap_scale_pixels(const skc_image_info_t* src_info,
+                                     const void* src_pixels,
+                                     size_t src_row_bytes,
+                                     const skc_image_info_t* dst_info,
+                                     void* dst_pixels,
+                                     size_t dst_row_bytes,
+                                     const skc_sampling_options_t* sampling);
+SKC_API bool skc_pixmap_erase(const skc_image_info_t* info,
+                              void* pixels,
+                              size_t row_bytes,
+                              skc_color_t color,
+                              const skc_irect_t* subset);
+SKC_API bool skc_pixmap_erase_color4f(const skc_image_info_t* info,
+                                      void* pixels,
+                                      size_t row_bytes,
+                                      const skc_color4f_t* color,
+                                      const skc_irect_t* subset);
 
 /* include/core/SkDataTable.h */
 SKC_API skc_data_table_t* skc_data_table_create_empty(void);
@@ -785,6 +1435,8 @@ SKC_API skc_paint_t* skc_paint_create(void);
 SKC_API void skc_paint_destroy(skc_paint_t* paint);
 SKC_API void skc_paint_reset(skc_paint_t* paint);
 SKC_API bool skc_paint_is_antialias(const skc_paint_t* paint);
+SKC_API skc_color_t skc_paint_get_color(const skc_paint_t* paint);
+SKC_API skc_color4f_t skc_paint_get_color4f(const skc_paint_t* paint);
 SKC_API void skc_paint_set_color(skc_paint_t* paint, skc_color_t color);
 SKC_API void skc_paint_set_anti_alias(skc_paint_t* paint, bool anti_alias);
 SKC_API void skc_paint_set_alpha(skc_paint_t* paint, uint8_t alpha);
@@ -800,18 +1452,118 @@ SKC_API int32_t skc_paint_get_stroke_cap(const skc_paint_t* paint);
 SKC_API void skc_paint_set_stroke_join(skc_paint_t* paint, int32_t join);
 SKC_API int32_t skc_paint_get_stroke_join(const skc_paint_t* paint);
 SKC_API void skc_paint_set_blend_mode(skc_paint_t* paint, int32_t blend_mode);
+SKC_API void skc_paint_set_color4f(skc_paint_t* paint, const skc_color4f_t* color, skc_color_space_t* cs);
+SKC_API void skc_paint_set_alphaf(skc_paint_t* paint, float alpha);
+SKC_API float skc_paint_get_alphaf(const skc_paint_t* paint);
+SKC_API void skc_paint_set_dither(skc_paint_t* paint, bool dither);
+SKC_API bool skc_paint_is_dither(const skc_paint_t* paint);
+SKC_API void skc_paint_set_stroke(skc_paint_t* paint, bool stroke);
+SKC_API void skc_paint_set_shader(skc_paint_t* paint, skc_shader_t* shader);
+SKC_API void skc_paint_set_color_filter(skc_paint_t* paint, skc_color_filter_t* filter);
+SKC_API void skc_paint_set_blender(skc_paint_t* paint, skc_blender_t* blender);
+SKC_API void skc_paint_set_path_effect(skc_paint_t* paint, skc_path_effect_t* effect);
+SKC_API void skc_paint_set_mask_filter(skc_paint_t* paint, skc_mask_filter_t* filter);
+SKC_API void skc_paint_set_image_filter(skc_paint_t* paint, skc_image_filter_t* filter);
+SKC_API skc_shader_t* skc_paint_ref_shader(const skc_paint_t* paint);
+SKC_API skc_color_filter_t* skc_paint_ref_color_filter(const skc_paint_t* paint);
+SKC_API skc_blender_t* skc_paint_ref_blender(const skc_paint_t* paint);
+SKC_API skc_path_effect_t* skc_paint_ref_path_effect(const skc_paint_t* paint);
+SKC_API skc_mask_filter_t* skc_paint_ref_mask_filter(const skc_paint_t* paint);
+SKC_API skc_image_filter_t* skc_paint_ref_image_filter(const skc_paint_t* paint);
+SKC_API bool skc_paint_nothing_to_draw(const skc_paint_t* paint);
+SKC_API bool skc_paint_can_compute_fast_bounds(const skc_paint_t* paint);
+SKC_API skc_rect_t skc_paint_compute_fast_bounds(const skc_paint_t* paint, const skc_rect_t* orig);
+SKC_API skc_rect_t skc_paint_compute_fast_stroke_bounds(const skc_paint_t* paint, const skc_rect_t* orig);
 SKC_API bool skc_paint_equal(const skc_paint_t* a, const skc_paint_t* b);
 
 /* include/core/SkPath.h */
 SKC_API skc_path_t* skc_path_create_empty(void);
 SKC_API void skc_path_destroy(skc_path_t* path);
 SKC_API void skc_path_reset(skc_path_t* path);
+SKC_API void skc_path_rewind(skc_path_t* path);
+SKC_API void skc_path_set_last_pt(skc_path_t* path, float x, float y);
 SKC_API bool skc_path_is_empty(const skc_path_t* path);
+SKC_API bool skc_path_is_finite(const skc_path_t* path);
+SKC_API bool skc_path_is_volatile(const skc_path_t* path);
+SKC_API void skc_path_set_is_volatile(skc_path_t* path, bool is_volatile);
+SKC_API skc_path_t* skc_path_make_is_volatile(const skc_path_t* path, bool is_volatile);
+SKC_API int32_t skc_path_get_fill_type(const skc_path_t* path);
+SKC_API void skc_path_set_fill_type(skc_path_t* path, int32_t fill_type);
+SKC_API bool skc_path_is_inverse_fill_type(const skc_path_t* path);
+SKC_API void skc_path_toggle_inverse_fill_type(skc_path_t* path);
+SKC_API void skc_path_update_bounds_cache(const skc_path_t* path);
 SKC_API bool skc_path_equal(const skc_path_t* a, const skc_path_t* b);
+SKC_API void skc_path_swap(skc_path_t* a, skc_path_t* b);
 SKC_API skc_path_t* skc_path_make_rect(float x, float y, float width, float height);
 SKC_API skc_path_t* skc_path_make_oval(float x, float y, float width, float height);
 SKC_API skc_path_t* skc_path_make_circle(float cx, float cy, float radius);
 SKC_API skc_path_t* skc_path_make_line(float x0, float y0, float x1, float y1);
+SKC_API void skc_path_move_to(skc_path_t* path, float x, float y);
+SKC_API void skc_path_line_to(skc_path_t* path, float x, float y);
+SKC_API void skc_path_quad_to(skc_path_t* path, float x1, float y1, float x2, float y2);
+SKC_API void skc_path_conic_to(
+        skc_path_t* path, float x1, float y1, float x2, float y2, float weight);
+SKC_API void skc_path_cubic_to(
+        skc_path_t* path, float x1, float y1, float x2, float y2, float x3, float y3);
+SKC_API void skc_path_rmove_to(skc_path_t* path, float dx, float dy);
+SKC_API void skc_path_rline_to(skc_path_t* path, float dx, float dy);
+SKC_API void skc_path_rquad_to(skc_path_t* path, float dx1, float dy1, float dx2, float dy2);
+SKC_API void skc_path_rconic_to(
+        skc_path_t* path, float dx1, float dy1, float dx2, float dy2, float weight);
+SKC_API void skc_path_rcubic_to(
+        skc_path_t* path, float dx1, float dy1, float dx2, float dy2, float dx3, float dy3);
+SKC_API void skc_path_close(skc_path_t* path);
+SKC_API void skc_path_add_rect(skc_path_t* path, float x, float y, float width, float height);
+SKC_API void skc_path_add_oval(skc_path_t* path, float x, float y, float width, float height);
+SKC_API void skc_path_add_circle(skc_path_t* path, float cx, float cy, float radius);
+SKC_API void skc_path_add_arc(skc_path_t* path,
+                              float x,
+                              float y,
+                              float width,
+                              float height,
+                              float start_degrees,
+                              float sweep_degrees);
+SKC_API void skc_path_add_rrect(skc_path_t* path, const skc_rrect_t* rrect, int32_t direction);
+SKC_API void skc_path_add_polygon(skc_path_t* path,
+                                  const skc_point_t* points,
+                                  int32_t point_count,
+                                  bool close);
+SKC_API void skc_path_add_path(skc_path_t* path, const skc_path_t* src, int32_t add_mode);
+SKC_API void skc_path_add_path_offset(
+        skc_path_t* path, const skc_path_t* src, float dx, float dy, int32_t add_mode);
+SKC_API void skc_path_add_path_matrix(skc_path_t* path,
+                                      const skc_path_t* src,
+                                      const skc_matrix_t* matrix,
+                                      int32_t add_mode);
+SKC_API skc_path_t* skc_path_make_reversed(const skc_path_t* path);
+SKC_API int32_t skc_path_count_points(const skc_path_t* path);
+SKC_API int32_t skc_path_count_verbs(const skc_path_t* path);
+SKC_API skc_rect_t skc_path_get_bounds(const skc_path_t* path);
+SKC_API bool skc_path_is_last_contour_closed(const skc_path_t* path);
+SKC_API size_t skc_path_get_points(const skc_path_t* path,
+                                   skc_point_t* out_points,
+                                   size_t max_points);
+SKC_API size_t skc_path_get_verbs(const skc_path_t* path, uint8_t* out_verbs, size_t max_verbs);
+SKC_API bool skc_path_contains(const skc_path_t* path, float x, float y);
+SKC_API bool skc_path_is_interpolatable(const skc_path_t* a, const skc_path_t* b);
+SKC_API bool skc_path_interpolate(const skc_path_t* a,
+                                  const skc_path_t* b,
+                                  float weight,
+                                  skc_path_t* out);
+SKC_API void skc_path_offset(skc_path_t* path, float dx, float dy);
+SKC_API void skc_path_transform(skc_path_t* path, const skc_matrix_t* matrix);
+SKC_API skc_path_t* skc_path_make_interpolate(const skc_path_t* a, const skc_path_t* b, float weight);
+SKC_API bool skc_path_make_offset(const skc_path_t* src, float dx, float dy, skc_path_t* out);
+SKC_API bool skc_path_make_transform(const skc_path_t* src, const skc_matrix_t* matrix, skc_path_t* out);
+SKC_API bool skc_path_compute_finite_bounds(const skc_path_t* path, skc_rect_t* out_bounds);
+SKC_API skc_rect_t skc_path_compute_tight_bounds(const skc_path_t* path);
+SKC_API bool skc_path_conservatively_contains_rect(const skc_path_t* path, const skc_rect_t* rect);
+SKC_API bool skc_path_is_rect(const skc_path_t* path, skc_rect_t* out_rect);
+SKC_API bool skc_path_is_oval(const skc_path_t* path, skc_rect_t* out_bounds);
+SKC_API bool skc_path_is_rrect(const skc_path_t* path, skc_rrect_t* out_rrect);
+SKC_API bool skc_path_is_line(const skc_path_t* path, skc_point_t out_line2[2]);
+SKC_API bool skc_path_is_convex(const skc_path_t* path);
+SKC_API uint32_t skc_path_get_generation_id(const skc_path_t* path);
 
 /* include/core/SkPathBuilder.h */
 SKC_API skc_path_builder_t* skc_path_builder_create(void);
@@ -821,8 +1573,23 @@ SKC_API void skc_path_builder_move_to(skc_path_builder_t* builder, float x, floa
 SKC_API void skc_path_builder_line_to(skc_path_builder_t* builder, float x, float y);
 SKC_API void skc_path_builder_quad_to(
         skc_path_builder_t* builder, float x1, float y1, float x2, float y2);
+SKC_API void skc_path_builder_conic_to(
+        skc_path_builder_t* builder, float x1, float y1, float x2, float y2, float weight);
 SKC_API void skc_path_builder_cubic_to(
         skc_path_builder_t* builder, float x1, float y1, float x2, float y2, float x3, float y3);
+SKC_API void skc_path_builder_rmove_to(skc_path_builder_t* builder, float dx, float dy);
+SKC_API void skc_path_builder_rline_to(skc_path_builder_t* builder, float dx, float dy);
+SKC_API void skc_path_builder_rquad_to(
+        skc_path_builder_t* builder, float dx1, float dy1, float dx2, float dy2);
+SKC_API void skc_path_builder_rconic_to(
+        skc_path_builder_t* builder, float dx1, float dy1, float dx2, float dy2, float weight);
+SKC_API void skc_path_builder_rcubic_to(skc_path_builder_t* builder,
+                                        float dx1,
+                                        float dy1,
+                                        float dx2,
+                                        float dy2,
+                                        float dx3,
+                                        float dy3);
 SKC_API void skc_path_builder_close(skc_path_builder_t* builder);
 SKC_API void skc_path_builder_add_rect(
         skc_path_builder_t* builder, float x, float y, float width, float height);
@@ -832,8 +1599,44 @@ SKC_API void skc_path_builder_add_circle(skc_path_builder_t* builder,
                                          float cx,
                                          float cy,
                                          float radius);
+SKC_API void skc_path_builder_add_arc(skc_path_builder_t* builder,
+                                      float x,
+                                      float y,
+                                      float width,
+                                      float height,
+                                      float start_degrees,
+                                      float sweep_degrees);
+SKC_API void skc_path_builder_add_rrect(skc_path_builder_t* builder,
+                                        const skc_rrect_t* rrect,
+                                        int32_t direction);
+SKC_API void skc_path_builder_add_polygon(skc_path_builder_t* builder,
+                                          const skc_point_t* points,
+                                          int32_t point_count,
+                                          bool close);
+SKC_API void skc_path_builder_add_path(skc_path_builder_t* builder,
+                                       const skc_path_t* path,
+                                       int32_t add_mode);
+SKC_API void skc_path_builder_add_path_offset(skc_path_builder_t* builder,
+                                              const skc_path_t* path,
+                                              float dx,
+                                              float dy,
+                                              int32_t add_mode);
+SKC_API void skc_path_builder_add_path_matrix(skc_path_builder_t* builder,
+                                              const skc_path_t* path,
+                                              const skc_matrix_t* matrix,
+                                              int32_t add_mode);
+SKC_API void skc_path_builder_add_raw(skc_path_builder_t* builder, const skc_path_raw_t* raw);
+SKC_API bool skc_path_builder_compute_finite_bounds(const skc_path_builder_t* builder,
+                                                    skc_rect_t* out_bounds);
+SKC_API bool skc_path_builder_compute_tight_bounds(const skc_path_builder_t* builder,
+                                                   skc_rect_t* out_bounds);
+SKC_API void skc_path_builder_offset(skc_path_builder_t* builder, float dx, float dy);
+SKC_API void skc_path_builder_transform(skc_path_builder_t* builder, const skc_matrix_t* matrix);
 SKC_API skc_path_t* skc_path_builder_snapshot(const skc_path_builder_t* builder);
 SKC_API skc_path_t* skc_path_builder_detach(skc_path_builder_t* builder);
+
+SKC_API bool skc_path_from_svg(const char* svg, skc_path_t* out_path);
+SKC_API skc_string_t* skc_path_to_svg(const skc_path_t* path);
 
 /* include/core/SkSurface.h */
 SKC_API skc_surface_t* skc_surface_make_null(int32_t width, int32_t height);
@@ -852,10 +1655,63 @@ SKC_API skc_surface_t* skc_surface_ref(const skc_surface_t* surface);
 SKC_API void skc_surface_unref(skc_surface_t* surface);
 SKC_API int32_t skc_surface_width(const skc_surface_t* surface);
 SKC_API int32_t skc_surface_height(const skc_surface_t* surface);
+SKC_API uint32_t skc_surface_generation_id(skc_surface_t* surface);
+SKC_API void skc_surface_notify_content_will_change(skc_surface_t* surface, int32_t mode);
+SKC_API bool skc_surface_get_image_info(const skc_surface_t* surface, skc_image_info_t* out_info);
+SKC_API bool skc_surface_get_props(const skc_surface_t* surface, skc_surface_props_t* out_props);
+SKC_API bool skc_surface_peek_pixels(const skc_surface_t* surface,
+                                     skc_image_info_t* out_info,
+                                     const void** out_pixels,
+                                     size_t* out_row_bytes);
+SKC_API skc_surface_t* skc_surface_make_surface(const skc_surface_t* surface,
+                                                const skc_image_info_t* image_info);
 SKC_API skc_canvas_t* skc_surface_get_canvas(const skc_surface_t* surface);
 SKC_API skc_image_t* skc_surface_make_image_snapshot(const skc_surface_t* surface);
 SKC_API skc_image_t* skc_surface_make_image_snapshot_bounds(const skc_surface_t* surface,
                                                             const skc_irect_t* bounds);
+SKC_API bool skc_surface_write_pixels(skc_surface_t* surface,
+                                      const skc_image_info_t* src_info,
+                                      const void* src_pixels,
+                                      size_t src_row_bytes,
+                                      int32_t dst_x,
+                                      int32_t dst_y);
+SKC_API void skc_surface_async_rescale_and_read_pixels(const skc_surface_t* surface,
+                                                       const skc_image_info_t* dst_info,
+                                                       const skc_irect_t* src_rect,
+                                                       int32_t rescale_gamma,
+                                                       int32_t rescale_mode,
+                                                       skc_async_read_result_proc callback,
+                                                       void* user_context);
+SKC_API void skc_surface_async_rescale_and_read_pixels_yuv420(
+        const skc_surface_t* surface,
+        int32_t yuv_color_space,
+        const skc_color_space_t* dst_color_space,
+        const skc_irect_t* src_rect,
+        skc_ipoint_t dst_size,
+        int32_t rescale_gamma,
+        int32_t rescale_mode,
+        skc_async_read_result_proc callback,
+        void* user_context);
+SKC_API void skc_surface_async_rescale_and_read_pixels_yuva420(
+        const skc_surface_t* surface,
+        int32_t yuv_color_space,
+        const skc_color_space_t* dst_color_space,
+        const skc_irect_t* src_rect,
+        skc_ipoint_t dst_size,
+        int32_t rescale_gamma,
+        int32_t rescale_mode,
+        skc_async_read_result_proc callback,
+        void* user_context);
+SKC_API void skc_surface_async_rescale_and_read_pixels_yuva420(
+        const skc_surface_t* surface,
+        int32_t yuv_color_space,
+        const skc_color_space_t* dst_color_space,
+        const skc_irect_t* src_rect,
+        skc_ipoint_t dst_size,
+        int32_t rescale_gamma,
+        int32_t rescale_mode,
+        skc_async_read_result_proc callback,
+        void* user_context);
 
 /* include/core/SkCPUContext.h and include/core/SkCPURecorder.h */
 SKC_API skc_cpu_context_t* skc_cpu_context_make_default(void);
@@ -870,28 +1726,134 @@ SKC_API skc_surface_t* skc_cpu_recorder_make_bitmap_surface(skc_cpu_recorder_t* 
 /* include/core/SkCanvas.h */
 SKC_API void skc_canvas_destroy(skc_canvas_t* canvas);
 SKC_API skc_canvas_t* skc_canvas_make_null(void);
+SKC_API skc_image_info_t skc_canvas_get_image_info(const skc_canvas_t* canvas);
+SKC_API int32_t skc_canvas_get_save_count(const skc_canvas_t* canvas);
 SKC_API skc_data_t* skc_canvas_detach_data(skc_canvas_t* canvas);
 SKC_API int32_t skc_canvas_save(skc_canvas_t* canvas);
+SKC_API int32_t skc_canvas_save_layer(skc_canvas_t* canvas, const skc_save_layer_rec_t* rec);
+SKC_API int32_t skc_canvas_save_layer_alphaf(skc_canvas_t* canvas,
+                                             const skc_rect_t* bounds,
+                                             float alpha);
 SKC_API void skc_canvas_restore(skc_canvas_t* canvas);
 SKC_API void skc_canvas_restore_to_count(skc_canvas_t* canvas, int32_t save_count);
 SKC_API void skc_canvas_clear(skc_canvas_t* canvas, skc_color_t color);
+SKC_API void skc_canvas_draw_color(skc_canvas_t* canvas, skc_color_t color, int32_t blend_mode);
+SKC_API void skc_canvas_draw_color4f(skc_canvas_t* canvas, const skc_color4f_t* color, int32_t blend_mode);
 SKC_API void skc_canvas_translate(skc_canvas_t* canvas, float dx, float dy);
 SKC_API void skc_canvas_scale(skc_canvas_t* canvas, float sx, float sy);
+SKC_API void skc_canvas_skew(skc_canvas_t* canvas, float sx, float sy);
 SKC_API void skc_canvas_rotate(skc_canvas_t* canvas, float degrees);
 SKC_API void skc_canvas_concat_matrix(skc_canvas_t* canvas, const skc_matrix_t* matrix);
+SKC_API void skc_canvas_concat_m44(skc_canvas_t* canvas, const skc_m44_t* m44);
 SKC_API void skc_canvas_set_matrix(skc_canvas_t* canvas, const skc_matrix_t* matrix);
+SKC_API void skc_canvas_set_m44(skc_canvas_t* canvas, const skc_m44_t* m44);
 SKC_API void skc_canvas_reset_matrix(skc_canvas_t* canvas);
 SKC_API skc_matrix_t skc_canvas_get_total_matrix(const skc_canvas_t* canvas);
+SKC_API void skc_canvas_get_local_to_device(const skc_canvas_t* canvas, skc_m44_t* out_m44);
 SKC_API void skc_canvas_clip_rect(skc_canvas_t* canvas,
                                   const skc_rect_t* rect,
                                   int32_t clip_op,
                                   bool do_anti_alias);
+SKC_API void skc_canvas_clip_rrect(skc_canvas_t* canvas,
+                                   const skc_rrect_t* rrect,
+                                   int32_t clip_op,
+                                   bool do_anti_alias);
+SKC_API void skc_canvas_clip_path(skc_canvas_t* canvas,
+                                  const skc_path_t* path,
+                                  int32_t clip_op,
+                                  bool do_anti_alias);
+SKC_API void skc_canvas_clip_shader(skc_canvas_t* canvas, skc_shader_t* shader, int32_t clip_op);
+SKC_API void skc_canvas_clip_region(skc_canvas_t* canvas,
+                                    const skc_region_t* region,
+                                    int32_t clip_op);
+SKC_API bool skc_canvas_quick_reject_rect(const skc_canvas_t* canvas, const skc_rect_t* rect);
+SKC_API bool skc_canvas_quick_reject_path(const skc_canvas_t* canvas, const skc_path_t* path);
+SKC_API void skc_canvas_get_local_clip_bounds(const skc_canvas_t* canvas, skc_rect_t* out_bounds);
+SKC_API void skc_canvas_get_device_clip_bounds(const skc_canvas_t* canvas, skc_irect_t* out_bounds);
+SKC_API void* skc_canvas_access_top_layer_pixels(skc_canvas_t* canvas,
+                                                 skc_image_info_t* out_info,
+                                                 size_t* out_row_bytes,
+                                                 skc_ipoint_t* out_origin);
+SKC_API void skc_canvas_android_framework_set_device_clip_restriction(skc_canvas_t* canvas,
+                                                                      const skc_irect_t* rect);
+/* include/android/SkAndroidFrameworkUtils.h */
+SKC_API bool skc_android_framework_clip_with_stencil(skc_canvas_t* canvas);
+SKC_API void skc_android_framework_safety_net_log(const char* message);
+SKC_API skc_surface_t* skc_android_framework_get_surface_from_canvas(skc_canvas_t* canvas);
+SKC_API int32_t skc_android_framework_save_behind(skc_canvas_t* canvas, const skc_rect_t* subset);
+SKC_API void skc_android_framework_reset_clip(skc_canvas_t* canvas);
+SKC_API skc_canvas_t* skc_android_framework_get_base_wrapped_canvas(skc_canvas_t* canvas);
+SKC_API bool skc_android_framework_shader_as_linear_gradient(
+        const skc_shader_t* shader,
+        skc_android_linear_gradient_info_t* info);
+SKC_API void skc_canvas_android_top_layer_bounds(const skc_canvas_t* canvas, skc_irect_t* out_bounds);
+SKC_API bool skc_canvas_android_top_layer_backend_render_target(
+        const skc_canvas_t* canvas,
+        skc_gr_backend_render_target_t* out_render_target);
+SKC_API void skc_canvas_discard(skc_canvas_t* canvas);
+SKC_API void skc_canvas_draw_paint(skc_canvas_t* canvas, const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_behind(skc_canvas_t* canvas, const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_point(skc_canvas_t* canvas, float x, float y, const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_points(skc_canvas_t* canvas,
+                                    int32_t mode,
+                                    size_t count,
+                                    const skc_point_t* pts,
+                                    const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_line(skc_canvas_t* canvas,
+                                  float x0,
+                                  float y0,
+                                  float x1,
+                                  float y1,
+                                  const skc_paint_t* paint);
 SKC_API void skc_canvas_draw_rect(skc_canvas_t* canvas,
                                   const skc_rect_t* rect,
                                   const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_irect(skc_canvas_t* canvas,
+                                   const skc_irect_t* rect,
+                                   const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_region(skc_canvas_t* canvas,
+                                    const skc_region_t* region,
+                                    const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_oval(skc_canvas_t* canvas,
+                                  const skc_rect_t* oval,
+                                  const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_circle(skc_canvas_t* canvas,
+                                    float cx,
+                                    float cy,
+                                    float radius,
+                                    const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_arc(skc_canvas_t* canvas,
+                                 const skc_rect_t* oval,
+                                 float start_angle,
+                                 float sweep_angle,
+                                 bool use_center,
+                                 const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_arc_struct(skc_canvas_t* canvas,
+                                        const skc_arc_t* arc,
+                                        const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_round_rect(skc_canvas_t* canvas,
+                                        const skc_rect_t* rect,
+                                        float rx,
+                                        float ry,
+                                        const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_rrect(skc_canvas_t* canvas,
+                                   const skc_rrect_t* rrect,
+                                   const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_drrect(skc_canvas_t* canvas,
+                                    const skc_rrect_t* outer,
+                                    const skc_rrect_t* inner,
+                                    const skc_paint_t* paint);
 SKC_API void skc_canvas_draw_path(skc_canvas_t* canvas,
                                   const skc_path_t* path,
                                   const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_shadow(skc_canvas_t* canvas,
+                                    const skc_path_t* path,
+                                    const skc_point3_t* z_plane_params,
+                                    const skc_point3_t* light_pos,
+                                    float light_radius,
+                                    skc_color_t ambient_color,
+                                    skc_color_t spot_color,
+                                    uint32_t flags);
 SKC_API void skc_canvas_draw_image(skc_canvas_t* canvas,
                                    const skc_image_t* image,
                                    float left,
@@ -902,6 +1864,121 @@ SKC_API void skc_canvas_draw_image_rect(skc_canvas_t* canvas,
                                         const skc_rect_t* src,
                                         const skc_rect_t* dst,
                                         const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_image_rect_opts(skc_canvas_t* canvas,
+                                             const skc_image_t* image,
+                                             const skc_rect_t* src,
+                                             const skc_rect_t* dst,
+                                             const skc_sampling_options_t* sampling,
+                                             const skc_paint_t* paint,
+                                             int32_t constraint);
+SKC_API void skc_canvas_draw_image_nine(skc_canvas_t* canvas,
+                                        const skc_image_t* image,
+                                        const skc_irect_t* center,
+                                        const skc_rect_t* dst,
+                                        int32_t filter,
+                                        const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_image_lattice(skc_canvas_t* canvas,
+                                           const skc_image_t* image,
+                                           const skc_lattice_t* lattice,
+                                           const skc_rect_t* dst,
+                                           int32_t filter,
+                                           const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_atlas(skc_canvas_t* canvas,
+                                   const skc_image_t* atlas,
+                                   const skc_rsxform_t* xform,
+                                   const skc_rect_t* tex,
+                                   const skc_color_t* colors,
+                                   int32_t count,
+                                   int32_t mode,
+                                   const skc_sampling_options_t* sampling,
+                                   const skc_rect_t* cull_rect,
+                                   const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_vertices(skc_canvas_t* canvas,
+                                      const skc_vertices_t* vertices,
+                                      int32_t mode,
+                                      const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_mesh(skc_canvas_t* canvas,
+                                  const skc_mesh_t* mesh,
+                                  skc_blender_t* blender,
+                                  const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_patch(skc_canvas_t* canvas,
+                                   const skc_point_t cubics[12],
+                                   const skc_color_t colors[4],
+                                   const skc_point_t tex_coords[4],
+                                   int32_t mode,
+                                   const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_simple_text(skc_canvas_t* canvas,
+                                         const void* text,
+                                         size_t byte_length,
+                                         int32_t encoding,
+                                         float x,
+                                         float y,
+                                         const skc_font_t* font,
+                                         const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_string(skc_canvas_t* canvas,
+                                    const char* str,
+                                    float x,
+                                    float y,
+                                    const skc_font_t* font,
+                                    const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_glyphs(skc_canvas_t* canvas,
+                                    int32_t count,
+                                    const uint16_t* glyphs,
+                                    const skc_point_t* positions,
+                                    skc_point_t origin,
+                                    const skc_font_t* font,
+                                    const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_glyphs_with_clusters(skc_canvas_t* canvas,
+                                                  int32_t count,
+                                                  const uint16_t* glyphs,
+                                                  const skc_point_t* positions,
+                                                  const uint32_t* clusters,
+                                                  int32_t text_byte_count,
+                                                  const char* utf8text,
+                                                  skc_point_t origin,
+                                                  const skc_font_t* font,
+                                                  const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_glyphs_rsxform(skc_canvas_t* canvas,
+                                            int32_t count,
+                                            const uint16_t* glyphs,
+                                            const skc_rsxform_t* xform,
+                                            skc_point_t origin,
+                                            const skc_font_t* font,
+                                            const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_text_blob(skc_canvas_t* canvas,
+                                       const skc_text_blob_t* blob,
+                                       float x,
+                                       float y,
+                                       const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_slug(skc_canvas_t* canvas,
+                                  const skc_slug_t* slug,
+                                  const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_drawable(skc_canvas_t* canvas,
+                                      skc_drawable_t* drawable,
+                                      const skc_matrix_t* matrix);
+SKC_API void skc_canvas_draw_picture(skc_canvas_t* canvas,
+                                     const skc_picture_t* picture,
+                                     const skc_matrix_t* matrix,
+                                     const skc_paint_t* paint);
+SKC_API void skc_canvas_draw_annotation(skc_canvas_t* canvas,
+                                        const skc_rect_t* rect,
+                                        const char* key,
+                                        skc_data_t* value);
+SKC_API void skc_canvas_annotate_rect_with_url(skc_canvas_t* canvas,
+                                               const skc_rect_t* rect,
+                                               skc_data_t* value);
+SKC_API void skc_canvas_annotate_named_destination(skc_canvas_t* canvas,
+                                                   const skc_point_t* point,
+                                                   skc_data_t* value);
+SKC_API void skc_canvas_annotate_link_to_destination(skc_canvas_t* canvas,
+                                                     const skc_rect_t* rect,
+                                                     skc_data_t* value);
+SKC_API void skc_canvas_experimental_draw_edge_aa_quad(skc_canvas_t* canvas,
+                                                       const skc_rect_t* rect,
+                                                       const skc_point_t clip[4],
+                                                       int32_t aa_flags,
+                                                       const skc_color4f_t* color,
+                                                       int32_t mode);
 SKC_API void skc_canvas_draw_edge_aa_image_set(skc_canvas_t* canvas,
                                                const skc_canvas_image_set_entry_t* entries,
                                                int32_t count,
@@ -990,12 +2067,101 @@ SKC_API skc_image_t* skc_image_ref(const skc_image_t* image);
 SKC_API void skc_image_unref(skc_image_t* image);
 SKC_API int32_t skc_image_width(const skc_image_t* image);
 SKC_API int32_t skc_image_height(const skc_image_t* image);
+SKC_API bool skc_image_get_image_info(const skc_image_t* image, skc_image_info_t* out_info);
+SKC_API skc_ipoint_t skc_image_dimensions(const skc_image_t* image);
+SKC_API skc_irect_t skc_image_bounds(const skc_image_t* image);
+SKC_API uint32_t skc_image_unique_id(const skc_image_t* image);
+SKC_API bool skc_image_is_alpha_only(const skc_image_t* image);
+SKC_API bool skc_image_is_opaque(const skc_image_t* image);
+SKC_API bool skc_image_is_texture_backed(const skc_image_t* image);
+SKC_API bool skc_image_is_lazy_generated(const skc_image_t* image);
+SKC_API bool skc_image_has_mipmaps(const skc_image_t* image);
+SKC_API int32_t skc_image_alpha_type(const skc_image_t* image);
+SKC_API int32_t skc_image_color_type(const skc_image_t* image);
+SKC_API bool skc_image_is_valid(const skc_image_t* image);
+SKC_API bool skc_image_peek_pixels(const skc_image_t* image,
+                                   skc_image_info_t* out_info,
+                                   const void** out_pixels,
+                                   size_t* out_row_bytes);
+SKC_API skc_color_space_t* skc_image_ref_color_space(const skc_image_t* image);
 SKC_API bool skc_image_read_pixels(const skc_image_t* image,
                                    const skc_image_info_t* dst_info,
                                    void* dst_pixels,
                                    size_t dst_row_bytes,
                                    int32_t src_x,
                                    int32_t src_y);
+SKC_API skc_shader_t* skc_image_make_shader(const skc_image_t* image,
+                                            int32_t tile_mode_x,
+                                            int32_t tile_mode_y,
+                                            const skc_sampling_options_t* sampling,
+                                            const skc_matrix_t* local_matrix);
+SKC_API skc_shader_t* skc_image_make_raw_shader(const skc_image_t* image,
+                                                int32_t tile_mode_x,
+                                                int32_t tile_mode_y,
+                                                const skc_sampling_options_t* sampling,
+                                                const skc_matrix_t* local_matrix);
+SKC_API bool skc_image_scale_pixels(const skc_image_t* image,
+                                    const skc_image_info_t* dst_info,
+                                    void* dst_pixels,
+                                    size_t dst_row_bytes,
+                                    const skc_sampling_options_t* sampling,
+                                    int32_t caching_hint);
+SKC_API void skc_image_async_rescale_and_read_pixels(const skc_image_t* image,
+                                                     const skc_image_info_t* dst_info,
+                                                     const skc_irect_t* src_rect,
+                                                     int32_t rescale_gamma,
+                                                     int32_t rescale_mode,
+                                                     skc_async_read_result_proc callback,
+                                                     void* user_context);
+SKC_API void skc_image_async_rescale_and_read_pixels_yuv420(
+        const skc_image_t* image,
+        int32_t yuv_color_space,
+        const skc_color_space_t* dst_color_space,
+        const skc_irect_t* src_rect,
+        skc_ipoint_t dst_size,
+        int32_t rescale_gamma,
+        int32_t rescale_mode,
+        skc_async_read_result_proc callback,
+        void* user_context);
+SKC_API void skc_image_async_rescale_and_read_pixels_yuva420(
+        const skc_image_t* image,
+        int32_t yuv_color_space,
+        const skc_color_space_t* dst_color_space,
+        const skc_irect_t* src_rect,
+        skc_ipoint_t dst_size,
+        int32_t rescale_gamma,
+        int32_t rescale_mode,
+        skc_async_read_result_proc callback,
+        void* user_context);
+SKC_API void skc_image_async_rescale_and_read_pixels_yuva420(
+        const skc_image_t* image,
+        int32_t yuv_color_space,
+        const skc_color_space_t* dst_color_space,
+        const skc_irect_t* src_rect,
+        skc_ipoint_t dst_size,
+        int32_t rescale_gamma,
+        int32_t rescale_mode,
+        skc_async_read_result_proc callback,
+        void* user_context);
+SKC_API int32_t skc_async_read_result_count(const skc_async_read_result_t* result);
+SKC_API const void* skc_async_read_result_data(const skc_async_read_result_t* result,
+                                               int32_t plane_index);
+SKC_API size_t skc_async_read_result_row_bytes(const skc_async_read_result_t* result,
+                                               int32_t plane_index);
+SKC_API skc_data_t* skc_image_ref_encoded_data(const skc_image_t* image);
+SKC_API skc_image_t* skc_image_make_subset(const skc_image_t* image, const skc_irect_t* subset);
+SKC_API skc_image_t* skc_image_make_temporary_image(const skc_image_t* image);
+SKC_API skc_image_t* skc_image_reinterpret_color_space(const skc_image_t* image,
+                                                       const skc_color_space_t* color_space);
+SKC_API skc_image_t* skc_image_make_color_space(const skc_image_t* image,
+                                                const skc_color_space_t* color_space);
+SKC_API skc_image_t* skc_image_make_color_type_and_color_space(const skc_image_t* image,
+                                                               int32_t color_type,
+                                                               const skc_color_space_t* color_space);
+SKC_API skc_image_t* skc_image_with_default_mipmaps(const skc_image_t* image);
+SKC_API skc_image_t* skc_image_make_scaled(const skc_image_t* image,
+                                           const skc_image_info_t* info,
+                                           const skc_sampling_options_t* sampling);
 SKC_API skc_image_generator_t* skc_image_generator_make_from_encoded(const skc_data_t* encoded_data,
                                                                      bool has_alpha_type,
                                                                      int32_t alpha_type);
@@ -1222,6 +2388,11 @@ SKC_API void skc_region_destroy(skc_region_t* region);
 SKC_API bool skc_region_set_empty(skc_region_t* region);
 SKC_API bool skc_region_set_rect(skc_region_t* region, const skc_irect_t* rect);
 SKC_API bool skc_region_set_region(skc_region_t* region, const skc_region_t* src);
+SKC_API bool skc_region_set_rects(skc_region_t* region, const skc_irect_t* rects, int32_t count);
+SKC_API bool skc_region_set_path(skc_region_t* region,
+                                 const skc_path_t* path,
+                                 const skc_region_t* clip);
+SKC_API bool skc_region_get_boundary_path(const skc_region_t* region, skc_path_t* out_path);
 SKC_API bool skc_region_is_empty(const skc_region_t* region);
 SKC_API bool skc_region_is_rect(const skc_region_t* region);
 SKC_API bool skc_region_is_complex(const skc_region_t* region);
@@ -1288,9 +2459,49 @@ SKC_API skc_point_t* skc_vertices_builder_tex_coords(skc_vertices_builder_t* bui
 SKC_API skc_color_t* skc_vertices_builder_colors(skc_vertices_builder_t* builder);
 SKC_API skc_vertices_t* skc_vertices_builder_detach(skc_vertices_builder_t* builder);
 
+typedef struct skc_mesh_attribute_t {
+    int32_t type;
+    size_t offset;
+    const char* name;
+} skc_mesh_attribute_t;
+
+typedef struct skc_mesh_varying_t {
+    int32_t type;
+    const char* name;
+} skc_mesh_varying_t;
+
 /* include/core/SkMesh.h */
 SKC_API skc_mesh_specification_t* skc_mesh_specification_ref(const skc_mesh_specification_t* spec);
 SKC_API void skc_mesh_specification_unref(skc_mesh_specification_t* spec);
+SKC_API skc_mesh_specification_t* skc_mesh_specification_make(
+        size_t attribute_count,
+        const skc_mesh_attribute_t* attributes,
+        size_t vertex_stride,
+        size_t varying_count,
+        const skc_mesh_varying_t* varyings,
+        const char* vertex_shader,
+        const char* fragment_shader,
+        skc_string_t* error_out);
+
+SKC_API skc_mesh_t* skc_mesh_make(
+        skc_mesh_specification_t* spec,
+        int32_t mode,
+        skc_mesh_vertex_buffer_t* vb,
+        size_t vertex_count,
+        size_t vertex_offset,
+        const skc_rect_t* bounds);
+
+SKC_API skc_mesh_t* skc_mesh_make_indexed(
+        skc_mesh_specification_t* spec,
+        int32_t mode,
+        skc_mesh_vertex_buffer_t* vb,
+        size_t vertex_count,
+        size_t vertex_offset,
+        skc_mesh_index_buffer_t* ib,
+        size_t index_count,
+        size_t index_offset,
+        const skc_rect_t* bounds);
+
 SKC_API skc_mesh_t* skc_mesh_create_empty(void);
 SKC_API void skc_mesh_destroy(skc_mesh_t* mesh);
 SKC_API bool skc_mesh_is_valid(const skc_mesh_t* mesh);
@@ -1303,6 +2514,17 @@ SKC_API skc_mesh_vertex_buffer_t* skc_mesh_copy_vertex_buffer(
         const skc_mesh_vertex_buffer_t* buffer);
 SKC_API void skc_mesh_vertex_buffer_destroy(skc_mesh_vertex_buffer_t* buffer);
 SKC_API size_t skc_mesh_vertex_buffer_size(const skc_mesh_vertex_buffer_t* buffer);
+
+SKC_API bool skc_mesh_index_buffer_update(skc_mesh_index_buffer_t* buffer,
+                                          skc_gr_direct_context_t* context,
+                                          const void* data,
+                                          size_t offset,
+                                          size_t size);
+SKC_API bool skc_mesh_vertex_buffer_update(skc_mesh_vertex_buffer_t* buffer,
+                                           skc_gr_direct_context_t* context,
+                                           const void* data,
+                                           size_t offset,
+                                           size_t size);
 
 /* include/core/SkDrawable.h */
 SKC_API skc_drawable_t* skc_drawable_deserialize(const void* data, size_t size);
@@ -1379,6 +2601,15 @@ SKC_API skc_text_blob_t* skc_text_blob_make_from_rsxform(const void* text,
                                                          int32_t encoding);
 SKC_API skc_text_blob_t* skc_text_blob_ref(const skc_text_blob_t* blob);
 SKC_API void skc_text_blob_unref(skc_text_blob_t* blob);
+
+/* include/private/chromium/Slug.h */
+SKC_API skc_slug_t* skc_slug_convert_blob(
+        skc_canvas_t* canvas, const skc_text_blob_t* blob, float x, float y, const skc_paint_t* paint);
+SKC_API skc_slug_t* skc_slug_ref(const skc_slug_t* slug);
+SKC_API void skc_slug_unref(skc_slug_t* slug);
+SKC_API skc_data_t* skc_slug_serialize(const skc_slug_t* slug);
+SKC_API skc_slug_t* skc_slug_deserialize(const void* data, size_t size);
+
 SKC_API uint32_t skc_text_blob_unique_id(const skc_text_blob_t* blob);
 SKC_API void skc_text_blob_get_bounds(const skc_text_blob_t* blob, skc_rect_t* out_bounds);
 SKC_API skc_text_blob_t* skc_text_blob_deserialize(const void* data, size_t size);

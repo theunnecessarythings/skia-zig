@@ -98,11 +98,45 @@ pub fn cgCreateDataProvider(data: *const Data) ?*anyopaque {
     return raw.skc_cg_create_data_provider(data.ptr);
 }
 
+pub const CodecFrameInfo = raw.skc_codec_frame_info_t;
+pub const PngChunkReaderReadProc = raw.skc_png_chunk_reader_read_proc;
+pub const FlattenableType = raw.skc_flattenable_type_t;
+pub const FontGlyphPathProc = raw.skc_font_glyph_path_proc;
+pub const FontVariationCoord = raw.skc_font_variation_coord_t;
+pub const FontVariationAxis = raw.skc_font_variation_axis_t;
+pub const FontArguments = raw.skc_font_arguments_t;
+
+pub const PngChunkReader = struct {
+    ptr: *raw.skc_png_chunk_reader_t,
+
+    pub fn init(proc: PngChunkReaderReadProc, user_context: ?*anyopaque) ?PngChunkReader {
+        const p = raw.skc_png_chunk_reader_create(proc, user_context) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn deinit(self: *PngChunkReader) void {
+        raw.skc_png_chunk_reader_destroy(self.ptr);
+        self.* = undefined;
+    }
+};
+
 pub const Codec = struct {
     ptr: *raw.skc_codec_t,
 
     pub fn makeFromData(data: *const Data, result: ?*i32) ?Codec {
         const p = raw.skc_codec_make_from_data(data.ptr, result) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeFromDataWithPngChunkReader(
+        data: *const Data,
+        result: ?*i32,
+        reader: *PngChunkReader,
+    ) ?Codec {
+        const p = raw.skc_codec_make_from_data_with_png_chunk_reader(
+            data.ptr,
+            result,
+            reader.ptr,
+        ) orelse return null;
         return .{ .ptr = p };
     }
 
@@ -190,8 +224,32 @@ pub const Codec = struct {
         const p = raw.skc_codec_decode_png_from_data(data.ptr, result) orelse return null;
         return .{ .ptr = p };
     }
+    pub fn decodePngFromDataWithChunkReader(
+        data: *const Data,
+        result: ?*i32,
+        reader: *PngChunkReader,
+    ) ?Codec {
+        const p = raw.skc_codec_decode_png_from_data_with_chunk_reader(
+            data.ptr,
+            result,
+            reader.ptr,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
     pub fn decodePngFromStreamData(data: *const Data, result: ?*i32) ?Codec {
         const p = raw.skc_codec_decode_png_from_stream_data(data.ptr, result) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn decodePngFromStreamDataWithChunkReader(
+        data: *const Data,
+        result: ?*i32,
+        reader: *PngChunkReader,
+    ) ?Codec {
+        const p = raw.skc_codec_decode_png_from_stream_data_with_chunk_reader(
+            data.ptr,
+            result,
+            reader.ptr,
+        ) orelse return null;
         return .{ .ptr = p };
     }
     pub fn decodePngRustFromStreamData(data: *const Data, result: ?*i32) ?Codec {
@@ -212,6 +270,22 @@ pub const Codec = struct {
         return raw.skc_codec_height(self.ptr);
     }
 
+    pub fn encodedFormat(self: *const Codec) i32 {
+        return raw.skc_codec_get_encoded_format(self.ptr);
+    }
+
+    pub fn origin(self: *const Codec) i32 {
+        return raw.skc_codec_get_origin(self.ptr);
+    }
+
+    pub fn frameCount(self: *Codec) i32 {
+        return raw.skc_codec_get_frame_count(self.ptr);
+    }
+
+    pub fn frameInfo(self: *const Codec, index: i32, out_info: *CodecFrameInfo) bool {
+        return raw.skc_codec_get_frame_info(self.ptr, index, out_info);
+    }
+
     pub fn deferredImage(self: *Codec, has_alpha_type: bool, alpha_type: i32) ?Image {
         const p = raw.skc_codec_deferred_image(self.ptr, has_alpha_type, alpha_type) orelse return null;
         return .{ .ptr = p };
@@ -227,18 +301,58 @@ pub const Codec = struct {
     }
 };
 
-pub fn codecIsIco(bytes: []const u8) bool { return raw.skc_codec_is_ico(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len); }
-pub fn codecIsWebp(bytes: []const u8) bool { return raw.skc_codec_is_webp(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len); }
-pub fn codecIsWbmp(bytes: []const u8) bool { return raw.skc_codec_is_wbmp(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len); }
-pub fn codecIsBmp(bytes: []const u8) bool { return raw.skc_codec_is_bmp(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len); }
-pub fn codecIsGif(bytes: []const u8) bool { return raw.skc_codec_is_gif(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len); }
-pub fn codecIsJpegxl(bytes: []const u8) bool { return raw.skc_codec_is_jpegxl(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len); }
-pub fn codecIsJpeg(bytes: []const u8) bool { return raw.skc_codec_is_jpeg(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len); }
-pub fn codecIsAvifLibavif(bytes: []const u8) bool { return raw.skc_codec_is_avif_libavif(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len); }
-pub fn codecIsAvifCrabby(bytes: []const u8) bool { return raw.skc_codec_is_avif_crabby(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len); }
-pub fn codecIsPng(bytes: []const u8) bool { return raw.skc_codec_is_png(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len); }
-pub fn codecIsPngRust(bytes: []const u8) bool { return raw.skc_codec_is_png_rust(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len); }
-pub fn codecIsRaw(bytes: []const u8) bool { return raw.skc_codec_is_raw(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len); }
+pub fn codecIsIco(bytes: []const u8) bool {
+    return raw.skc_codec_is_ico(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len);
+}
+pub fn codecIsWebp(bytes: []const u8) bool {
+    return raw.skc_codec_is_webp(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len);
+}
+pub fn codecIsWbmp(bytes: []const u8) bool {
+    return raw.skc_codec_is_wbmp(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len);
+}
+pub fn codecIsBmp(bytes: []const u8) bool {
+    return raw.skc_codec_is_bmp(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len);
+}
+pub fn codecIsGif(bytes: []const u8) bool {
+    return raw.skc_codec_is_gif(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len);
+}
+pub fn codecIsJpegxl(bytes: []const u8) bool {
+    return raw.skc_codec_is_jpegxl(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len);
+}
+pub fn codecIsJpeg(bytes: []const u8) bool {
+    return raw.skc_codec_is_jpeg(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len);
+}
+pub fn codecIsAvifLibavif(bytes: []const u8) bool {
+    return raw.skc_codec_is_avif_libavif(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len);
+}
+pub fn codecIsAvifCrabby(bytes: []const u8) bool {
+    return raw.skc_codec_is_avif_crabby(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len);
+}
+pub fn codecIsPng(bytes: []const u8) bool {
+    return raw.skc_codec_is_png(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len);
+}
+pub fn codecIsPngRust(bytes: []const u8) bool {
+    return raw.skc_codec_is_png_rust(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len);
+}
+pub fn codecIsRaw(bytes: []const u8) bool {
+    return raw.skc_codec_is_raw(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len);
+}
+
+pub fn encodedOriginSwapsWidthHeight(origin: i32) bool {
+    return raw.skc_encoded_origin_swaps_width_height(origin);
+}
+
+pub fn encodedOriginToMatrix(origin: i32, width: i32, height: i32) Matrix {
+    var out = Matrix.identity();
+    raw.skc_encoded_origin_to_matrix(origin, width, height, &out.value);
+    return out;
+}
+
+pub fn encodedOriginToMatrixInverse(origin: i32, width: i32, height: i32) Matrix {
+    var out = Matrix.identity();
+    raw.skc_encoded_origin_to_matrix_inverse(origin, width, height, &out.value);
+    return out;
+}
 
 pub fn pixmaputilsOrient(
     dst_info: *const ImageInfo,
@@ -271,9 +385,17 @@ pub const AndroidCodec = struct {
         const p = raw.skc_android_codec_make_from_data(data.ptr) orelse return null;
         return .{ .ptr = p };
     }
+    pub fn makeFromDataWithPngChunkReader(data: *const Data, reader: *PngChunkReader) ?AndroidCodec {
+        const p = raw.skc_android_codec_make_from_data_with_png_chunk_reader(data.ptr, reader.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
 
     pub fn makeFromStreamData(data: *const Data) ?AndroidCodec {
         const p = raw.skc_android_codec_make_from_stream_data(data.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeFromStreamDataWithPngChunkReader(data: *const Data, reader: *PngChunkReader) ?AndroidCodec {
+        const p = raw.skc_android_codec_make_from_stream_data_with_png_chunk_reader(data.ptr, reader.ptr) orelse return null;
         return .{ .ptr = p };
     }
 
@@ -288,6 +410,47 @@ pub const AndroidCodec = struct {
 
     pub fn encodedFormat(self: *const AndroidCodec) i32 {
         return raw.skc_android_codec_get_encoded_format(self.ptr);
+    }
+
+    pub fn computeOutputColorType(self: *AndroidCodec, requested_color_type: i32) i32 {
+        return raw.skc_android_codec_compute_output_color_type(self.ptr, requested_color_type);
+    }
+
+    pub fn computeOutputAlphaType(self: *AndroidCodec, requested_unpremul: bool) i32 {
+        return raw.skc_android_codec_compute_output_alpha_type(self.ptr, requested_unpremul);
+    }
+
+    pub fn computeOutputColorSpace(
+        self: *AndroidCodec,
+        output_color_type: i32,
+        preferred_color_space: ?*const ColorSpace,
+    ) ?ColorSpace {
+        const p = raw.skc_android_codec_compute_output_color_space(
+            self.ptr,
+            output_color_type,
+            if (preferred_color_space) |v| v.ptr else null,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn getSupportedSubset(self: *const AndroidCodec, in_out_subset: *IRect) bool {
+        return raw.skc_android_codec_get_supported_subset(self.ptr, &in_out_subset.value);
+    }
+
+    pub fn getSampledSubsetDimensions(
+        self: *const AndroidCodec,
+        sample_size: i32,
+        subset: ?*const IRect,
+        out_width: ?*i32,
+        out_height: ?*i32,
+    ) void {
+        raw.skc_android_codec_get_sampled_subset_dimensions(
+            self.ptr,
+            sample_size,
+            if (subset) |v| &v.value else null,
+            out_width,
+            out_height,
+        );
     }
 
     pub fn computeSampleSize(
@@ -321,6 +484,14 @@ pub const AnimatedImage = struct {
 
     pub fn makeFromAndroidCodec(codec: *AndroidCodec) ?AnimatedImage {
         const p = raw.skc_animated_image_make_from_android_codec(codec.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeFromData(data: *const Data) ?AnimatedImage {
+        const p = raw.skc_animated_image_make_from_data(data.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeFromStream(stream: *Stream) ?AnimatedImage {
+        const p = raw.skc_animated_image_make_from_stream(stream.ptr) orelse return null;
         return .{ .ptr = p };
     }
 
@@ -413,6 +584,7 @@ pub const WebpOptions = struct {
 
 pub const EncoderFrame = raw.skc_encoder_frame_t;
 pub const CanvasImageSetEntry = raw.skc_canvas_image_set_entry_t;
+pub const Lattice = raw.skc_lattice_t;
 
 pub const Encoder = struct {
     ptr: *raw.skc_encoder_t,
@@ -564,6 +736,7 @@ pub const Capabilities = struct {
 
 pub const PaintFilterProc = raw.skc_paint_filter_proc;
 pub const ImageRasterReleaseProc = raw.skc_image_raster_release_proc;
+pub const AsyncReadResultProc = raw.skc_async_read_result_proc;
 pub const ShaderCompileErrorProc = raw.skc_shader_compile_error_proc;
 pub const TraceDumpNumericProc = raw.skc_trace_dump_numeric_proc;
 pub const TraceDumpStringProc = raw.skc_trace_dump_string_proc;
@@ -780,6 +953,20 @@ pub fn yuvaPlaneSubsamplingFactors(plane_config: i32, subsampling: i32, plane_in
     return .{ .x = x, .y = y };
 }
 
+pub fn yuvaInfoGetYuvaLocations(
+    plane_config: i32,
+    plane_channel_flags: *const [4]u32,
+    out_plane_indices: *[4]i32,
+    out_channel_indices: *[4]i32,
+) void {
+    raw.skc_yuva_info_get_yuva_locations(
+        plane_config,
+        plane_channel_flags,
+        out_plane_indices,
+        out_channel_indices,
+    );
+}
+
 pub const YuvaInfo = struct {
     ptr: *raw.skc_yuva_info_t,
 
@@ -811,11 +998,21 @@ pub const YuvaInfo = struct {
         self.* = undefined;
     }
 
-    pub fn isValid(self: *const YuvaInfo) bool { return raw.skc_yuva_info_is_valid(self.ptr); }
-    pub fn width(self: *const YuvaInfo) i32 { return raw.skc_yuva_info_width(self.ptr); }
-    pub fn height(self: *const YuvaInfo) i32 { return raw.skc_yuva_info_height(self.ptr); }
-    pub fn numPlanes(self: *const YuvaInfo) i32 { return raw.skc_yuva_info_num_planes(self.ptr); }
-    pub fn hasAlpha(self: *const YuvaInfo) bool { return raw.skc_yuva_info_has_alpha(self.ptr); }
+    pub fn isValid(self: *const YuvaInfo) bool {
+        return raw.skc_yuva_info_is_valid(self.ptr);
+    }
+    pub fn width(self: *const YuvaInfo) i32 {
+        return raw.skc_yuva_info_width(self.ptr);
+    }
+    pub fn height(self: *const YuvaInfo) i32 {
+        return raw.skc_yuva_info_height(self.ptr);
+    }
+    pub fn numPlanes(self: *const YuvaInfo) i32 {
+        return raw.skc_yuva_info_num_planes(self.ptr);
+    }
+    pub fn hasAlpha(self: *const YuvaInfo) bool {
+        return raw.skc_yuva_info_has_alpha(self.ptr);
+    }
 
     pub fn planeDimensions(self: *const YuvaInfo, out_dims: *[4]raw.skc_ipoint_t) i32 {
         return raw.skc_yuva_info_plane_dimensions(self.ptr, out_dims);
@@ -823,6 +1020,16 @@ pub const YuvaInfo = struct {
 
     pub fn computeTotalBytes(self: *const YuvaInfo, row_bytes: *const [4]usize, out_plane_sizes: *[4]usize) usize {
         return raw.skc_yuva_info_compute_total_bytes(self.ptr, row_bytes, out_plane_sizes);
+    }
+
+    pub fn makeSubsampling(self: *const YuvaInfo, subsampling: i32) ?YuvaInfo {
+        const p = raw.skc_yuva_info_make_subsampling(self.ptr, subsampling) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn makeDimensions(self: *const YuvaInfo, width_value: i32, height_value: i32) ?YuvaInfo {
+        const p = raw.skc_yuva_info_make_dimensions(self.ptr, width_value, height_value) orelse return null;
+        return .{ .ptr = p };
     }
 };
 
@@ -866,10 +1073,18 @@ pub const YuvaPixmapInfo = struct {
         self.* = undefined;
     }
 
-    pub fn isValid(self: *const YuvaPixmapInfo) bool { return raw.skc_yuva_pixmap_info_is_valid(self.ptr); }
-    pub fn numPlanes(self: *const YuvaPixmapInfo) i32 { return raw.skc_yuva_pixmap_info_num_planes(self.ptr); }
-    pub fn dataType(self: *const YuvaPixmapInfo) i32 { return raw.skc_yuva_pixmap_info_data_type(self.ptr); }
-    pub fn rowBytes(self: *const YuvaPixmapInfo, plane: i32) usize { return raw.skc_yuva_pixmap_info_row_bytes(self.ptr, plane); }
+    pub fn isValid(self: *const YuvaPixmapInfo) bool {
+        return raw.skc_yuva_pixmap_info_is_valid(self.ptr);
+    }
+    pub fn numPlanes(self: *const YuvaPixmapInfo) i32 {
+        return raw.skc_yuva_pixmap_info_num_planes(self.ptr);
+    }
+    pub fn dataType(self: *const YuvaPixmapInfo) i32 {
+        return raw.skc_yuva_pixmap_info_data_type(self.ptr);
+    }
+    pub fn rowBytes(self: *const YuvaPixmapInfo, plane: i32) usize {
+        return raw.skc_yuva_pixmap_info_row_bytes(self.ptr, plane);
+    }
     pub fn isSupported(self: *const YuvaPixmapInfo, supported: *const YuvaSupportedDataTypes) bool {
         return raw.skc_yuva_pixmap_info_is_supported(self.ptr, supported.ptr);
     }
@@ -902,8 +1117,12 @@ pub const YuvaPixmaps = struct {
         self.* = undefined;
     }
 
-    pub fn isValid(self: *const YuvaPixmaps) bool { return raw.skc_yuva_pixmaps_is_valid(self.ptr); }
-    pub fn numPlanes(self: *const YuvaPixmaps) i32 { return raw.skc_yuva_pixmaps_num_planes(self.ptr); }
+    pub fn isValid(self: *const YuvaPixmaps) bool {
+        return raw.skc_yuva_pixmaps_is_valid(self.ptr);
+    }
+    pub fn numPlanes(self: *const YuvaPixmaps) i32 {
+        return raw.skc_yuva_pixmaps_num_planes(self.ptr);
+    }
 };
 
 pub const MeshSpecification = struct {
@@ -917,6 +1136,27 @@ pub const MeshSpecification = struct {
     pub fn deinit(self: *MeshSpecification) void {
         raw.skc_mesh_specification_unref(self.ptr);
         self.* = undefined;
+    }
+
+    pub fn make(
+        attributes: []const raw.skc_mesh_attribute_t,
+        vertex_stride: usize,
+        varyings: []const raw.skc_mesh_varying_t,
+        vertex_shader: [:0]const u8,
+        fragment_shader: [:0]const u8,
+        error_out: ?*String,
+    ) ?MeshSpecification {
+        const p = raw.skc_mesh_specification_make(
+            attributes.len,
+            if (attributes.len == 0) null else @ptrCast(attributes.ptr),
+            vertex_stride,
+            varyings.len,
+            if (varyings.len == 0) null else @ptrCast(varyings.ptr),
+            vertex_shader.ptr,
+            fragment_shader.ptr,
+            if (error_out) |v| v.ptr else null,
+        ) orelse return null;
+        return .{ .ptr = p };
     }
 };
 
@@ -1360,6 +1600,178 @@ pub fn pixmapComputeIsOpaque(info: *const ImageInfo, pixels: []const u8, row_byt
     );
 }
 
+pub fn pixmapAddr(info: *const ImageInfo, pixels: []const u8, row_bytes: usize, x: i32, y: i32) ?*const anyopaque {
+    return raw.skc_pixmap_addr(
+        &info.value,
+        if (pixels.len == 0) null else @ptrCast(pixels.ptr),
+        row_bytes,
+        x,
+        y,
+    );
+}
+
+pub fn pixmapWritableAddr(info: *const ImageInfo, pixels: []u8, row_bytes: usize, x: i32, y: i32) ?*anyopaque {
+    return raw.skc_pixmap_writable_addr(
+        &info.value,
+        if (pixels.len == 0) null else @ptrCast(pixels.ptr),
+        row_bytes,
+        x,
+        y,
+    );
+}
+
+pub fn pixmapAddr8(info: *const ImageInfo, pixels: []const u8, row_bytes: usize, x: i32, y: i32) ?[*]const u8 {
+    return raw.skc_pixmap_addr8(
+        &info.value,
+        if (pixels.len == 0) null else @ptrCast(pixels.ptr),
+        row_bytes,
+        x,
+        y,
+    );
+}
+
+pub fn pixmapAddr16(info: *const ImageInfo, pixels: []const u8, row_bytes: usize, x: i32, y: i32) ?[*]const u16 {
+    return raw.skc_pixmap_addr16(
+        &info.value,
+        if (pixels.len == 0) null else @ptrCast(pixels.ptr),
+        row_bytes,
+        x,
+        y,
+    );
+}
+
+pub fn pixmapAddr32(info: *const ImageInfo, pixels: []const u8, row_bytes: usize, x: i32, y: i32) ?[*]const u32 {
+    return raw.skc_pixmap_addr32(
+        &info.value,
+        if (pixels.len == 0) null else @ptrCast(pixels.ptr),
+        row_bytes,
+        x,
+        y,
+    );
+}
+
+pub fn pixmapAddr64(info: *const ImageInfo, pixels: []const u8, row_bytes: usize, x: i32, y: i32) ?[*]const u64 {
+    return raw.skc_pixmap_addr64(
+        &info.value,
+        if (pixels.len == 0) null else @ptrCast(pixels.ptr),
+        row_bytes,
+        x,
+        y,
+    );
+}
+
+pub fn pixmapAddrF16(info: *const ImageInfo, pixels: []const u8, row_bytes: usize, x: i32, y: i32) ?[*]const u16 {
+    return raw.skc_pixmap_addr_f16(
+        &info.value,
+        if (pixels.len == 0) null else @ptrCast(pixels.ptr),
+        row_bytes,
+        x,
+        y,
+    );
+}
+
+pub fn pixmapWritableAddr8(info: *const ImageInfo, pixels: []u8, row_bytes: usize, x: i32, y: i32) ?[*]u8 {
+    return raw.skc_pixmap_writable_addr8(
+        &info.value,
+        if (pixels.len == 0) null else @ptrCast(pixels.ptr),
+        row_bytes,
+        x,
+        y,
+    );
+}
+
+pub fn pixmapWritableAddr16(info: *const ImageInfo, pixels: []u8, row_bytes: usize, x: i32, y: i32) ?[*]u16 {
+    return raw.skc_pixmap_writable_addr16(
+        &info.value,
+        if (pixels.len == 0) null else @ptrCast(pixels.ptr),
+        row_bytes,
+        x,
+        y,
+    );
+}
+
+pub fn pixmapWritableAddr32(info: *const ImageInfo, pixels: []u8, row_bytes: usize, x: i32, y: i32) ?[*]u32 {
+    return raw.skc_pixmap_writable_addr32(
+        &info.value,
+        if (pixels.len == 0) null else @ptrCast(pixels.ptr),
+        row_bytes,
+        x,
+        y,
+    );
+}
+
+pub fn pixmapWritableAddr64(info: *const ImageInfo, pixels: []u8, row_bytes: usize, x: i32, y: i32) ?[*]u64 {
+    return raw.skc_pixmap_writable_addr64(
+        &info.value,
+        if (pixels.len == 0) null else @ptrCast(pixels.ptr),
+        row_bytes,
+        x,
+        y,
+    );
+}
+
+pub fn pixmapWritableAddrF16(info: *const ImageInfo, pixels: []u8, row_bytes: usize, x: i32, y: i32) ?[*]u16 {
+    return raw.skc_pixmap_writable_addr_f16(
+        &info.value,
+        if (pixels.len == 0) null else @ptrCast(pixels.ptr),
+        row_bytes,
+        x,
+        y,
+    );
+}
+
+pub fn pixmapScalePixels(
+    src_info: *const ImageInfo,
+    src_pixels: []const u8,
+    src_row_bytes: usize,
+    dst_info: *const ImageInfo,
+    dst_pixels: []u8,
+    dst_row_bytes: usize,
+    sampling: *const SamplingOptions,
+) bool {
+    return raw.skc_pixmap_scale_pixels(
+        &src_info.value,
+        if (src_pixels.len == 0) null else @ptrCast(src_pixels.ptr),
+        src_row_bytes,
+        &dst_info.value,
+        if (dst_pixels.len == 0) null else @ptrCast(dst_pixels.ptr),
+        dst_row_bytes,
+        &sampling.value,
+    );
+}
+
+pub fn pixmapErase(
+    info: *const ImageInfo,
+    pixels: []u8,
+    row_bytes: usize,
+    color: Color,
+    subset: ?*const IRect,
+) bool {
+    return raw.skc_pixmap_erase(
+        &info.value,
+        if (pixels.len == 0) null else @ptrCast(pixels.ptr),
+        row_bytes,
+        color,
+        if (subset) |s| &s.value else null,
+    );
+}
+
+pub fn pixmapEraseColor4f(
+    info: *const ImageInfo,
+    pixels: []u8,
+    row_bytes: usize,
+    color: *const Color4f,
+    subset: ?*const IRect,
+) bool {
+    return raw.skc_pixmap_erase_color4f(
+        &info.value,
+        if (pixels.len == 0) null else @ptrCast(pixels.ptr),
+        row_bytes,
+        &color.value,
+        if (subset) |s| &s.value else null,
+    );
+}
+
 pub const DataTable = struct {
     ptr: *raw.skc_data_table_t,
 
@@ -1432,8 +1844,16 @@ pub const Paint = struct {
         return raw.skc_paint_is_antialias(self.ptr);
     }
 
-    pub fn setColor(self: *Paint, color: Color) void {
-        raw.skc_paint_set_color(self.ptr, color);
+    pub fn color(self: *const Paint) Color {
+        return raw.skc_paint_get_color(self.ptr);
+    }
+
+    pub fn color4f(self: *const Paint) Color4f {
+        return .{ .value = raw.skc_paint_get_color4f(self.ptr) };
+    }
+
+    pub fn setColor(self: *Paint, value: Color) void {
+        raw.skc_paint_set_color(self.ptr, value);
     }
 
     pub fn setAntiAlias(self: *Paint, aa: bool) void {
@@ -1492,6 +1912,104 @@ pub const Paint = struct {
         raw.skc_paint_set_blend_mode(self.ptr, mode);
     }
 
+    pub fn setColor4f(self: *Paint, value: *const Color4f, color_space: ?*ColorSpace) void {
+        raw.skc_paint_set_color4f(
+            self.ptr,
+            &value.value,
+            if (color_space) |cs| cs.ptr else null,
+        );
+    }
+
+    pub fn setAlphaF(self: *Paint, value: f32) void {
+        raw.skc_paint_set_alphaf(self.ptr, value);
+    }
+
+    pub fn alphaF(self: *const Paint) f32 {
+        return raw.skc_paint_get_alphaf(self.ptr);
+    }
+
+    pub fn setDither(self: *Paint, dither: bool) void {
+        raw.skc_paint_set_dither(self.ptr, dither);
+    }
+
+    pub fn isDither(self: *const Paint) bool {
+        return raw.skc_paint_is_dither(self.ptr);
+    }
+
+    pub fn setStroke(self: *Paint, stroke: bool) void {
+        raw.skc_paint_set_stroke(self.ptr, stroke);
+    }
+
+    pub fn setShader(self: *Paint, shader: ?*Shader) void {
+        raw.skc_paint_set_shader(self.ptr, if (shader) |v| v.ptr else null);
+    }
+
+    pub fn setColorFilter(self: *Paint, filter: ?*ColorFilter) void {
+        raw.skc_paint_set_color_filter(self.ptr, if (filter) |v| v.ptr else null);
+    }
+
+    pub fn setBlender(self: *Paint, blender: ?*Blender) void {
+        raw.skc_paint_set_blender(self.ptr, if (blender) |v| v.ptr else null);
+    }
+
+    pub fn setPathEffect(self: *Paint, effect: ?*PathEffect) void {
+        raw.skc_paint_set_path_effect(self.ptr, if (effect) |v| v.ptr else null);
+    }
+
+    pub fn setMaskFilter(self: *Paint, filter: ?*MaskFilter) void {
+        raw.skc_paint_set_mask_filter(self.ptr, if (filter) |v| v.ptr else null);
+    }
+
+    pub fn setImageFilter(self: *Paint, filter: ?*ImageFilter) void {
+        raw.skc_paint_set_image_filter(self.ptr, if (filter) |v| v.ptr else null);
+    }
+
+    pub fn refShader(self: *const Paint) ?Shader {
+        const p = raw.skc_paint_ref_shader(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn refColorFilter(self: *const Paint) ?ColorFilter {
+        const p = raw.skc_paint_ref_color_filter(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn refBlender(self: *const Paint) ?Blender {
+        const p = raw.skc_paint_ref_blender(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn refPathEffect(self: *const Paint) ?PathEffect {
+        const p = raw.skc_paint_ref_path_effect(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn refMaskFilter(self: *const Paint) ?MaskFilter {
+        const p = raw.skc_paint_ref_mask_filter(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn refImageFilter(self: *const Paint) ?ImageFilter {
+        const p = raw.skc_paint_ref_image_filter(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn nothingToDraw(self: *const Paint) bool {
+        return raw.skc_paint_nothing_to_draw(self.ptr);
+    }
+
+    pub fn canComputeFastBounds(self: *const Paint) bool {
+        return raw.skc_paint_can_compute_fast_bounds(self.ptr);
+    }
+
+    pub fn computeFastBounds(self: *const Paint, orig: *const Rect) Rect {
+        return .{ .value = raw.skc_paint_compute_fast_bounds(self.ptr, &orig.value) };
+    }
+
+    pub fn computeFastStrokeBounds(self: *const Paint, orig: *const Rect) Rect {
+        return .{ .value = raw.skc_paint_compute_fast_stroke_bounds(self.ptr, &orig.value) };
+    }
+
     pub fn eql(a: *const Paint, b: *const Paint) bool {
         return raw.skc_paint_equal(a.ptr, b.ptr);
     }
@@ -1534,8 +2052,283 @@ pub const Path = struct {
         raw.skc_path_reset(self.ptr);
     }
 
+    pub fn rewind(self: *Path) void {
+        raw.skc_path_rewind(self.ptr);
+    }
+
+    pub fn setLastPt(self: *Path, x: f32, y: f32) void {
+        raw.skc_path_set_last_pt(self.ptr, x, y);
+    }
+
     pub fn isEmpty(self: *const Path) bool {
         return raw.skc_path_is_empty(self.ptr);
+    }
+
+    pub fn isFinite(self: *const Path) bool {
+        return raw.skc_path_is_finite(self.ptr);
+    }
+
+    pub fn isVolatile(self: *const Path) bool {
+        return raw.skc_path_is_volatile(self.ptr);
+    }
+
+    pub fn setIsVolatile(self: *Path, is_volatile: bool) void {
+        raw.skc_path_set_is_volatile(self.ptr, is_volatile);
+    }
+
+    pub fn makeIsVolatile(self: *const Path, is_volatile: bool) ?Path {
+        const p = raw.skc_path_make_is_volatile(self.ptr, is_volatile) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn fillType(self: *const Path) i32 {
+        return raw.skc_path_get_fill_type(self.ptr);
+    }
+
+    pub fn setFillType(self: *Path, fill_type: i32) void {
+        raw.skc_path_set_fill_type(self.ptr, fill_type);
+    }
+
+    pub fn isInverseFillType(self: *const Path) bool {
+        return raw.skc_path_is_inverse_fill_type(self.ptr);
+    }
+
+    pub fn toggleInverseFillType(self: *Path) void {
+        raw.skc_path_toggle_inverse_fill_type(self.ptr);
+    }
+
+    pub fn updateBoundsCache(self: *const Path) void {
+        raw.skc_path_update_bounds_cache(self.ptr);
+    }
+
+    pub fn swap(self: *Path, other: *Path) void {
+        raw.skc_path_swap(self.ptr, other.ptr);
+    }
+
+    pub fn moveTo(self: *Path, x: f32, y: f32) void {
+        raw.skc_path_move_to(self.ptr, x, y);
+    }
+
+    pub fn lineTo(self: *Path, x: f32, y: f32) void {
+        raw.skc_path_line_to(self.ptr, x, y);
+    }
+
+    pub fn quadTo(self: *Path, x1: f32, y1: f32, x2: f32, y2: f32) void {
+        raw.skc_path_quad_to(self.ptr, x1, y1, x2, y2);
+    }
+
+    pub fn conicTo(self: *Path, x1: f32, y1: f32, x2: f32, y2: f32, weight: f32) void {
+        raw.skc_path_conic_to(self.ptr, x1, y1, x2, y2, weight);
+    }
+
+    pub fn cubicTo(self: *Path, x1: f32, y1: f32, x2: f32, y2: f32, x3: f32, y3: f32) void {
+        raw.skc_path_cubic_to(self.ptr, x1, y1, x2, y2, x3, y3);
+    }
+
+    pub fn rmoveTo(self: *Path, dx: f32, dy: f32) void {
+        raw.skc_path_rmove_to(self.ptr, dx, dy);
+    }
+
+    pub fn rlineTo(self: *Path, dx: f32, dy: f32) void {
+        raw.skc_path_rline_to(self.ptr, dx, dy);
+    }
+
+    pub fn rquadTo(self: *Path, dx1: f32, dy1: f32, dx2: f32, dy2: f32) void {
+        raw.skc_path_rquad_to(self.ptr, dx1, dy1, dx2, dy2);
+    }
+
+    pub fn rconicTo(self: *Path, dx1: f32, dy1: f32, dx2: f32, dy2: f32, weight: f32) void {
+        raw.skc_path_rconic_to(self.ptr, dx1, dy1, dx2, dy2, weight);
+    }
+
+    pub fn rcubicTo(self: *Path, dx1: f32, dy1: f32, dx2: f32, dy2: f32, dx3: f32, dy3: f32) void {
+        raw.skc_path_rcubic_to(self.ptr, dx1, dy1, dx2, dy2, dx3, dy3);
+    }
+
+    pub fn close(self: *Path) void {
+        raw.skc_path_close(self.ptr);
+    }
+
+    pub fn addRect(self: *Path, x: f32, y: f32, w: f32, h: f32) void {
+        raw.skc_path_add_rect(self.ptr, x, y, w, h);
+    }
+
+    pub fn addOval(self: *Path, x: f32, y: f32, w: f32, h: f32) void {
+        raw.skc_path_add_oval(self.ptr, x, y, w, h);
+    }
+
+    pub fn addCircle(self: *Path, cx: f32, cy: f32, radius: f32) void {
+        raw.skc_path_add_circle(self.ptr, cx, cy, radius);
+    }
+
+    pub fn addArc(
+        self: *Path,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        start_degrees: f32,
+        sweep_degrees: f32,
+    ) void {
+        raw.skc_path_add_arc(self.ptr, x, y, w, h, start_degrees, sweep_degrees);
+    }
+
+    pub fn addRRect(self: *Path, rrect: *const RRect, direction: i32) void {
+        raw.skc_path_add_rrect(self.ptr, &rrect.value, direction);
+    }
+
+    pub fn addPolygon(self: *Path, points: []const Point, close_poly: bool) void {
+        raw.skc_path_add_polygon(
+            self.ptr,
+            if (points.len == 0) null else @ptrCast(points.ptr),
+            @intCast(points.len),
+            close_poly,
+        );
+    }
+
+    pub fn addPath(self: *Path, src: *const Path, add_mode: i32) void {
+        raw.skc_path_add_path(self.ptr, src.ptr, add_mode);
+    }
+
+    pub fn addPathOffset(self: *Path, src: *const Path, dx: f32, dy: f32, add_mode: i32) void {
+        raw.skc_path_add_path_offset(self.ptr, src.ptr, dx, dy, add_mode);
+    }
+
+    pub fn addPathMatrix(self: *Path, src: *const Path, matrix: *const Matrix, add_mode: i32) void {
+        raw.skc_path_add_path_matrix(self.ptr, src.ptr, &matrix.value, add_mode);
+    }
+
+    pub fn makeReversed(self: *const Path) ?Path {
+        const p = raw.skc_path_make_reversed(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn countPoints(self: *const Path) i32 {
+        return raw.skc_path_count_points(self.ptr);
+    }
+
+    pub fn countVerbs(self: *const Path) i32 {
+        return raw.skc_path_count_verbs(self.ptr);
+    }
+
+    pub fn bounds(self: *const Path) Rect {
+        return .{ .value = raw.skc_path_get_bounds(self.ptr) };
+    }
+
+    pub fn isLastContourClosed(self: *const Path) bool {
+        return raw.skc_path_is_last_contour_closed(self.ptr);
+    }
+
+    pub fn getPoints(self: *const Path, out_points: []Point) usize {
+        return raw.skc_path_get_points(
+            self.ptr,
+            if (out_points.len == 0) null else @ptrCast(out_points.ptr),
+            out_points.len,
+        );
+    }
+
+    pub fn getVerbs(self: *const Path, out_verbs: []u8) usize {
+        return raw.skc_path_get_verbs(
+            self.ptr,
+            if (out_verbs.len == 0) null else out_verbs.ptr,
+            out_verbs.len,
+        );
+    }
+
+    pub fn contains(self: *const Path, x: f32, y: f32) bool {
+        return raw.skc_path_contains(self.ptr, x, y);
+    }
+
+    pub fn isInterpolatable(a: *const Path, b: *const Path) bool {
+        return raw.skc_path_is_interpolatable(a.ptr, b.ptr);
+    }
+
+    pub fn interpolate(a: *const Path, b: *const Path, weight: f32, out: *Path) bool {
+        return raw.skc_path_interpolate(a.ptr, b.ptr, weight, out.ptr);
+    }
+
+    pub fn offset(self: *Path, dx: f32, dy: f32) void {
+        raw.skc_path_offset(self.ptr, dx, dy);
+    }
+
+    pub fn transform(self: *Path, matrix: *const Matrix) void {
+        raw.skc_path_transform(self.ptr, &matrix.value);
+    }
+
+    pub fn makeInterpolate(a: *const Path, b: *const Path, weight: f32) ?Path {
+        const p = raw.skc_path_make_interpolate(a.ptr, b.ptr, weight) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn makeOffset(src: *const Path, dx: f32, dy: f32, out: *Path) bool {
+        return raw.skc_path_make_offset(src.ptr, dx, dy, out.ptr);
+    }
+
+    pub fn makeTransform(src: *const Path, matrix: *const Matrix, out: *Path) bool {
+        return raw.skc_path_make_transform(src.ptr, &matrix.value, out.ptr);
+    }
+
+    pub fn computeFiniteBounds(self: *const Path) ?Rect {
+        var out: raw.skc_rect_t = undefined;
+        if (!raw.skc_path_compute_finite_bounds(self.ptr, &out)) return null;
+        return .{ .value = out };
+    }
+
+    pub fn computeTightBounds(self: *const Path) Rect {
+        return .{ .value = raw.skc_path_compute_tight_bounds(self.ptr) };
+    }
+
+    pub fn conservativelyContainsRect(self: *const Path, rect: *const Rect) bool {
+        return raw.skc_path_conservatively_contains_rect(self.ptr, &rect.value);
+    }
+
+    pub fn isRect(self: *const Path) ?Rect {
+        var out: raw.skc_rect_t = undefined;
+        if (!raw.skc_path_is_rect(self.ptr, &out)) return null;
+        return .{ .value = out };
+    }
+
+    pub fn isOval(self: *const Path) ?Rect {
+        var out: raw.skc_rect_t = undefined;
+        if (!raw.skc_path_is_oval(self.ptr, &out)) return null;
+        return .{ .value = out };
+    }
+
+    pub fn isRRect(self: *const Path) ?RRect {
+        var out: raw.skc_rrect_t = undefined;
+        if (!raw.skc_path_is_rrect(self.ptr, &out)) return null;
+        return .{ .value = out };
+    }
+
+    pub fn isLine(self: *const Path) ?[2]Point {
+        var out: [2]raw.skc_point_t = undefined;
+        if (!raw.skc_path_is_line(self.ptr, &out)) return null;
+        return .{
+            Point.fromC(out[0]),
+            Point.fromC(out[1]),
+        };
+    }
+
+    pub fn isConvex(self: *const Path) bool {
+        return raw.skc_path_is_convex(self.ptr);
+    }
+
+    pub fn generationId(self: *const Path) u32 {
+        return raw.skc_path_get_generation_id(self.ptr);
+    }
+
+    pub fn fromSvg(svg: [:0]const u8) ?Path {
+        var out = Path.initEmpty() orelse return null;
+        if (!raw.skc_path_from_svg(svg.ptr, out.ptr)) {
+            out.deinit();
+            return null;
+        }
+        return out;
+    }
+
+    pub fn toSvg(self: *const Path) ?String {
+        const p = raw.skc_path_to_svg(self.ptr) orelse return null;
+        return .{ .ptr = p };
     }
 
     pub fn eql(a: *const Path, b: *const Path) bool {
@@ -1572,8 +2365,32 @@ pub const PathBuilder = struct {
         raw.skc_path_builder_quad_to(self.ptr, x1, y1, x2, y2);
     }
 
+    pub fn conicTo(self: *PathBuilder, x1: f32, y1: f32, x2: f32, y2: f32, weight: f32) void {
+        raw.skc_path_builder_conic_to(self.ptr, x1, y1, x2, y2, weight);
+    }
+
     pub fn cubicTo(self: *PathBuilder, x1: f32, y1: f32, x2: f32, y2: f32, x3: f32, y3: f32) void {
         raw.skc_path_builder_cubic_to(self.ptr, x1, y1, x2, y2, x3, y3);
+    }
+
+    pub fn rmoveTo(self: *PathBuilder, dx: f32, dy: f32) void {
+        raw.skc_path_builder_rmove_to(self.ptr, dx, dy);
+    }
+
+    pub fn rlineTo(self: *PathBuilder, dx: f32, dy: f32) void {
+        raw.skc_path_builder_rline_to(self.ptr, dx, dy);
+    }
+
+    pub fn rquadTo(self: *PathBuilder, dx1: f32, dy1: f32, dx2: f32, dy2: f32) void {
+        raw.skc_path_builder_rquad_to(self.ptr, dx1, dy1, dx2, dy2);
+    }
+
+    pub fn rconicTo(self: *PathBuilder, dx1: f32, dy1: f32, dx2: f32, dy2: f32, weight: f32) void {
+        raw.skc_path_builder_rconic_to(self.ptr, dx1, dy1, dx2, dy2, weight);
+    }
+
+    pub fn rcubicTo(self: *PathBuilder, dx1: f32, dy1: f32, dx2: f32, dy2: f32, dx3: f32, dy3: f32) void {
+        raw.skc_path_builder_rcubic_to(self.ptr, dx1, dy1, dx2, dy2, dx3, dy3);
     }
 
     pub fn close(self: *PathBuilder) void {
@@ -1590,6 +2407,67 @@ pub const PathBuilder = struct {
 
     pub fn addCircle(self: *PathBuilder, cx: f32, cy: f32, radius: f32) void {
         raw.skc_path_builder_add_circle(self.ptr, cx, cy, radius);
+    }
+
+    pub fn addArc(
+        self: *PathBuilder,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        start_degrees: f32,
+        sweep_degrees: f32,
+    ) void {
+        raw.skc_path_builder_add_arc(self.ptr, x, y, w, h, start_degrees, sweep_degrees);
+    }
+
+    pub fn addRRect(self: *PathBuilder, rrect: *const RRect, direction: i32) void {
+        raw.skc_path_builder_add_rrect(self.ptr, &rrect.value, direction);
+    }
+
+    pub fn addPolygon(self: *PathBuilder, points: []const Point, close_poly: bool) void {
+        raw.skc_path_builder_add_polygon(
+            self.ptr,
+            if (points.len == 0) null else @ptrCast(points.ptr),
+            @intCast(points.len),
+            close_poly,
+        );
+    }
+
+    pub fn addPath(self: *PathBuilder, path: *const Path, add_mode: i32) void {
+        raw.skc_path_builder_add_path(self.ptr, path.ptr, add_mode);
+    }
+
+    pub fn addPathOffset(self: *PathBuilder, path: *const Path, dx: f32, dy: f32, add_mode: i32) void {
+        raw.skc_path_builder_add_path_offset(self.ptr, path.ptr, dx, dy, add_mode);
+    }
+
+    pub fn addPathMatrix(self: *PathBuilder, path: *const Path, matrix: *const Matrix, add_mode: i32) void {
+        raw.skc_path_builder_add_path_matrix(self.ptr, path.ptr, &matrix.value, add_mode);
+    }
+
+    pub fn addRaw(self: *PathBuilder, raw_path: ?*const raw.skc_path_raw_t) void {
+        raw.skc_path_builder_add_raw(self.ptr, raw_path);
+    }
+
+    pub fn computeFiniteBounds(self: *const PathBuilder) ?Rect {
+        var out: raw.skc_rect_t = undefined;
+        if (!raw.skc_path_builder_compute_finite_bounds(self.ptr, &out)) return null;
+        return .{ .value = out };
+    }
+
+    pub fn computeTightBounds(self: *const PathBuilder) ?Rect {
+        var out: raw.skc_rect_t = undefined;
+        if (!raw.skc_path_builder_compute_tight_bounds(self.ptr, &out)) return null;
+        return .{ .value = out };
+    }
+
+    pub fn offset(self: *PathBuilder, dx: f32, dy: f32) void {
+        raw.skc_path_builder_offset(self.ptr, dx, dy);
+    }
+
+    pub fn transform(self: *PathBuilder, matrix: *const Matrix) void {
+        raw.skc_path_builder_transform(self.ptr, &matrix.value);
     }
 
     pub fn snapshot(self: *const PathBuilder) ?Path {
@@ -1788,6 +2666,56 @@ pub const Image = struct {
         return raw.skc_image_height(self.ptr);
     }
 
+    pub fn imageInfo(self: *const Image) ?ImageInfo {
+        var out: raw.skc_image_info_t = undefined;
+        if (!raw.skc_image_get_image_info(self.ptr, &out)) return null;
+        return .{ .value = out };
+    }
+
+    pub fn dimensions(self: *const Image) raw.skc_ipoint_t {
+        return raw.skc_image_dimensions(self.ptr);
+    }
+
+    pub fn bounds(self: *const Image) IRect {
+        return .{ .value = raw.skc_image_bounds(self.ptr) };
+    }
+
+    pub fn uniqueId(self: *const Image) u32 {
+        return raw.skc_image_unique_id(self.ptr);
+    }
+
+    pub fn isAlphaOnly(self: *const Image) bool {
+        return raw.skc_image_is_alpha_only(self.ptr);
+    }
+
+    pub fn isOpaque(self: *const Image) bool {
+        return raw.skc_image_is_opaque(self.ptr);
+    }
+
+    pub fn isTextureBacked(self: *const Image) bool {
+        return raw.skc_image_is_texture_backed(self.ptr);
+    }
+
+    pub fn isLazyGenerated(self: *const Image) bool {
+        return raw.skc_image_is_lazy_generated(self.ptr);
+    }
+
+    pub fn hasMipmaps(self: *const Image) bool {
+        return raw.skc_image_has_mipmaps(self.ptr);
+    }
+
+    pub fn alphaType(self: *const Image) i32 {
+        return raw.skc_image_alpha_type(self.ptr);
+    }
+
+    pub fn colorType(self: *const Image) i32 {
+        return raw.skc_image_color_type(self.ptr);
+    }
+
+    pub fn isValid(self: *const Image) bool {
+        return raw.skc_image_is_valid(self.ptr);
+    }
+
     pub fn readPixels(
         self: *const Image,
         dst_info: *const ImageInfo,
@@ -1803,6 +2731,149 @@ pub const Image = struct {
             dst_row_bytes,
             src_x,
             src_y,
+        );
+    }
+
+    pub fn makeShader(self: *const Image, tile_mode_x: i32, tile_mode_y: i32, sampling: *const SamplingOptions, local_matrix: ?*const Matrix) ?Shader {
+        const p = raw.skc_image_make_shader(self.ptr, tile_mode_x, tile_mode_y, &sampling.value, if (local_matrix) |m| &m.value else null) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn makeRawShader(self: *const Image, tile_mode_x: i32, tile_mode_y: i32, sampling: *const SamplingOptions, local_matrix: ?*const Matrix) ?Shader {
+        const p = raw.skc_image_make_raw_shader(self.ptr, tile_mode_x, tile_mode_y, &sampling.value, if (local_matrix) |m| &m.value else null) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn makeColorSpace(self: *const Image, color_space: ?*const ColorSpace) ?Image {
+        const p = raw.skc_image_make_color_space(self.ptr, if (color_space) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn makeColorTypeAndColorSpace(self: *const Image, color_type: i32, color_space: ?*const ColorSpace) ?Image {
+        const p = raw.skc_image_make_color_type_and_color_space(self.ptr, color_type, if (color_space) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn makeSubset(self: *const Image, subset: *const IRect) ?Image {
+        const p = raw.skc_image_make_subset(self.ptr, &subset.value) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn makeTemporaryImage(self: *const Image) ?Image {
+        const p = raw.skc_image_make_temporary_image(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn reinterpretColorSpace(self: *const Image, color_space: ?*const ColorSpace) ?Image {
+        const p = raw.skc_image_reinterpret_color_space(self.ptr, if (color_space) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn withDefaultMipmaps(self: *const Image) ?Image {
+        const p = raw.skc_image_with_default_mipmaps(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn makeScaled(self: *const Image, info: *const ImageInfo, sampling: *const SamplingOptions) ?Image {
+        const p = raw.skc_image_make_scaled(self.ptr, &info.value, &sampling.value) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn refEncodedData(self: *const Image) ?Data {
+        const p = raw.skc_image_ref_encoded_data(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn refColorSpace(self: *const Image) ?ColorSpace {
+        const p = raw.skc_image_ref_color_space(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn peekPixels(self: *const Image) ?struct { info: ImageInfo, pixels: *const anyopaque, row_bytes: usize } {
+        var out_info: raw.skc_image_info_t = undefined;
+        var out_pixels: ?*const anyopaque = null;
+        var out_row_bytes: usize = 0;
+        if (!raw.skc_image_peek_pixels(self.ptr, &out_info, @ptrCast(&out_pixels), &out_row_bytes)) return null;
+        const pixels = out_pixels orelse return null;
+        return .{ .info = .{ .value = out_info }, .pixels = pixels, .row_bytes = out_row_bytes };
+    }
+
+    pub fn scalePixels(self: *const Image, dst_info: *const ImageInfo, dst_pixels: []u8, dst_row_bytes: usize, sampling: *const SamplingOptions, caching_hint: i32) bool {
+        return raw.skc_image_scale_pixels(
+            self.ptr,
+            &dst_info.value,
+            if (dst_pixels.len == 0) null else @ptrCast(dst_pixels.ptr),
+            dst_row_bytes,
+            &sampling.value,
+            caching_hint,
+        );
+    }
+
+    pub fn asyncRescaleAndReadPixels(
+        self: *const Image,
+        dst_info: *const ImageInfo,
+        src_rect: *const IRect,
+        rescale_gamma: i32,
+        rescale_mode: i32,
+        callback: AsyncReadResultProc,
+        user_context: ?*anyopaque,
+    ) void {
+        raw.skc_image_async_rescale_and_read_pixels(
+            self.ptr,
+            &dst_info.value,
+            &src_rect.value,
+            rescale_gamma,
+            rescale_mode,
+            callback,
+            user_context,
+        );
+    }
+
+    pub fn asyncRescaleAndReadPixelsYuv420(
+        self: *const Image,
+        yuv_color_space: i32,
+        dst_color_space: ?*const ColorSpace,
+        src_rect: *const IRect,
+        dst_size: raw.skc_ipoint_t,
+        rescale_gamma: i32,
+        rescale_mode: i32,
+        callback: AsyncReadResultProc,
+        user_context: ?*anyopaque,
+    ) void {
+        raw.skc_image_async_rescale_and_read_pixels_yuv420(
+            self.ptr,
+            yuv_color_space,
+            if (dst_color_space) |v| v.ptr else null,
+            &src_rect.value,
+            dst_size,
+            rescale_gamma,
+            rescale_mode,
+            callback,
+            user_context,
+        );
+    }
+
+    pub fn asyncRescaleAndReadPixelsYuva420(
+        self: *const Image,
+        yuv_color_space: i32,
+        dst_color_space: ?*const ColorSpace,
+        src_rect: *const IRect,
+        dst_size: raw.skc_ipoint_t,
+        rescale_gamma: i32,
+        rescale_mode: i32,
+        callback: AsyncReadResultProc,
+        user_context: ?*anyopaque,
+    ) void {
+        raw.skc_image_async_rescale_and_read_pixels_yuva420(
+            self.ptr,
+            yuv_color_space,
+            if (dst_color_space) |v| v.ptr else null,
+            &src_rect.value,
+            dst_size,
+            rescale_gamma,
+            rescale_mode,
+            callback,
+            user_context,
         );
     }
 
@@ -2061,6 +3132,22 @@ pub const Image = struct {
     }
 };
 
+pub const AsyncReadResult = struct {
+    ptr: *const raw.skc_async_read_result_t,
+
+    pub fn count(self: *const AsyncReadResult) i32 {
+        return raw.skc_async_read_result_count(self.ptr);
+    }
+
+    pub fn data(self: *const AsyncReadResult, plane_index: i32) ?*const anyopaque {
+        return raw.skc_async_read_result_data(self.ptr, plane_index);
+    }
+
+    pub fn rowBytes(self: *const AsyncReadResult, plane_index: i32) usize {
+        return raw.skc_async_read_result_row_bytes(self.ptr, plane_index);
+    }
+};
+
 pub const ImageGenerator = struct {
     ptr: *raw.skc_image_generator_t,
 
@@ -2129,6 +3216,22 @@ pub const Canvas = struct {
         return raw.skc_canvas_save(self.ptr);
     }
 
+    pub fn saveCount(self: *const Canvas) i32 {
+        return raw.skc_canvas_get_save_count(self.ptr);
+    }
+
+    pub fn imageInfo(self: *const Canvas) ImageInfo {
+        return .{ .value = raw.skc_canvas_get_image_info(self.ptr) };
+    }
+
+    pub fn saveLayer(self: *Canvas, rec: *const SaveLayerRec) i32 {
+        return raw.skc_canvas_save_layer(self.ptr, &rec.value);
+    }
+
+    pub fn saveLayerAlphaf(self: *Canvas, bounds: ?*const Rect, alpha: f32) i32 {
+        return raw.skc_canvas_save_layer_alphaf(self.ptr, if (bounds) |v| &v.value else null, alpha);
+    }
+
     pub fn restore(self: *Canvas) void {
         raw.skc_canvas_restore(self.ptr);
     }
@@ -2141,12 +3244,24 @@ pub const Canvas = struct {
         raw.skc_canvas_clear(self.ptr, color);
     }
 
+    pub fn drawColor(self: *Canvas, color: Color, blend_mode: i32) void {
+        raw.skc_canvas_draw_color(self.ptr, color, blend_mode);
+    }
+
+    pub fn drawColor4f(self: *Canvas, color: *const Color4f, blend_mode: i32) void {
+        raw.skc_canvas_draw_color4f(self.ptr, &color.value, blend_mode);
+    }
+
     pub fn translate(self: *Canvas, dx: f32, dy: f32) void {
         raw.skc_canvas_translate(self.ptr, dx, dy);
     }
 
     pub fn scale(self: *Canvas, sx: f32, sy: f32) void {
         raw.skc_canvas_scale(self.ptr, sx, sy);
+    }
+
+    pub fn skew(self: *Canvas, sx: f32, sy: f32) void {
+        raw.skc_canvas_skew(self.ptr, sx, sy);
     }
 
     pub fn rotate(self: *Canvas, degrees: f32) void {
@@ -2157,8 +3272,16 @@ pub const Canvas = struct {
         raw.skc_canvas_concat_matrix(self.ptr, &matrix.value);
     }
 
+    pub fn concatM44(self: *Canvas, m44: *const M44) void {
+        raw.skc_canvas_concat_m44(self.ptr, &m44.value);
+    }
+
     pub fn setMatrix(self: *Canvas, matrix: *const Matrix) void {
         raw.skc_canvas_set_matrix(self.ptr, &matrix.value);
+    }
+
+    pub fn setM44(self: *Canvas, m44: *const M44) void {
+        raw.skc_canvas_set_m44(self.ptr, &m44.value);
     }
 
     pub fn resetMatrix(self: *Canvas) void {
@@ -2169,12 +3292,157 @@ pub const Canvas = struct {
         return .{ .value = raw.skc_canvas_get_total_matrix(self.ptr) };
     }
 
+    pub fn localToDevice(self: *const Canvas) M44 {
+        var out: raw.skc_m44_t = undefined;
+        raw.skc_canvas_get_local_to_device(self.ptr, &out);
+        return .{ .value = out };
+    }
+
     pub fn clipRect(self: *Canvas, rect: *const Rect, clip_op: i32, do_aa: bool) void {
         raw.skc_canvas_clip_rect(self.ptr, &rect.value, clip_op, do_aa);
     }
 
+    pub fn clipRRect(self: *Canvas, rrect: *const RRect, clip_op: i32, do_aa: bool) void {
+        raw.skc_canvas_clip_rrect(self.ptr, &rrect.value, clip_op, do_aa);
+    }
+
+    pub fn clipPath(self: *Canvas, path: *const Path, clip_op: i32, do_aa: bool) void {
+        raw.skc_canvas_clip_path(self.ptr, path.ptr, clip_op, do_aa);
+    }
+
+    pub fn clipShader(self: *Canvas, shader: *Shader, clip_op: i32) void {
+        raw.skc_canvas_clip_shader(self.ptr, shader.ptr, clip_op);
+    }
+
+    pub fn clipRegion(self: *Canvas, region: *const Region, clip_op: i32) void {
+        raw.skc_canvas_clip_region(self.ptr, region.ptr, clip_op);
+    }
+
+    pub fn quickRejectRect(self: *const Canvas, rect: *const Rect) bool {
+        return raw.skc_canvas_quick_reject_rect(self.ptr, &rect.value);
+    }
+
+    pub fn quickRejectPath(self: *const Canvas, path: *const Path) bool {
+        return raw.skc_canvas_quick_reject_path(self.ptr, path.ptr);
+    }
+
+    pub fn localClipBounds(self: *const Canvas) Rect {
+        var out: raw.skc_rect_t = undefined;
+        raw.skc_canvas_get_local_clip_bounds(self.ptr, &out);
+        return .{ .value = out };
+    }
+
+    pub fn deviceClipBounds(self: *const Canvas) IRect {
+        var out: raw.skc_irect_t = undefined;
+        raw.skc_canvas_get_device_clip_bounds(self.ptr, &out);
+        return .{ .value = out };
+    }
+
+    pub fn discard(self: *Canvas) void {
+        raw.skc_canvas_discard(self.ptr);
+    }
+
+    pub fn accessTopLayerPixels(self: *Canvas) ?struct {
+        pixels: *anyopaque,
+        info: ImageInfo,
+        row_bytes: usize,
+        origin: raw.skc_ipoint_t,
+    } {
+        var out_info: raw.skc_image_info_t = undefined;
+        var out_row_bytes: usize = 0;
+        var out_origin: raw.skc_ipoint_t = undefined;
+        const p = raw.skc_canvas_access_top_layer_pixels(self.ptr, &out_info, &out_row_bytes, &out_origin) orelse return null;
+        return .{
+            .pixels = p,
+            .info = .{ .value = out_info },
+            .row_bytes = out_row_bytes,
+            .origin = out_origin,
+        };
+    }
+
+    pub fn androidFrameworkSetDeviceClipRestriction(self: *Canvas, rect: *const IRect) void {
+        raw.skc_canvas_android_framework_set_device_clip_restriction(self.ptr, &rect.value);
+    }
+
+    pub fn androidTopLayerBounds(self: *const Canvas) IRect {
+        var out: raw.skc_irect_t = undefined;
+        raw.skc_canvas_android_top_layer_bounds(self.ptr, &out);
+        return .{ .value = out };
+    }
+
+    pub fn androidTopLayerBackendRenderTarget(self: *const Canvas) ?GrBackendRenderTarget {
+        var out = GrBackendRenderTarget.init() orelse return null;
+        if (!raw.skc_canvas_android_top_layer_backend_render_target(self.ptr, out.ptr)) {
+            out.deinit();
+            return null;
+        }
+        return out;
+    }
+
     pub fn drawRect(self: *Canvas, rect: *const Rect, paint: *const Paint) void {
         raw.skc_canvas_draw_rect(self.ptr, &rect.value, paint.ptr);
+    }
+
+    pub fn drawIRect(self: *Canvas, rect: *const IRect, paint: *const Paint) void {
+        raw.skc_canvas_draw_irect(self.ptr, &rect.value, paint.ptr);
+    }
+
+    pub fn drawRegion(self: *Canvas, region: *const Region, paint: *const Paint) void {
+        raw.skc_canvas_draw_region(self.ptr, region.ptr, paint.ptr);
+    }
+
+    pub fn drawOval(self: *Canvas, oval: *const Rect, paint: *const Paint) void {
+        raw.skc_canvas_draw_oval(self.ptr, &oval.value, paint.ptr);
+    }
+
+    pub fn drawCircle(self: *Canvas, cx: f32, cy: f32, radius: f32, paint: *const Paint) void {
+        raw.skc_canvas_draw_circle(self.ptr, cx, cy, radius, paint.ptr);
+    }
+
+    pub fn drawArc(self: *Canvas, oval: *const Rect, start_angle: f32, sweep_angle: f32, use_center: bool, paint: *const Paint) void {
+        raw.skc_canvas_draw_arc(self.ptr, &oval.value, start_angle, sweep_angle, use_center, paint.ptr);
+    }
+
+    pub fn drawArcStruct(self: *Canvas, arc: *const Arc, paint: *const Paint) void {
+        raw.skc_canvas_draw_arc_struct(self.ptr, &arc.value, paint.ptr);
+    }
+
+    pub fn drawRoundRect(self: *Canvas, rect: *const Rect, rx: f32, ry: f32, paint: *const Paint) void {
+        raw.skc_canvas_draw_round_rect(self.ptr, &rect.value, rx, ry, paint.ptr);
+    }
+
+    pub fn drawRRect(self: *Canvas, rrect: *const RRect, paint: *const Paint) void {
+        raw.skc_canvas_draw_rrect(self.ptr, &rrect.value, paint.ptr);
+    }
+
+    pub fn drawDRRect(self: *Canvas, outer: *const RRect, inner: *const RRect, paint: *const Paint) void {
+        raw.skc_canvas_draw_drrect(self.ptr, &outer.value, &inner.value, paint.ptr);
+    }
+
+    pub fn drawPaint(self: *Canvas, paint: *const Paint) void {
+        raw.skc_canvas_draw_paint(self.ptr, paint.ptr);
+    }
+
+    pub fn drawBehind(self: *Canvas, paint: *const Paint) void {
+        raw.skc_canvas_draw_behind(self.ptr, paint.ptr);
+    }
+
+    pub fn drawPoint(self: *Canvas, x: f32, y: f32, paint: *const Paint) void {
+        raw.skc_canvas_draw_point(self.ptr, x, y, paint.ptr);
+    }
+
+    pub fn drawPoints(self: *Canvas, mode: i32, pts: []const Point, paint: *const Paint) void {
+        raw.skc_canvas_draw_points(
+            self.ptr,
+            mode,
+            pts.len,
+            if (pts.len == 0) null else @ptrCast(pts.ptr),
+            paint.ptr,
+        );
+    }
+
+    pub fn drawLine(self: *Canvas, x0: f32, y0: f32, x1: f32, y1: f32, paint: *const Paint) void {
+        raw.skc_canvas_draw_line(self.ptr, x0, y0, x1, y1, paint.ptr);
     }
 
     pub fn drawPath(self: *Canvas, path: *const Path, paint: *const Paint) void {
@@ -2198,6 +3466,264 @@ pub const Canvas = struct {
             &src.value,
             &dst.value,
             if (paint) |p| p.ptr else null,
+        );
+    }
+
+    pub fn drawImageRectOpts(
+        self: *Canvas,
+        image: *const Image,
+        src: ?*const Rect,
+        dst: *const Rect,
+        sampling: *const SamplingOptions,
+        paint: ?*const Paint,
+        constraint: i32,
+    ) void {
+        raw.skc_canvas_draw_image_rect_opts(
+            self.ptr,
+            image.ptr,
+            if (src) |v| &v.value else null,
+            &dst.value,
+            &sampling.value,
+            if (paint) |p| p.ptr else null,
+            constraint,
+        );
+    }
+
+    pub fn drawImageNine(
+        self: *Canvas,
+        image: *const Image,
+        center: *const IRect,
+        dst: *const Rect,
+        filter: i32,
+        paint: ?*const Paint,
+    ) void {
+        raw.skc_canvas_draw_image_nine(
+            self.ptr,
+            image.ptr,
+            &center.value,
+            &dst.value,
+            filter,
+            if (paint) |p| p.ptr else null,
+        );
+    }
+
+    pub fn drawImageLattice(
+        self: *Canvas,
+        image: *const Image,
+        lattice: *const Lattice,
+        dst: *const Rect,
+        filter: i32,
+        paint: ?*const Paint,
+    ) void {
+        raw.skc_canvas_draw_image_lattice(
+            self.ptr,
+            image.ptr,
+            lattice,
+            &dst.value,
+            filter,
+            if (paint) |p| p.ptr else null,
+        );
+    }
+
+    pub fn drawAtlas(
+        self: *Canvas,
+        atlas: *const Image,
+        xforms: []const RSXform,
+        tex: []const Rect,
+        colors: ?[]const Color,
+        mode: i32,
+        sampling: *const SamplingOptions,
+        cull_rect: ?*const Rect,
+        paint: ?*const Paint,
+    ) void {
+        if (xforms.len != tex.len) return;
+        if (colors) |c| {
+            if (c.len != xforms.len) return;
+        }
+        raw.skc_canvas_draw_atlas(
+            self.ptr,
+            atlas.ptr,
+            if (xforms.len == 0) null else @ptrCast(xforms.ptr),
+            if (tex.len == 0) null else @ptrCast(tex.ptr),
+            if (colors) |c| if (c.len == 0) null else c.ptr else null,
+            @intCast(xforms.len),
+            mode,
+            &sampling.value,
+            if (cull_rect) |r| &r.value else null,
+            if (paint) |p| p.ptr else null,
+        );
+    }
+
+    pub fn drawVertices(self: *Canvas, vertices: *const Vertices, mode: i32, paint: ?*const Paint) void {
+        raw.skc_canvas_draw_vertices(
+            self.ptr,
+            vertices.ptr,
+            mode,
+            if (paint) |p| p.ptr else null,
+        );
+    }
+
+    pub fn drawMesh(self: *Canvas, mesh: *const Mesh, blender: ?*Blender, paint: ?*const Paint) void {
+        raw.skc_canvas_draw_mesh(
+            self.ptr,
+            mesh.ptr,
+            if (blender) |b| b.ptr else null,
+            if (paint) |p| p.ptr else null,
+        );
+    }
+
+    pub fn drawPatch(
+        self: *Canvas,
+        cubics: *const [12]Point,
+        colors: ?*const [4]Color,
+        tex_coords: ?*const [4]Point,
+        mode: i32,
+        paint: ?*const Paint,
+    ) void {
+        raw.skc_canvas_draw_patch(
+            self.ptr,
+            @ptrCast(cubics),
+            if (colors) |c| c else null,
+            if (tex_coords) |tc| @ptrCast(tc) else null,
+            mode,
+            if (paint) |p| p.ptr else null,
+        );
+    }
+
+    pub fn drawTextBlob(self: *Canvas, blob: *const TextBlob, x: f32, y: f32, paint: ?*const Paint) void {
+        raw.skc_canvas_draw_text_blob(self.ptr, blob.ptr, x, y, if (paint) |p| p.ptr else null);
+    }
+
+    pub fn drawPicture(self: *Canvas, picture: *const Picture, matrix: ?*const Matrix, paint: ?*const Paint) void {
+        raw.skc_canvas_draw_picture(self.ptr, picture.ptr, if (matrix) |m| &m.value else null, if (paint) |p| p.ptr else null);
+    }
+
+    pub fn drawDrawable(self: *Canvas, drawable: *Drawable, matrix: ?*const Matrix) void {
+        raw.skc_canvas_draw_drawable(self.ptr, drawable.ptr, if (matrix) |m| &m.value else null);
+    }
+
+    pub fn drawSimpleText(self: *Canvas, text: []const u8, encoding: i32, x: f32, y: f32, font: *const Font, paint: ?*const Paint) void {
+        raw.skc_canvas_draw_simple_text(
+            self.ptr,
+            if (text.len == 0) null else @ptrCast(text.ptr),
+            text.len,
+            encoding,
+            x,
+            y,
+            font.ptr,
+            if (paint) |p| p.ptr else null,
+        );
+    }
+
+    pub fn drawString(self: *Canvas, str: [:0]const u8, x: f32, y: f32, font: *const Font, paint: ?*const Paint) void {
+        raw.skc_canvas_draw_string(self.ptr, str.ptr, x, y, font.ptr, if (paint) |p| p.ptr else null);
+    }
+
+    pub fn drawGlyphs(
+        self: *Canvas,
+        glyphs: []const u16,
+        positions: []const Point,
+        origin: Point,
+        font: *const Font,
+        paint: ?*const Paint,
+    ) void {
+        if (glyphs.len != positions.len) return;
+        raw.skc_canvas_draw_glyphs(
+            self.ptr,
+            @intCast(glyphs.len),
+            if (glyphs.len == 0) null else glyphs.ptr,
+            if (positions.len == 0) null else @ptrCast(positions.ptr),
+            origin.toC(),
+            font.ptr,
+            if (paint) |p| p.ptr else null,
+        );
+    }
+
+    pub fn drawGlyphsWithClusters(
+        self: *Canvas,
+        glyphs: []const u16,
+        positions: []const Point,
+        clusters: []const u32,
+        utf8_text: []const u8,
+        origin: Point,
+        font: *const Font,
+        paint: ?*const Paint,
+    ) void {
+        if (glyphs.len != positions.len or glyphs.len != clusters.len) return;
+        raw.skc_canvas_draw_glyphs_with_clusters(
+            self.ptr,
+            @intCast(glyphs.len),
+            if (glyphs.len == 0) null else glyphs.ptr,
+            if (positions.len == 0) null else @ptrCast(positions.ptr),
+            if (clusters.len == 0) null else clusters.ptr,
+            @intCast(utf8_text.len),
+            if (utf8_text.len == 0) null else @ptrCast(utf8_text.ptr),
+            origin.toC(),
+            font.ptr,
+            if (paint) |p| p.ptr else null,
+        );
+    }
+
+    pub fn drawGlyphsRsxform(
+        self: *Canvas,
+        glyphs: []const u16,
+        xforms: []const RSXform,
+        origin: Point,
+        font: *const Font,
+        paint: ?*const Paint,
+    ) void {
+        if (glyphs.len != xforms.len) return;
+        raw.skc_canvas_draw_glyphs_rsxform(
+            self.ptr,
+            @intCast(glyphs.len),
+            if (glyphs.len == 0) null else glyphs.ptr,
+            if (xforms.len == 0) null else @ptrCast(xforms.ptr),
+            origin.toC(),
+            font.ptr,
+            if (paint) |p| p.ptr else null,
+        );
+    }
+
+    pub fn drawShadow(self: *Canvas, path: *const Path, z_plane_params: raw.skc_point3_t, light_pos: raw.skc_point3_t, light_radius: f32, ambient_color: Color, spot_color: Color, flags: u32) void {
+        raw.skc_canvas_draw_shadow(self.ptr, path.ptr, &z_plane_params, &light_pos, light_radius, ambient_color, spot_color, flags);
+    }
+
+    pub fn drawSlug(self: *Canvas, slug: *const Slug, paint: ?*const Paint) void {
+        raw.skc_canvas_draw_slug(self.ptr, slug.ptr, if (paint) |p| p.ptr else null);
+    }
+
+    pub fn drawAnnotation(self: *Canvas, rect: *const Rect, key: [:0]const u8, value: *Data) void {
+        raw.skc_canvas_draw_annotation(self.ptr, &rect.value, key.ptr, value.ptr);
+    }
+
+    pub fn annotateRectWithUrl(self: *Canvas, rect: *const Rect, value: *Data) void {
+        raw.skc_canvas_annotate_rect_with_url(self.ptr, &rect.value, value.ptr);
+    }
+
+    pub fn annotateNamedDestination(self: *Canvas, point: Point, value: *Data) void {
+        var p = point.toC();
+        raw.skc_canvas_annotate_named_destination(self.ptr, &p, value.ptr);
+    }
+
+    pub fn annotateLinkToDestination(self: *Canvas, rect: *const Rect, value: *Data) void {
+        raw.skc_canvas_annotate_link_to_destination(self.ptr, &rect.value, value.ptr);
+    }
+
+    pub fn experimentalDrawEdgeAaQuad(
+        self: *Canvas,
+        rect: *const Rect,
+        clip: ?*const [4]Point,
+        aa_flags: i32,
+        color: *const Color4f,
+        mode: i32,
+    ) void {
+        raw.skc_canvas_experimental_draw_edge_aa_quad(
+            self.ptr,
+            &rect.value,
+            if (clip) |c| @ptrCast(c) else null,
+            aa_flags,
+            &color.value,
+            mode,
         );
     }
 
@@ -2227,6 +3753,36 @@ pub const Canvas = struct {
         return .{ .ptr = p };
     }
 };
+
+pub fn androidFrameworkClipWithStencil(canvas: *Canvas) bool {
+    return raw.skc_android_framework_clip_with_stencil(canvas.ptr);
+}
+
+pub fn androidFrameworkSafetyNetLog(message: [:0]const u8) void {
+    raw.skc_android_framework_safety_net_log(message.ptr);
+}
+
+pub fn androidFrameworkGetSurfaceFromCanvas(canvas: *Canvas) ?Surface {
+    const p = raw.skc_android_framework_get_surface_from_canvas(canvas.ptr) orelse return null;
+    return .{ .ptr = p };
+}
+
+pub fn androidFrameworkSaveBehind(canvas: *Canvas, subset: *const Rect) i32 {
+    return raw.skc_android_framework_save_behind(canvas.ptr, &subset.value);
+}
+
+pub fn androidFrameworkResetClip(canvas: *Canvas) void {
+    raw.skc_android_framework_reset_clip(canvas.ptr);
+}
+
+pub fn androidFrameworkGetBaseWrappedCanvas(canvas: *Canvas) ?Canvas {
+    const p = raw.skc_android_framework_get_base_wrapped_canvas(canvas.ptr) orelse return null;
+    return .{ .ptr = p };
+}
+
+pub fn androidFrameworkShaderAsLinearGradient(shader: *const Shader, info: *AndroidLinearGradientInfo) bool {
+    return raw.skc_android_framework_shader_as_linear_gradient(shader.ptr, info);
+}
 
 pub const Surface = struct {
     ptr: *raw.skc_surface_t,
@@ -2290,6 +3846,49 @@ pub const Surface = struct {
         return raw.skc_surface_height(self.ptr);
     }
 
+    pub fn generationId(self: *Surface) u32 {
+        return raw.skc_surface_generation_id(self.ptr);
+    }
+
+    pub fn notifyContentWillChange(self: *Surface, mode: i32) void {
+        raw.skc_surface_notify_content_will_change(self.ptr, mode);
+    }
+
+    pub fn imageInfo(self: *const Surface) ?ImageInfo {
+        var out: raw.skc_image_info_t = undefined;
+        if (!raw.skc_surface_get_image_info(self.ptr, &out)) return null;
+        return .{ .value = out };
+    }
+
+    pub fn props(self: *const Surface) ?SurfaceProps {
+        var out: raw.skc_surface_props_t = undefined;
+        if (!raw.skc_surface_get_props(self.ptr, &out)) return null;
+        return .{ .value = out };
+    }
+
+    pub fn peekPixels(self: *const Surface) ?struct {
+        info: ImageInfo,
+        pixels: ?*const anyopaque,
+        row_bytes: usize,
+    } {
+        var out_info: raw.skc_image_info_t = undefined;
+        var out_pixels: ?*const anyopaque = null;
+        var out_row_bytes: usize = 0;
+        if (!raw.skc_surface_peek_pixels(self.ptr, &out_info, @ptrCast(&out_pixels), &out_row_bytes)) {
+            return null;
+        }
+        return .{
+            .info = .{ .value = out_info },
+            .pixels = out_pixels,
+            .row_bytes = out_row_bytes,
+        };
+    }
+
+    pub fn makeSurface(self: *const Surface, image_info: *const ImageInfo) ?Surface {
+        const p = raw.skc_surface_make_surface(self.ptr, &image_info.value) orelse return null;
+        return .{ .ptr = p };
+    }
+
     pub fn canvas(self: *const Surface) ?Canvas {
         const p = raw.skc_surface_get_canvas(self.ptr) orelse return null;
         return .{ .ptr = p };
@@ -2323,6 +3922,92 @@ pub const Surface = struct {
         );
     }
 
+    pub fn writePixels(
+        self: *Surface,
+        src_info: *const ImageInfo,
+        src_pixels: []const u8,
+        src_row_bytes: usize,
+        dst_x: i32,
+        dst_y: i32,
+    ) bool {
+        return raw.skc_surface_write_pixels(
+            self.ptr,
+            &src_info.value,
+            if (src_pixels.len == 0) null else @ptrCast(src_pixels.ptr),
+            src_row_bytes,
+            dst_x,
+            dst_y,
+        );
+    }
+
+    pub fn asyncRescaleAndReadPixels(
+        self: *const Surface,
+        dst_info: *const ImageInfo,
+        src_rect: *const IRect,
+        rescale_gamma: i32,
+        rescale_mode: i32,
+        callback: AsyncReadResultProc,
+        user_context: ?*anyopaque,
+    ) void {
+        raw.skc_surface_async_rescale_and_read_pixels(
+            self.ptr,
+            &dst_info.value,
+            &src_rect.value,
+            rescale_gamma,
+            rescale_mode,
+            callback,
+            user_context,
+        );
+    }
+
+    pub fn asyncRescaleAndReadPixelsYuv420(
+        self: *const Surface,
+        yuv_color_space: i32,
+        dst_color_space: ?*const ColorSpace,
+        src_rect: *const IRect,
+        dst_size: raw.skc_ipoint_t,
+        rescale_gamma: i32,
+        rescale_mode: i32,
+        callback: AsyncReadResultProc,
+        user_context: ?*anyopaque,
+    ) void {
+        raw.skc_surface_async_rescale_and_read_pixels_yuv420(
+            self.ptr,
+            yuv_color_space,
+            if (dst_color_space) |v| v.ptr else null,
+            &src_rect.value,
+            dst_size,
+            rescale_gamma,
+            rescale_mode,
+            callback,
+            user_context,
+        );
+    }
+
+    pub fn asyncRescaleAndReadPixelsYuva420(
+        self: *const Surface,
+        yuv_color_space: i32,
+        dst_color_space: ?*const ColorSpace,
+        src_rect: *const IRect,
+        dst_size: raw.skc_ipoint_t,
+        rescale_gamma: i32,
+        rescale_mode: i32,
+        callback: AsyncReadResultProc,
+        user_context: ?*anyopaque,
+    ) void {
+        raw.skc_surface_async_rescale_and_read_pixels_yuva420(
+            self.ptr,
+            yuv_color_space,
+            if (dst_color_space) |v| v.ptr else null,
+            &src_rect.value,
+            dst_size,
+            rescale_gamma,
+            rescale_mode,
+            callback,
+            user_context,
+        );
+    }
+
     pub fn wrapCaMetalLayer(
         context: *const GrRecordingContext,
         layer: ?*const anyopaque,
@@ -2331,7 +4016,7 @@ pub const Surface = struct {
         color_type: i32,
         color_space: ?*const ColorSpace,
         surface_props: ?*const SurfaceProps,
-        out_drawable: ?*const ?*const anyopaque,
+        out_drawable: ?*?*const anyopaque,
     ) ?Surface {
         const p = raw.skc_surface_wrap_ca_metal_layer(
             context.ptr,
@@ -2341,7 +4026,7 @@ pub const Surface = struct {
             color_type,
             if (color_space) |cs| cs.ptr else null,
             if (surface_props) |sp| &sp.value else null,
-            @ptrCast(out_drawable),
+            if (out_drawable) |v| @ptrCast(v) else null,
         ) orelse return null;
         return .{ .ptr = p };
     }
@@ -2486,6 +4171,25 @@ pub const Surface = struct {
     pub fn ganeshFlushAndSubmit(self: *Surface) void {
         raw.skc_surface_ganesh_flush_and_submit(self.ptr);
     }
+
+    pub fn ganeshWaitSemaphore(
+        self: *Surface,
+        semaphore: *const GrBackendSemaphore,
+        delete_semaphore_after_wait: bool,
+    ) bool {
+        return raw.skc_surface_ganesh_wait(self.ptr, semaphore.ptr, 1, delete_semaphore_after_wait);
+    }
+
+    pub fn ganeshCharacterize(self: *const Surface, characterization: *GrSurfaceCharacterization) bool {
+        return raw.skc_surface_ganesh_characterize(self.ptr, characterization.ptr);
+    }
+
+    pub fn ganeshIsCompatible(
+        self: *const Surface,
+        characterization: *const GrSurfaceCharacterization,
+    ) bool {
+        return raw.skc_surface_ganesh_is_compatible(self.ptr, characterization.ptr);
+    }
 };
 
 pub fn rgbToHsv(red: u8, green: u8, blue: u8) [3]f32 {
@@ -2506,6 +4210,52 @@ pub fn premultiplyColor(color: Color) PMColor {
     return raw.skc_premultiply_color(color);
 }
 
+pub fn androidAhardwarebufferExternalFormatColorType() i32 {
+    return raw.skc_android_ahardwarebuffer_external_format_color_type();
+}
+
+pub fn androidAhardwarebufferGetSkColorTypeFromBufferFormat(buffer_format: u32) i32 {
+    return raw.skc_android_ahardwarebuffer_get_sk_color_type_from_buffer_format(buffer_format);
+}
+
+pub fn grAhardwarebufferGetGlBackendFormat(
+    context: *const GrDirectContext,
+    buffer_format: u32,
+    require_known_format: bool,
+) ?GrBackendFormat {
+    var out = GrBackendFormat.init() orelse return null;
+    if (!raw.skc_gr_ahardwarebuffer_get_gl_backend_format(
+        context.ptr,
+        buffer_format,
+        require_known_format,
+        out.ptr,
+    )) {
+        out.deinit();
+        return null;
+    }
+    return out;
+}
+
+pub fn grAhardwarebufferGetVulkanBackendFormat(
+    context: *const GrDirectContext,
+    hardware_buffer: ?*anyopaque,
+    buffer_format: u32,
+    require_known_format: bool,
+) ?GrBackendFormat {
+    var out = GrBackendFormat.init() orelse return null;
+    if (!raw.skc_gr_ahardwarebuffer_get_vulkan_backend_format(
+        context.ptr,
+        hardware_buffer,
+        buffer_format,
+        require_known_format,
+        out.ptr,
+    )) {
+        out.deinit();
+        return null;
+    }
+    return out;
+}
+
 pub fn unpremulGetScale(alpha: u8) u32 {
     return raw.skc_unpremul_get_scale(alpha);
 }
@@ -2516,6 +4266,10 @@ pub fn unpremulApplyScale(scale: u32, component: u8) u8 {
 
 pub fn unpremulPmcolorToColor(color: PMColor) Color {
     return raw.skc_unpremul_pmcolor_to_color(color);
+}
+
+pub fn milestone() i32 {
+    return raw.skc_milestone();
 }
 
 pub const Color4f = struct {
@@ -2537,6 +4291,8 @@ pub const Color4f = struct {
         return .{ .value = raw.skc_color4f_from_bytes_rgba(rgba_bytes) };
     }
 };
+
+pub const AndroidLinearGradientInfo = raw.skc_android_linear_gradient_info_t;
 
 pub fn blendModeAsCoeff(mode: i32) ?struct { src: i32, dst: i32 } {
     var src: i32 = 0;
@@ -2639,8 +4395,32 @@ pub const M44 = struct {
         return .{ .value = raw.skc_m44_make_rotate(axis, radians) };
     }
 
+    pub fn rectToRect(src: *const Rect, dst: *const Rect) M44 {
+        return .{ .value = raw.skc_m44_make_rect_to_rect(&src.value, &dst.value) };
+    }
+
+    pub fn lookAt(eye: V3, center: V3, up: V3) M44 {
+        return .{ .value = raw.skc_m44_make_look_at(eye, center, up) };
+    }
+
+    pub fn perspective(near: f32, far: f32, angle: f32) M44 {
+        return .{ .value = raw.skc_m44_make_perspective(near, far, angle) };
+    }
+
+    pub fn makeRows(r0: V4, r1: V4, r2: V4, r3: V4) M44 {
+        return .{ .value = raw.skc_m44_make_rows(r0, r1, r2, r3) };
+    }
+
+    pub fn makeCols(c0: V4, c1: V4, c2: V4, c3: V4) M44 {
+        return .{ .value = raw.skc_m44_make_cols(c0, c1, c2, c3) };
+    }
+
     pub fn fromRowMajor(src16: [16]f32) M44 {
         return .{ .value = raw.skc_m44_from_row_major(&src16) };
+    }
+
+    pub fn fromColMajor(src16: [16]f32) M44 {
+        return .{ .value = raw.skc_m44_from_col_major(&src16) };
     }
 
     pub fn toRowMajor(self: *const M44) [16]f32 {
@@ -2649,10 +4429,32 @@ pub const M44 = struct {
         return dst;
     }
 
+    pub fn toColMajor(self: *const M44) [16]f32 {
+        var dst: [16]f32 = undefined;
+        raw.skc_m44_to_col_major(&self.value, &dst);
+        return dst;
+    }
+
     pub fn concat(a: M44, b: M44) M44 {
         var out = M44.identity();
         raw.skc_m44_concat(&out.value, &a.value, &b.value);
         return out;
+    }
+
+    pub fn preConcat(self: *M44, other: *const M44) void {
+        raw.skc_m44_pre_concat(&self.value, &other.value);
+    }
+
+    pub fn postConcat(self: *M44, other: *const M44) void {
+        raw.skc_m44_post_concat(&self.value, &other.value);
+    }
+
+    pub fn transpose(self: *const M44) M44 {
+        return .{ .value = raw.skc_m44_transpose(&self.value) };
+    }
+
+    pub fn normalizePerspective(self: *M44) void {
+        raw.skc_m44_normalize_perspective(&self.value);
     }
 
     pub fn invert(self: *const M44) ?M44 {
@@ -2665,6 +4467,34 @@ pub const M44 = struct {
 
     pub fn eql(a: *const M44, b: *const M44) bool {
         return raw.skc_m44_equal(&a.value, &b.value);
+    }
+
+    pub fn setTranslate(self: *M44, x: f32, y: f32, z: f32) void {
+        raw.skc_m44_set_translate(&self.value, x, y, z);
+    }
+
+    pub fn setScale(self: *M44, x: f32, y: f32, z: f32) void {
+        raw.skc_m44_set_scale(&self.value, x, y, z);
+    }
+
+    pub fn setRotate(self: *M44, axis: V3, radians: f32) void {
+        raw.skc_m44_set_rotate(&self.value, axis, radians);
+    }
+
+    pub fn preTranslate(self: *M44, x: f32, y: f32, z: f32) void {
+        raw.skc_m44_pre_translate(&self.value, x, y, z);
+    }
+
+    pub fn postTranslate(self: *M44, x: f32, y: f32, z: f32) void {
+        raw.skc_m44_post_translate(&self.value, x, y, z);
+    }
+
+    pub fn preScale(self: *M44, x: f32, y: f32, z: f32) void {
+        raw.skc_m44_pre_scale(&self.value, x, y, z);
+    }
+
+    pub fn postScale(self: *M44, x: f32, y: f32, z: f32) void {
+        raw.skc_m44_post_scale(&self.value, x, y, z);
     }
 
     pub fn map(self: *const M44, v: V4) V4 {
@@ -3010,6 +4840,113 @@ pub const RefCnt = struct {
     }
 };
 
+pub const Flattenable = struct {
+    ptr: *raw.skc_flattenable_t,
+
+    pub fn ref(self: *const Flattenable) ?Flattenable {
+        const p = raw.skc_flattenable_ref(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn deinit(self: *Flattenable) void {
+        raw.skc_flattenable_unref(self.ptr);
+        self.* = undefined;
+    }
+
+    pub fn flattenableType(self: *const Flattenable) i32 {
+        return raw.skc_flattenable_get_type(self.ptr);
+    }
+
+    pub fn typeNameZ(self: *const Flattenable) ?[*:0]const u8 {
+        const p = raw.skc_flattenable_get_type_name(self.ptr) orelse return null;
+        return @ptrCast(p);
+    }
+
+    pub fn serialize(self: *const Flattenable) ?Data {
+        const p = raw.skc_flattenable_serialize(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn deserialize(flattenable_type: i32, data: []const u8) ?Flattenable {
+        const p = raw.skc_flattenable_deserialize(
+            flattenable_type,
+            if (data.len == 0) null else @ptrCast(data.ptr),
+            data.len,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn fromShader(shader: *const Shader) ?Flattenable {
+        const p = raw.skc_flattenable_from_shader(shader.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn fromColorFilter(filter: *const ColorFilter) ?Flattenable {
+        const p = raw.skc_flattenable_from_color_filter(filter.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn fromBlender(blender: *const Blender) ?Flattenable {
+        const p = raw.skc_flattenable_from_blender(blender.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn fromImageFilter(filter: *const ImageFilter) ?Flattenable {
+        const p = raw.skc_flattenable_from_image_filter(filter.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn fromMaskFilter(filter: *const MaskFilter) ?Flattenable {
+        const p = raw.skc_flattenable_from_mask_filter(filter.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn fromPathEffect(effect: *const PathEffect) ?Flattenable {
+        const p = raw.skc_flattenable_from_path_effect(effect.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn fromDrawable(drawable: *const Drawable) ?Flattenable {
+        const p = raw.skc_flattenable_from_drawable(drawable.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn asShader(self: *const Flattenable) ?Shader {
+        const p = raw.skc_flattenable_as_shader(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn asColorFilter(self: *const Flattenable) ?ColorFilter {
+        const p = raw.skc_flattenable_as_color_filter(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn asBlender(self: *const Flattenable) ?Blender {
+        const p = raw.skc_flattenable_as_blender(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn asImageFilter(self: *const Flattenable) ?ImageFilter {
+        const p = raw.skc_flattenable_as_image_filter(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn asMaskFilter(self: *const Flattenable) ?MaskFilter {
+        const p = raw.skc_flattenable_as_mask_filter(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn asPathEffect(self: *const Flattenable) ?PathEffect {
+        const p = raw.skc_flattenable_as_path_effect(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn asDrawable(self: *const Flattenable) ?Drawable {
+        const p = raw.skc_flattenable_as_drawable(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+};
+
 pub fn swapRb(dest: []u32, src: []const u32) void {
     const n = @min(dest.len, src.len);
     raw.skc_swap_rb(dest.ptr, src.ptr, @intCast(n));
@@ -3155,6 +5092,36 @@ pub const RRect = struct {
     }
 };
 
+pub const Arc = struct {
+    value: raw.skc_arc_t,
+
+    pub fn make(oval: *const Rect, start_angle: f32, sweep_angle: f32, arc_type: u32) Arc {
+        return .{ .value = raw.skc_arc_make(&oval.value, start_angle, sweep_angle, arc_type) };
+    }
+};
+
+pub const SaveLayerRec = struct {
+    value: raw.skc_save_layer_rec_t,
+
+    pub fn init(
+        bounds: ?*const Rect,
+        paint: ?*const Paint,
+        backdrop: ?*const ImageFilter,
+        blender: ?*const Blender,
+        flags: u32,
+    ) SaveLayerRec {
+        return .{
+            .value = .{
+                .bounds = if (bounds) |v| &v.value else null,
+                .paint = if (paint) |v| v.ptr else null,
+                .backdrop = if (backdrop) |v| v.ptr else null,
+                .blender = if (blender) |v| v.ptr else null,
+                .flags = flags,
+            },
+        };
+    }
+};
+
 pub const Matrix = struct {
     value: raw.skc_matrix_t,
 
@@ -3202,6 +5169,72 @@ pub const Matrix = struct {
         raw.skc_matrix_map_point(&self.value, x, y, &out_x, &out_y);
         return .{ .x = out_x, .y = out_y };
     }
+
+    pub fn mapOrigin(self: *const Matrix) Point {
+        return Point.fromC(raw.skc_matrix_map_origin(&self.value));
+    }
+
+    pub fn mapVector(self: *const Matrix, vector: Point) Point {
+        return Point.fromC(raw.skc_matrix_map_vector(&self.value, vector.toC()));
+    }
+
+    pub fn mapRect(self: *const Matrix, src: *const Rect) ?Rect {
+        var out: raw.skc_rect_t = undefined;
+        if (!raw.skc_matrix_map_rect(&self.value, &src.value, &out)) {
+            return null;
+        }
+        return .{ .value = out };
+    }
+
+    pub fn isSimilarity(self: *const Matrix) bool {
+        return raw.skc_matrix_is_similarity(&self.value);
+    }
+
+    pub fn preservesRightAngles(self: *const Matrix) bool {
+        return raw.skc_matrix_preserves_right_angles(&self.value);
+    }
+
+    pub fn setPolyToPoly(self: *Matrix, src: []const Point, dst: []const Point) bool {
+        if (src.len != dst.len) return false;
+        if (src.len > 4) return false;
+        return raw.skc_matrix_set_poly_to_poly(
+            &self.value,
+            if (src.len == 0) null else @ptrCast(src.ptr),
+            if (dst.len == 0) null else @ptrCast(dst.ptr),
+            @intCast(src.len),
+        );
+    }
+
+    pub fn mapRadius(self: *const Matrix, radius: f32) f32 {
+        return raw.skc_matrix_map_radius(&self.value, radius);
+    }
+
+    pub fn minScale(self: *const Matrix) f32 {
+        return raw.skc_matrix_get_min_scale(&self.value);
+    }
+
+    pub fn maxScale(self: *const Matrix) f32 {
+        return raw.skc_matrix_get_max_scale(&self.value);
+    }
+
+    pub fn decomposeScale(self: *const Matrix) ?struct { scale: Point, remaining: Matrix } {
+        var sx: f32 = 0;
+        var sy: f32 = 0;
+        var rem: raw.skc_matrix_t = undefined;
+        if (!raw.skc_matrix_decompose_scale(&self.value, &sx, &sy, &rem)) return null;
+        return .{ .scale = .{ .x = sx, .y = sy }, .remaining = .{ .value = rem } };
+    }
+
+    pub fn mapRectToQuad(self: *const Matrix, rect: *const Rect) [4]Point {
+        var out: [4]raw.skc_point_t = undefined;
+        raw.skc_matrix_map_rect_to_quad(&self.value, &rect.value, &out);
+        return .{
+            Point.fromC(out[0]),
+            Point.fromC(out[1]),
+            Point.fromC(out[2]),
+            Point.fromC(out[3]),
+        };
+    }
 };
 
 pub const SamplingOptions = struct {
@@ -3227,106 +5260,529 @@ pub const SamplingOptions = struct {
 pub const ColorMatrix = struct {
     value: raw.skc_color_matrix_t,
 
-    pub fn makeIdentity() ColorMatrix { return .{ .value = raw.skc_color_matrix_make_identity() }; }
-    pub fn makeScale(r: f32, g: f32, b: f32, a: f32) ColorMatrix { return .{ .value = raw.skc_color_matrix_make_scale(r, g, b, a) }; }
-    pub fn rgbToYuv(yuv_color_space: i32) ColorMatrix { return .{ .value = raw.skc_color_matrix_rgb_to_yuv(yuv_color_space) }; }
-    pub fn yuvToRgb(yuv_color_space: i32) ColorMatrix { return .{ .value = raw.skc_color_matrix_yuv_to_rgb(yuv_color_space) }; }
-    pub fn setIdentity(self: *ColorMatrix) void { raw.skc_color_matrix_set_identity(&self.value); }
-    pub fn setScale(self: *ColorMatrix, r: f32, g: f32, b: f32, a: f32) void { raw.skc_color_matrix_set_scale(&self.value, r, g, b, a); }
-    pub fn postTranslate(self: *ColorMatrix, dr: f32, dg: f32, db: f32, da: f32) void { raw.skc_color_matrix_post_translate(&self.value, dr, dg, db, da); }
-    pub fn setConcat(out: *ColorMatrix, a: *const ColorMatrix, b: *const ColorMatrix) void { raw.skc_color_matrix_set_concat(&out.value, &a.value, &b.value); }
-    pub fn preConcat(self: *ColorMatrix, other: *const ColorMatrix) void { raw.skc_color_matrix_pre_concat(&self.value, &other.value); }
-    pub fn postConcat(self: *ColorMatrix, other: *const ColorMatrix) void { raw.skc_color_matrix_post_concat(&self.value, &other.value); }
-    pub fn setSaturation(self: *ColorMatrix, sat: f32) void { raw.skc_color_matrix_set_saturation(&self.value, sat); }
-    pub fn setRowMajor(self: *ColorMatrix, src20: *const [20]f32) void { raw.skc_color_matrix_set_row_major(&self.value, src20); }
-    pub fn rowMajor(self: *const ColorMatrix, dst20: *[20]f32) void { raw.skc_color_matrix_get_row_major(&self.value, dst20); }
+    pub fn makeIdentity() ColorMatrix {
+        return .{ .value = raw.skc_color_matrix_make_identity() };
+    }
+    pub fn makeScale(r: f32, g: f32, b: f32, a: f32) ColorMatrix {
+        return .{ .value = raw.skc_color_matrix_make_scale(r, g, b, a) };
+    }
+    pub fn rgbToYuv(yuv_color_space: i32) ColorMatrix {
+        return .{ .value = raw.skc_color_matrix_rgb_to_yuv(yuv_color_space) };
+    }
+    pub fn yuvToRgb(yuv_color_space: i32) ColorMatrix {
+        return .{ .value = raw.skc_color_matrix_yuv_to_rgb(yuv_color_space) };
+    }
+    pub fn setIdentity(self: *ColorMatrix) void {
+        raw.skc_color_matrix_set_identity(&self.value);
+    }
+    pub fn setScale(self: *ColorMatrix, r: f32, g: f32, b: f32, a: f32) void {
+        raw.skc_color_matrix_set_scale(&self.value, r, g, b, a);
+    }
+    pub fn postTranslate(self: *ColorMatrix, dr: f32, dg: f32, db: f32, da: f32) void {
+        raw.skc_color_matrix_post_translate(&self.value, dr, dg, db, da);
+    }
+    pub fn setConcat(out: *ColorMatrix, a: *const ColorMatrix, b: *const ColorMatrix) void {
+        raw.skc_color_matrix_set_concat(&out.value, &a.value, &b.value);
+    }
+    pub fn preConcat(self: *ColorMatrix, other: *const ColorMatrix) void {
+        raw.skc_color_matrix_pre_concat(&self.value, &other.value);
+    }
+    pub fn postConcat(self: *ColorMatrix, other: *const ColorMatrix) void {
+        raw.skc_color_matrix_post_concat(&self.value, &other.value);
+    }
+    pub fn setSaturation(self: *ColorMatrix, sat: f32) void {
+        raw.skc_color_matrix_set_saturation(&self.value, sat);
+    }
+    pub fn setRowMajor(self: *ColorMatrix, src20: *const [20]f32) void {
+        raw.skc_color_matrix_set_row_major(&self.value, src20);
+    }
+    pub fn rowMajor(self: *const ColorMatrix, dst20: *[20]f32) void {
+        raw.skc_color_matrix_get_row_major(&self.value, dst20);
+    }
 };
 
 pub const HighContrastConfig = struct {
     value: raw.skc_high_contrast_config_t,
-    pub fn make(grayscale: bool, invert_style: i32, contrast: f32) HighContrastConfig { return .{ .value = raw.skc_high_contrast_config_make(grayscale, invert_style, contrast) }; }
-    pub fn isValid(self: *const HighContrastConfig) bool { return raw.skc_high_contrast_config_is_valid(&self.value); }
+    pub fn make(grayscale: bool, invert_style: i32, contrast: f32) HighContrastConfig {
+        return .{ .value = raw.skc_high_contrast_config_make(grayscale, invert_style, contrast) };
+    }
+    pub fn isValid(self: *const HighContrastConfig) bool {
+        return raw.skc_high_contrast_config_is_valid(&self.value);
+    }
 };
 
 pub const PathEffect = struct {
     ptr: *raw.skc_path_effect_t,
-    pub fn ref(self: *const PathEffect) ?PathEffect { const p = raw.skc_path_effect_ref(self.ptr) orelse return null; return .{ .ptr = p }; }
-    pub fn deinit(self: *PathEffect) void { raw.skc_path_effect_unref(self.ptr); self.* = undefined; }
-    pub fn serialize(self: *const PathEffect) ?Data { const p = raw.skc_path_effect_serialize(self.ptr) orelse return null; return .{ .ptr = p }; }
-    pub fn deserialize(bytes: []const u8) ?PathEffect { const p = raw.skc_path_effect_deserialize(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len) orelse return null; return .{ .ptr = p }; }
-    pub fn makeCorner(radius: f32) ?PathEffect { const p = raw.skc_path_effect_make_corner(radius) orelse return null; return .{ .ptr = p }; }
-    pub fn makeDash(intervals: []const f32, phase: f32) ?PathEffect { const p = raw.skc_path_effect_make_dash(if (intervals.len == 0) null else @ptrCast(intervals.ptr), @intCast(intervals.len), phase) orelse return null; return .{ .ptr = p }; }
-    pub fn makeDiscrete(seg_length: f32, deviation: f32, seed_assist: u32) ?PathEffect { const p = raw.skc_path_effect_make_discrete(seg_length, deviation, seed_assist) orelse return null; return .{ .ptr = p }; }
-    pub fn makeTrim(start_t: f32, stop_t: f32, mode: i32) ?PathEffect { const p = raw.skc_path_effect_make_trim(start_t, stop_t, mode) orelse return null; return .{ .ptr = p }; }
-    pub fn make1dPath(path: *const Path, advance: f32, phase: f32, style: i32) ?PathEffect { const p = raw.skc_path_effect_make_1d_path(path.ptr, advance, phase, style) orelse return null; return .{ .ptr = p }; }
-    pub fn makeLine2d(line_width: f32, matrix: *const Matrix) ?PathEffect { const p = raw.skc_path_effect_make_line_2d(line_width, &matrix.value) orelse return null; return .{ .ptr = p }; }
-    pub fn makePath2d(matrix: *const Matrix, path: *const Path) ?PathEffect { const p = raw.skc_path_effect_make_path_2d(&matrix.value, path.ptr) orelse return null; return .{ .ptr = p }; }
+    pub fn ref(self: *const PathEffect) ?PathEffect {
+        const p = raw.skc_path_effect_ref(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn deinit(self: *PathEffect) void {
+        raw.skc_path_effect_unref(self.ptr);
+        self.* = undefined;
+    }
+    pub fn serialize(self: *const PathEffect) ?Data {
+        const p = raw.skc_path_effect_serialize(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn deserialize(bytes: []const u8) ?PathEffect {
+        const p = raw.skc_path_effect_deserialize(if (bytes.len == 0) null else @ptrCast(bytes.ptr), bytes.len) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeCorner(radius: f32) ?PathEffect {
+        const p = raw.skc_path_effect_make_corner(radius) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeDash(intervals: []const f32, phase: f32) ?PathEffect {
+        const p = raw.skc_path_effect_make_dash(if (intervals.len == 0) null else @ptrCast(intervals.ptr), @intCast(intervals.len), phase) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeDiscrete(seg_length: f32, deviation: f32, seed_assist: u32) ?PathEffect {
+        const p = raw.skc_path_effect_make_discrete(seg_length, deviation, seed_assist) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeTrim(start_t: f32, stop_t: f32, mode: i32) ?PathEffect {
+        const p = raw.skc_path_effect_make_trim(start_t, stop_t, mode) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn make1dPath(path: *const Path, advance: f32, phase: f32, style: i32) ?PathEffect {
+        const p = raw.skc_path_effect_make_1d_path(path.ptr, advance, phase, style) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeLine2d(line_width: f32, matrix: *const Matrix) ?PathEffect {
+        const p = raw.skc_path_effect_make_line_2d(line_width, &matrix.value) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makePath2d(matrix: *const Matrix, path: *const Path) ?PathEffect {
+        const p = raw.skc_path_effect_make_path_2d(&matrix.value, path.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeSum(first: *const PathEffect, second: *const PathEffect) ?PathEffect {
+        const p = raw.skc_path_effect_make_sum(first.ptr, second.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeCompose(outer: *const PathEffect, inner: *const PathEffect) ?PathEffect {
+        const p = raw.skc_path_effect_make_compose(outer.ptr, inner.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
 };
 
 pub const MaskFilter = struct {
     ptr: *raw.skc_mask_filter_t,
-    pub fn ref(self: *const MaskFilter) ?MaskFilter { const p = raw.skc_mask_filter_ref(self.ptr) orelse return null; return .{ .ptr = p }; }
-    pub fn deinit(self: *MaskFilter) void { raw.skc_mask_filter_unref(self.ptr); self.* = undefined; }
-    pub fn makeShader(shader: *const Shader) ?MaskFilter { const p = raw.skc_mask_filter_make_shader(shader.ptr) orelse return null; return .{ .ptr = p }; }
-    pub fn makeTable(table: *const [256]u8) ?MaskFilter { const p = raw.skc_mask_filter_make_table(table) orelse return null; return .{ .ptr = p }; }
-    pub fn makeTableGamma(gamma: f32) ?MaskFilter { const p = raw.skc_mask_filter_make_table_gamma(gamma) orelse return null; return .{ .ptr = p }; }
-    pub fn makeTableClip(min: u8, max: u8) ?MaskFilter { const p = raw.skc_mask_filter_make_table_clip(min, max) orelse return null; return .{ .ptr = p }; }
-    pub fn makeGammaTable(table: *[256]u8, gamma: f32) void { raw.skc_table_mask_filter_make_gamma_table(table, gamma); }
-    pub fn makeClipTable(table: *[256]u8, min: u8, max: u8) void { raw.skc_table_mask_filter_make_clip_table(table, min, max); }
+    pub fn ref(self: *const MaskFilter) ?MaskFilter {
+        const p = raw.skc_mask_filter_ref(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn deinit(self: *MaskFilter) void {
+        raw.skc_mask_filter_unref(self.ptr);
+        self.* = undefined;
+    }
+    pub fn makeShader(shader: *const Shader) ?MaskFilter {
+        const p = raw.skc_mask_filter_make_shader(shader.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeBlur(style: i32, sigma: f32, respect_ctm: bool) ?MaskFilter {
+        const p = raw.skc_mask_filter_make_blur(style, sigma, respect_ctm) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeTable(table: *const [256]u8) ?MaskFilter {
+        const p = raw.skc_mask_filter_make_table(table) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeTableGamma(gamma: f32) ?MaskFilter {
+        const p = raw.skc_mask_filter_make_table_gamma(gamma) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeTableClip(min: u8, max: u8) ?MaskFilter {
+        const p = raw.skc_mask_filter_make_table_clip(min, max) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeGammaTable(table: *[256]u8, gamma: f32) void {
+        raw.skc_table_mask_filter_make_gamma_table(table, gamma);
+    }
+    pub fn makeClipTable(table: *[256]u8, min: u8, max: u8) void {
+        raw.skc_table_mask_filter_make_clip_table(table, min, max);
+    }
 };
 
 pub const ColorFilter = struct {
     ptr: *raw.skc_color_filter_t,
-    pub fn ref(self: *const ColorFilter) ?ColorFilter { const p = raw.skc_color_filter_ref(self.ptr) orelse return null; return .{ .ptr = p }; }
-    pub fn deinit(self: *ColorFilter) void { raw.skc_color_filter_unref(self.ptr); self.* = undefined; }
-    pub fn makeOverdraw(colors: *const [6]u32) ?ColorFilter { const p = raw.skc_color_filter_make_overdraw(colors) orelse return null; return .{ .ptr = p }; }
-    pub fn makeLighting(mul: u32, add: u32) ?ColorFilter { const p = raw.skc_color_filter_make_lighting(mul, add) orelse return null; return .{ .ptr = p }; }
-    pub fn makeMatrix(matrix: *const ColorMatrix, clamp: bool) ?ColorFilter { const p = raw.skc_color_filter_make_matrix(&matrix.value, clamp) orelse return null; return .{ .ptr = p }; }
-    pub fn makeHslaMatrix(matrix: *const ColorMatrix) ?ColorFilter { const p = raw.skc_color_filter_make_hsla_matrix(&matrix.value) orelse return null; return .{ .ptr = p }; }
-    pub fn makeLuma() ?ColorFilter { const p = raw.skc_color_filter_make_luma() orelse return null; return .{ .ptr = p }; }
-    pub fn makeHighContrast(config: *const HighContrastConfig) ?ColorFilter { const p = raw.skc_color_filter_make_high_contrast(&config.value) orelse return null; return .{ .ptr = p }; }
+    pub fn ref(self: *const ColorFilter) ?ColorFilter {
+        const p = raw.skc_color_filter_ref(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn deinit(self: *ColorFilter) void {
+        raw.skc_color_filter_unref(self.ptr);
+        self.* = undefined;
+    }
+    pub fn makeOverdraw(colors: *const [6]u32) ?ColorFilter {
+        const p = raw.skc_color_filter_make_overdraw(colors) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeLighting(mul: u32, add: u32) ?ColorFilter {
+        const p = raw.skc_color_filter_make_lighting(mul, add) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeMatrix(matrix: *const ColorMatrix, clamp: bool) ?ColorFilter {
+        const p = raw.skc_color_filter_make_matrix(&matrix.value, clamp) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeMatrixRowMajor(row_major_20: *const [20]f32, clamp: bool) ?ColorFilter {
+        const p = raw.skc_color_filter_make_matrix_row_major(row_major_20, clamp) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeHslaMatrix(matrix: *const ColorMatrix) ?ColorFilter {
+        const p = raw.skc_color_filter_make_hsla_matrix(&matrix.value) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeHslaMatrixRowMajor(row_major_20: *const [20]f32) ?ColorFilter {
+        const p = raw.skc_color_filter_make_hsla_matrix_row_major(row_major_20) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeLuma() ?ColorFilter {
+        const p = raw.skc_color_filter_make_luma() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeLinearToSrgbGamma() ?ColorFilter {
+        const p = raw.skc_color_filter_make_linear_to_srgb_gamma() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeSrgbToLinearGamma() ?ColorFilter {
+        const p = raw.skc_color_filter_make_srgb_to_linear_gamma() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeLerp(t: f32, dst: *const ColorFilter, src: *const ColorFilter) ?ColorFilter {
+        const p = raw.skc_color_filter_make_lerp(t, dst.ptr, src.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeCompose(outer: *const ColorFilter, inner: *const ColorFilter) ?ColorFilter {
+        const p = raw.skc_color_filter_make_compose(outer.ptr, inner.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeBlend(color: Color, blend_mode: i32) ?ColorFilter {
+        const p = raw.skc_color_filter_make_blend(color, blend_mode) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeBlend4f(color: *const Color4f, color_space: ?*const ColorSpace, blend_mode: i32) ?ColorFilter {
+        const p = raw.skc_color_filter_make_blend4f(&color.value, if (color_space) |v| v.ptr else null, blend_mode) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeTable(table: *const [256]u8) ?ColorFilter {
+        const p = raw.skc_color_filter_make_table(table) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeTableArgb(table_a: *const [256]u8, table_r: *const [256]u8, table_g: *const [256]u8, table_b: *const [256]u8) ?ColorFilter {
+        const p = raw.skc_color_filter_make_table_argb(table_a, table_r, table_g, table_b) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeTableShared(table: *const ColorTable) ?ColorFilter {
+        const p = raw.skc_color_filter_make_table_shared(table.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeWithWorkingColorSpace(filter: *const ColorFilter, color_space: ?*const ColorSpace) ?ColorFilter {
+        const p = raw.skc_color_filter_make_with_working_color_space(filter.ptr, if (color_space) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeHighContrast(config: *const HighContrastConfig) ?ColorFilter {
+        const p = raw.skc_color_filter_make_high_contrast(&config.value) orelse return null;
+        return .{ .ptr = p };
+    }
 };
 
 pub const Blender = struct {
     ptr: *raw.skc_blender_t,
-    pub fn ref(self: *const Blender) ?Blender { const p = raw.skc_blender_ref(self.ptr) orelse return null; return .{ .ptr = p }; }
-    pub fn deinit(self: *Blender) void { raw.skc_blender_unref(self.ptr); self.* = undefined; }
-    pub fn makeArithmetic(k1: f32, k2: f32, k3: f32, k4: f32, enforce_premul: bool) ?Blender { const p = raw.skc_blender_make_arithmetic(k1, k2, k3, k4, enforce_premul) orelse return null; return .{ .ptr = p }; }
-    pub fn makeMode(blend_mode: i32) ?Blender { const p = raw.skc_blender_make_mode(blend_mode) orelse return null; return .{ .ptr = p }; }
+    pub fn ref(self: *const Blender) ?Blender {
+        const p = raw.skc_blender_ref(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn deinit(self: *Blender) void {
+        raw.skc_blender_unref(self.ptr);
+        self.* = undefined;
+    }
+    pub fn makeArithmetic(k1: f32, k2: f32, k3: f32, k4: f32, enforce_premul: bool) ?Blender {
+        const p = raw.skc_blender_make_arithmetic(k1, k2, k3, k4, enforce_premul) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeMode(blend_mode: i32) ?Blender {
+        const p = raw.skc_blender_make_mode(blend_mode) orelse return null;
+        return .{ .ptr = p };
+    }
 };
 
 pub const ImageFilter = struct {
     ptr: *raw.skc_image_filter_t,
-    pub fn ref(self: *const ImageFilter) ?ImageFilter { const p = raw.skc_image_filter_ref(self.ptr) orelse return null; return .{ .ptr = p }; }
-    pub fn deinit(self: *ImageFilter) void { raw.skc_image_filter_unref(self.ptr); self.* = undefined; }
+    pub fn ref(self: *const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_ref(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn deinit(self: *ImageFilter) void {
+        raw.skc_image_filter_unref(self.ptr);
+        self.* = undefined;
+    }
     pub fn makeBlur(sigma_x: f32, sigma_y: f32, tile_mode: i32, input: ?*const ImageFilter) ?ImageFilter {
         const p = raw.skc_image_filter_make_blur(sigma_x, sigma_y, tile_mode, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeDilate(radius_x: f32, radius_y: f32, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_dilate(radius_x, radius_y, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeErode(radius_x: f32, radius_y: f32, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_erode(radius_x, radius_y, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeOffset(dx: f32, dy: f32, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_offset(dx, dy, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeDropShadow(dx: f32, dy: f32, sigma_x: f32, sigma_y: f32, color: Color, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_drop_shadow(dx, dy, sigma_x, sigma_y, color, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeDropShadowOnly(dx: f32, dy: f32, sigma_x: f32, sigma_y: f32, color: Color, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_drop_shadow_only(dx, dy, sigma_x, sigma_y, color, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeColorFilter(color_filter: ?*const ColorFilter, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_color_filter(if (color_filter) |v| v.ptr else null, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeCompose(outer: *const ImageFilter, inner: *const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_compose(outer.ptr, inner.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeBlendMode(blend_mode: i32, background: ?*const ImageFilter, foreground: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_blend_mode(blend_mode, if (background) |v| v.ptr else null, if (foreground) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeBlendBlender(blender: ?*const Blender, background: ?*const ImageFilter, foreground: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_blend_blender(if (blender) |v| v.ptr else null, if (background) |v| v.ptr else null, if (foreground) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeArithmetic(k1: f32, k2: f32, k3: f32, k4: f32, enforce_premul: bool, background: ?*const ImageFilter, foreground: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_arithmetic(k1, k2, k3, k4, enforce_premul, if (background) |v| v.ptr else null, if (foreground) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeDisplacementMap(x_channel: i32, y_channel: i32, scale: f32, displacement: ?*const ImageFilter, color: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_displacement_map(x_channel, y_channel, scale, if (displacement) |v| v.ptr else null, if (color) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeEmpty() ?ImageFilter {
+        const p = raw.skc_image_filter_make_empty() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeCrop(rect: *const Rect, tile_mode: i32, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_crop(&rect.value, tile_mode, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeMagnifier(lens_bounds: *const Rect, zoom_amount: f32, inset: f32, sampling: *const SamplingOptions, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_magnifier(&lens_bounds.value, zoom_amount, inset, &sampling.value, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeMatrixConvolution(kernel_width: i32, kernel_height: i32, kernel: []const f32, gain: f32, bias: f32, kernel_offset_x: i32, kernel_offset_y: i32, tile_mode: i32, convolve_alpha: bool, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_matrix_convolution(kernel_width, kernel_height, if (kernel.len == 0) null else kernel.ptr, gain, bias, kernel_offset_x, kernel_offset_y, tile_mode, convolve_alpha, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeMatrixTransform(matrix: *const Matrix, sampling: *const SamplingOptions, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_matrix_transform(&matrix.value, &sampling.value, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeMerge(filters: []const *const ImageFilter) ?ImageFilter {
+        var raw_filters = std.ArrayList(*const raw.skc_image_filter_t).empty;
+        defer raw_filters.deinit(std.heap.page_allocator);
+        for (filters) |f| raw_filters.append(std.heap.page_allocator, f.ptr) catch return null;
+        const p = raw.skc_image_filter_make_merge(if (raw_filters.items.len == 0) null else @ptrCast(raw_filters.items.ptr), @intCast(raw_filters.items.len)) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeTile(src: *const Rect, dst: *const Rect, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_tile(&src.value, &dst.value, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeShader(shader: *const Shader) ?ImageFilter {
+        const p = raw.skc_image_filter_make_shader(shader.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeShaderWithDither(shader: *const Shader, dither: bool) ?ImageFilter {
+        const p = raw.skc_image_filter_make_shader_with_dither(shader.ptr, dither) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeImage(image: *const Image, src_rect: ?*const Rect, dst_rect: ?*const Rect, sampling: *const SamplingOptions) ?ImageFilter {
+        const p = raw.skc_image_filter_make_image(image.ptr, if (src_rect) |v| &v.value else null, if (dst_rect) |v| &v.value else null, &sampling.value) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makePicture(picture: *const Picture, target_rect: ?*const Rect) ?ImageFilter {
+        const p = raw.skc_image_filter_make_picture(picture.ptr, if (target_rect) |v| &v.value else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeDistantLitDiffuse(direction: raw.skc_point3_t, light_color: Color, surface_scale: f32, kd: f32, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_distant_lit_diffuse(&direction, light_color, surface_scale, kd, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makePointLitDiffuse(location: raw.skc_point3_t, light_color: Color, surface_scale: f32, kd: f32, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_point_lit_diffuse(&location, light_color, surface_scale, kd, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeSpotLitDiffuse(location: raw.skc_point3_t, target: raw.skc_point3_t, falloff_exponent: f32, cutoff_angle: f32, light_color: Color, surface_scale: f32, kd: f32, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_spot_lit_diffuse(&location, &target, falloff_exponent, cutoff_angle, light_color, surface_scale, kd, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeDistantLitSpecular(direction: raw.skc_point3_t, light_color: Color, surface_scale: f32, ks: f32, shininess: f32, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_distant_lit_specular(&direction, light_color, surface_scale, ks, shininess, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makePointLitSpecular(location: raw.skc_point3_t, light_color: Color, surface_scale: f32, ks: f32, shininess: f32, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_point_lit_specular(&location, light_color, surface_scale, ks, shininess, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeSpotLitSpecular(location: raw.skc_point3_t, target: raw.skc_point3_t, falloff_exponent: f32, cutoff_angle: f32, light_color: Color, surface_scale: f32, ks: f32, shininess: f32, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_spot_lit_specular(&location, &target, falloff_exponent, cutoff_angle, light_color, surface_scale, ks, shininess, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeRuntimeShader(effect: *const RuntimeEffect, uniforms: *const Data, child_shader_name: [:0]const u8, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_runtime_shader(effect.ptr, uniforms.ptr, child_shader_name.ptr, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeRuntimeShaderWithSampleRadius(effect: *const RuntimeEffect, uniforms: *const Data, sample_radius: f32, child_shader_name: [:0]const u8, input: ?*const ImageFilter) ?ImageFilter {
+        const p = raw.skc_image_filter_make_runtime_shader_with_sample_radius(effect.ptr, uniforms.ptr, sample_radius, child_shader_name.ptr, if (input) |v| v.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeRuntimeShaderMulti(effect: *const RuntimeEffect, uniforms: *const Data, child_shader_names: []const [*:0]const u8, inputs: []const ?*const ImageFilter) ?ImageFilter {
+        if (child_shader_names.len != inputs.len) return null;
+        var raw_inputs = std.ArrayList(?*const raw.skc_image_filter_t).empty;
+        defer raw_inputs.deinit(std.heap.page_allocator);
+        for (inputs) |v| raw_inputs.append(std.heap.page_allocator, if (v) |i| i.ptr else null) catch return null;
+        const p = raw.skc_image_filter_make_runtime_shader_multi(
+            effect.ptr,
+            uniforms.ptr,
+            if (child_shader_names.len == 0) null else @ptrCast(child_shader_names.ptr),
+            if (raw_inputs.items.len == 0) null else @ptrCast(raw_inputs.items.ptr),
+            @intCast(raw_inputs.items.len),
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeRuntimeShaderMultiWithMaxSampleRadius(effect: *const RuntimeEffect, uniforms: *const Data, max_sample_radius: f32, child_shader_names: []const [*:0]const u8, inputs: []const ?*const ImageFilter) ?ImageFilter {
+        if (child_shader_names.len != inputs.len) return null;
+        var raw_inputs = std.ArrayList(?*const raw.skc_image_filter_t).empty;
+        defer raw_inputs.deinit(std.heap.page_allocator);
+        for (inputs) |v| raw_inputs.append(std.heap.page_allocator, if (v) |i| i.ptr else null) catch return null;
+        const p = raw.skc_image_filter_make_runtime_shader_multi_with_max_sample_radius(
+            effect.ptr,
+            uniforms.ptr,
+            max_sample_radius,
+            if (child_shader_names.len == 0) null else @ptrCast(child_shader_names.ptr),
+            if (raw_inputs.items.len == 0) null else @ptrCast(raw_inputs.items.ptr),
+            @intCast(raw_inputs.items.len),
+        ) orelse return null;
         return .{ .ptr = p };
     }
 };
 
 pub const Shader = struct {
     ptr: *raw.skc_shader_t,
-    pub fn ref(self: *const Shader) ?Shader { const p = raw.skc_shader_ref(self.ptr) orelse return null; return .{ .ptr = p }; }
-    pub fn deinit(self: *Shader) void { raw.skc_shader_unref(self.ptr); self.* = undefined; }
-    pub fn isOpaque(self: *const Shader) bool { return raw.skc_shader_is_opaque(self.ptr); }
-    pub fn makeWithLocalMatrix(self: *const Shader, local_matrix: *const Matrix) ?Shader { const p = raw.skc_shader_make_with_local_matrix(self.ptr, &local_matrix.value) orelse return null; return .{ .ptr = p }; }
-    pub fn makeWithColorFilter(self: *const Shader, color_filter: *const ColorFilter) ?Shader { const p = raw.skc_shader_make_with_color_filter(self.ptr, color_filter.ptr) orelse return null; return .{ .ptr = p }; }
-    pub fn makePerlinFractalNoise(base_frequency_x: f32, base_frequency_y: f32, num_octaves: i32, seed: f32, tile_width: i32, tile_height: i32, use_tile_size: bool) ?Shader { const p = raw.skc_shader_make_perlin_fractal_noise(base_frequency_x, base_frequency_y, num_octaves, seed, tile_width, tile_height, use_tile_size) orelse return null; return .{ .ptr = p }; }
-    pub fn makePerlinTurbulence(base_frequency_x: f32, base_frequency_y: f32, num_octaves: i32, seed: f32, tile_width: i32, tile_height: i32, use_tile_size: bool) ?Shader { const p = raw.skc_shader_make_perlin_turbulence(base_frequency_x, base_frequency_y, num_octaves, seed, tile_width, tile_height, use_tile_size) orelse return null; return .{ .ptr = p }; }
-    pub fn makeEmpty() ?Shader { const p = raw.skc_shader_make_empty() orelse return null; return .{ .ptr = p }; }
-    pub fn makeColor(color: Color) ?Shader { const p = raw.skc_shader_make_color(color) orelse return null; return .{ .ptr = p }; }
-    pub fn makeColor4f(color: *const Color4f, color_space: ?*const ColorSpace) ?Shader { const p = raw.skc_shader_make_color4f(&color.value, if (color_space) |cs| cs.ptr else null) orelse return null; return .{ .ptr = p }; }
-    pub fn makeBlendMode(blend_mode: i32, dst: *const Shader, src: *const Shader) ?Shader { const p = raw.skc_shader_make_blend_mode(blend_mode, dst.ptr, src.ptr) orelse return null; return .{ .ptr = p }; }
-    pub fn makeBlendBlender(blender: ?*const Blender, dst: *const Shader, src: *const Shader) ?Shader { const p = raw.skc_shader_make_blend_blender(if (blender) |b| b.ptr else null, dst.ptr, src.ptr) orelse return null; return .{ .ptr = p }; }
-    pub fn makeCoordClamp(shader: *const Shader, subset: *const Rect) ?Shader { const p = raw.skc_shader_make_coord_clamp(shader.ptr, &subset.value) orelse return null; return .{ .ptr = p }; }
-    pub fn makeImage(image: *const Image, tile_mode_x: i32, tile_mode_y: i32, sampling: *const SamplingOptions, local_matrix: ?*const Matrix) ?Shader { const p = raw.skc_shader_make_image(image.ptr, tile_mode_x, tile_mode_y, &sampling.value, if (local_matrix) |m| &m.value else null) orelse return null; return .{ .ptr = p }; }
-    pub fn makeRawImage(image: *const Image, tile_mode_x: i32, tile_mode_y: i32, sampling: *const SamplingOptions, local_matrix: ?*const Matrix) ?Shader { const p = raw.skc_shader_make_raw_image(image.ptr, tile_mode_x, tile_mode_y, &sampling.value, if (local_matrix) |m| &m.value else null) orelse return null; return .{ .ptr = p }; }
-    pub fn makeLinearGradient(points2: *const [2]Point, colors: []const u32, positions: ?[]const f32, tile_mode: i32) ?Shader { const p = raw.skc_shader_make_linear_gradient(@ptrCast(points2), if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode) orelse return null; return .{ .ptr = p }; }
-    pub fn makeRadialGradient(center: *const Point, radius: f32, colors: []const u32, positions: ?[]const f32, tile_mode: i32) ?Shader { const p = raw.skc_shader_make_radial_gradient(@ptrCast(center), radius, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode) orelse return null; return .{ .ptr = p }; }
-    pub fn makeTwoPointConicalGradient(start: *const Point, start_radius: f32, end: *const Point, end_radius: f32, colors: []const u32, positions: ?[]const f32, tile_mode: i32) ?Shader { const p = raw.skc_shader_make_two_point_conical_gradient(@ptrCast(start), start_radius, @ptrCast(end), end_radius, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode) orelse return null; return .{ .ptr = p }; }
-    pub fn makeSweepGradient(center: *const Point, start_angle: f32, end_angle: f32, colors: []const u32, positions: ?[]const f32, tile_mode: i32) ?Shader { const p = raw.skc_shader_make_sweep_gradient(@ptrCast(center), start_angle, end_angle, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode) orelse return null; return .{ .ptr = p }; }
+    pub fn ref(self: *const Shader) ?Shader {
+        const p = raw.skc_shader_ref(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn deinit(self: *Shader) void {
+        raw.skc_shader_unref(self.ptr);
+        self.* = undefined;
+    }
+    pub fn isOpaque(self: *const Shader) bool {
+        return raw.skc_shader_is_opaque(self.ptr);
+    }
+    pub fn makeWithLocalMatrix(self: *const Shader, local_matrix: *const Matrix) ?Shader {
+        const p = raw.skc_shader_make_with_local_matrix(self.ptr, &local_matrix.value) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeWithColorFilter(self: *const Shader, color_filter: *const ColorFilter) ?Shader {
+        const p = raw.skc_shader_make_with_color_filter(self.ptr, color_filter.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makePerlinFractalNoise(base_frequency_x: f32, base_frequency_y: f32, num_octaves: i32, seed: f32, tile_width: i32, tile_height: i32, use_tile_size: bool) ?Shader {
+        const p = raw.skc_shader_make_perlin_fractal_noise(base_frequency_x, base_frequency_y, num_octaves, seed, tile_width, tile_height, use_tile_size) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makePerlinTurbulence(base_frequency_x: f32, base_frequency_y: f32, num_octaves: i32, seed: f32, tile_width: i32, tile_height: i32, use_tile_size: bool) ?Shader {
+        const p = raw.skc_shader_make_perlin_turbulence(base_frequency_x, base_frequency_y, num_octaves, seed, tile_width, tile_height, use_tile_size) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeEmpty() ?Shader {
+        const p = raw.skc_shader_make_empty() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeColor(color: Color) ?Shader {
+        const p = raw.skc_shader_make_color(color) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeColor4f(color: *const Color4f, color_space: ?*const ColorSpace) ?Shader {
+        const p = raw.skc_shader_make_color4f(&color.value, if (color_space) |cs| cs.ptr else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeBlendMode(blend_mode: i32, dst: *const Shader, src: *const Shader) ?Shader {
+        const p = raw.skc_shader_make_blend_mode(blend_mode, dst.ptr, src.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeBlendBlender(blender: ?*const Blender, dst: *const Shader, src: *const Shader) ?Shader {
+        const p = raw.skc_shader_make_blend_blender(if (blender) |b| b.ptr else null, dst.ptr, src.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeCoordClamp(shader: *const Shader, subset: *const Rect) ?Shader {
+        const p = raw.skc_shader_make_coord_clamp(shader.ptr, &subset.value) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeImage(image: *const Image, tile_mode_x: i32, tile_mode_y: i32, sampling: *const SamplingOptions, local_matrix: ?*const Matrix) ?Shader {
+        const p = raw.skc_shader_make_image(image.ptr, tile_mode_x, tile_mode_y, &sampling.value, if (local_matrix) |m| &m.value else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeRawImage(image: *const Image, tile_mode_x: i32, tile_mode_y: i32, sampling: *const SamplingOptions, local_matrix: ?*const Matrix) ?Shader {
+        const p = raw.skc_shader_make_raw_image(image.ptr, tile_mode_x, tile_mode_y, &sampling.value, if (local_matrix) |m| &m.value else null) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeLinearGradient(points2: *const [2]Point, colors: []const u32, positions: ?[]const f32, tile_mode: i32) ?Shader {
+        const p = raw.skc_shader_make_linear_gradient(@ptrCast(points2), if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeRadialGradient(center: *const Point, radius: f32, colors: []const u32, positions: ?[]const f32, tile_mode: i32) ?Shader {
+        const p = raw.skc_shader_make_radial_gradient(@ptrCast(center), radius, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeTwoPointConicalGradient(start: *const Point, start_radius: f32, end: *const Point, end_radius: f32, colors: []const u32, positions: ?[]const f32, tile_mode: i32) ?Shader {
+        const p = raw.skc_shader_make_two_point_conical_gradient(@ptrCast(start), start_radius, @ptrCast(end), end_radius, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeSweepGradient(center: *const Point, start_angle: f32, end_angle: f32, colors: []const u32, positions: ?[]const f32, tile_mode: i32) ?Shader {
+        const p = raw.skc_shader_make_sweep_gradient(@ptrCast(center), start_angle, end_angle, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeLinearGradientWithInterpolation(points2: *const [2]Point, colors: []const u32, positions: ?[]const f32, tile_mode: i32, interpolation_color_space: i32, interpolation_hue_method: i32, interpolation_in_premul: bool) ?Shader {
+        const p = raw.skc_shader_make_linear_gradient_with_interpolation(@ptrCast(points2), if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode, interpolation_color_space, interpolation_hue_method, interpolation_in_premul) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeRadialGradientWithInterpolation(center: *const Point, radius: f32, colors: []const u32, positions: ?[]const f32, tile_mode: i32, interpolation_color_space: i32, interpolation_hue_method: i32, interpolation_in_premul: bool) ?Shader {
+        const p = raw.skc_shader_make_radial_gradient_with_interpolation(@ptrCast(center), radius, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode, interpolation_color_space, interpolation_hue_method, interpolation_in_premul) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeTwoPointConicalGradientWithInterpolation(start: *const Point, start_radius: f32, end: *const Point, end_radius: f32, colors: []const u32, positions: ?[]const f32, tile_mode: i32, interpolation_color_space: i32, interpolation_hue_method: i32, interpolation_in_premul: bool) ?Shader {
+        const p = raw.skc_shader_make_two_point_conical_gradient_with_interpolation(@ptrCast(start), start_radius, @ptrCast(end), end_radius, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode, interpolation_color_space, interpolation_hue_method, interpolation_in_premul) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeSweepGradientWithInterpolation(center: *const Point, start_angle: f32, end_angle: f32, colors: []const u32, positions: ?[]const f32, tile_mode: i32, interpolation_color_space: i32, interpolation_hue_method: i32, interpolation_in_premul: bool) ?Shader {
+        const p = raw.skc_shader_make_sweep_gradient_with_interpolation(@ptrCast(center), start_angle, end_angle, if (colors.len == 0) null else @ptrCast(colors.ptr), if (positions) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null, @intCast(colors.len), tile_mode, interpolation_color_space, interpolation_hue_method, interpolation_in_premul) orelse return null;
+        return .{ .ptr = p };
+    }
 };
+
+pub const RuntimeEffectUniform = raw.skc_runtime_effect_uniform_t;
+pub const RuntimeEffectChild = raw.skc_runtime_effect_child_t;
+
+pub fn skslVersionDefault() i32 {
+    return raw.skc_sksl_version_default();
+}
+
+pub fn skslVersionToStringZ(sksl_version: i32) ?[*:0]const u8 {
+    const p = raw.skc_sksl_version_to_string(sksl_version) orelse return null;
+    return @ptrCast(p);
+}
 
 pub const RuntimeEffect = struct {
     ptr: *raw.skc_runtime_effect_t,
@@ -3357,11 +5813,91 @@ pub const RuntimeEffect = struct {
         if (error_text_utf8) |out| out.* = if (err) |e| Data{ .ptr = e } else null;
         return .{ .ptr = p };
     }
-    pub fn deinit(self: *RuntimeEffect) void { raw.skc_runtime_effect_unref(self.ptr); self.* = undefined; }
-    pub fn uniformSize(self: *const RuntimeEffect) usize { return raw.skc_runtime_effect_uniform_size(self.ptr); }
-    pub fn makeShader(self: *const RuntimeEffect, uniforms: *const Data) ?Shader { const p = raw.skc_runtime_effect_make_shader(self.ptr, uniforms.ptr) orelse return null; return .{ .ptr = p }; }
-    pub fn makeColorFilter(self: *const RuntimeEffect, uniforms: *const Data) ?ColorFilter { const p = raw.skc_runtime_effect_make_color_filter(self.ptr, uniforms.ptr) orelse return null; return .{ .ptr = p }; }
-    pub fn makeBlender(self: *const RuntimeEffect, uniforms: *const Data) ?Blender { const p = raw.skc_runtime_effect_make_blender(self.ptr, uniforms.ptr) orelse return null; return .{ .ptr = p }; }
+    pub fn deinit(self: *RuntimeEffect) void {
+        raw.skc_runtime_effect_unref(self.ptr);
+        self.* = undefined;
+    }
+    pub fn uniformSize(self: *const RuntimeEffect) usize {
+        return raw.skc_runtime_effect_uniform_size(self.ptr);
+    }
+    pub fn findUniform(self: *const RuntimeEffect, name: [:0]const u8, out: *RuntimeEffectUniform) bool {
+        return raw.skc_runtime_effect_find_uniform(self.ptr, name.ptr, out);
+    }
+    pub fn findChild(self: *const RuntimeEffect, name: [:0]const u8, out: *RuntimeEffectChild) bool {
+        return raw.skc_runtime_effect_find_child(self.ptr, name.ptr, out);
+    }
+    pub fn makeShader(self: *const RuntimeEffect, uniforms: *const Data) ?Shader {
+        const p = raw.skc_runtime_effect_make_shader(self.ptr, uniforms.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeShaderWithChildren(self: *const RuntimeEffect, uniforms: *const Data, shader_children: []const *const Shader, local_matrix: ?*const Matrix) ?Shader {
+        var raw_children = std.ArrayList(*const raw.skc_shader_t).empty;
+        defer raw_children.deinit(std.heap.page_allocator);
+        for (shader_children) |c| raw_children.append(std.heap.page_allocator, c.ptr) catch return null;
+        const p = raw.skc_runtime_effect_make_shader_with_children(
+            self.ptr,
+            uniforms.ptr,
+            if (raw_children.items.len == 0) null else @ptrCast(raw_children.items.ptr),
+            @intCast(raw_children.items.len),
+            if (local_matrix) |m| &m.value else null,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeColorFilter(self: *const RuntimeEffect, uniforms: *const Data) ?ColorFilter {
+        const p = raw.skc_runtime_effect_make_color_filter(self.ptr, uniforms.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeColorFilterWithChildren(self: *const RuntimeEffect, uniforms: *const Data, color_filter_children: []const *const ColorFilter) ?ColorFilter {
+        var raw_children = std.ArrayList(*const raw.skc_color_filter_t).empty;
+        defer raw_children.deinit(std.heap.page_allocator);
+        for (color_filter_children) |c| raw_children.append(std.heap.page_allocator, c.ptr) catch return null;
+        const p = raw.skc_runtime_effect_make_color_filter_with_children(
+            self.ptr,
+            uniforms.ptr,
+            if (raw_children.items.len == 0) null else @ptrCast(raw_children.items.ptr),
+            @intCast(raw_children.items.len),
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeBlender(self: *const RuntimeEffect, uniforms: *const Data) ?Blender {
+        const p = raw.skc_runtime_effect_make_blender(self.ptr, uniforms.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeBlenderWithChildren(self: *const RuntimeEffect, uniforms: *const Data, blender_children: []const *const Blender) ?Blender {
+        var raw_children = std.ArrayList(*const raw.skc_blender_t).empty;
+        defer raw_children.deinit(std.heap.page_allocator);
+        for (blender_children) |c| raw_children.append(std.heap.page_allocator, c.ptr) catch return null;
+        const p = raw.skc_runtime_effect_make_blender_with_children(
+            self.ptr,
+            uniforms.ptr,
+            if (raw_children.items.len == 0) null else @ptrCast(raw_children.items.ptr),
+            @intCast(raw_children.items.len),
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeTracedShader(shader: *const Shader, trace_coord: raw.skc_ipoint_t, out_trace: ?*?*raw.skc_sksl_debug_trace_t) ?Shader {
+        const p = raw.skc_runtime_effect_make_traced_shader(shader.ptr, trace_coord, out_trace) orelse return null;
+        return .{ .ptr = p };
+    }
+};
+
+pub const SkslDebugTrace = struct {
+    ptr: *raw.skc_sksl_debug_trace_t,
+
+    pub fn ref(self: *const SkslDebugTrace) ?SkslDebugTrace {
+        const p = raw.skc_sksl_debug_trace_ref(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn deinit(self: *SkslDebugTrace) void {
+        raw.skc_sksl_debug_trace_unref(self.ptr);
+        self.* = undefined;
+    }
+
+    pub fn dump(self: *const SkslDebugTrace) ?Data {
+        const p = raw.skc_sksl_debug_trace_dump(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
 };
 
 pub const GrVkDrawableInfo = raw.skc_gr_vk_drawable_info_t;
@@ -3370,7 +5906,8 @@ pub const GrGlFramebufferInfo = raw.skc_gr_gl_framebuffer_info_t;
 pub const GrMtlTextureInfo = raw.skc_gr_mtl_texture_info_t;
 pub const GrVkImageInfo = raw.skc_gr_vk_image_info_t;
 pub const GrMtlBackendContext = raw.skc_gr_mtl_backend_context_t;
-pub const VkBackendContext = raw.skc_vk_backend_context_t;
+pub const GrVkBackendContext = raw.skc_gr_vk_backend_context_t;
+pub const VkBackendContext = GrVkBackendContext;
 pub const GrD3dBackendContext = raw.skc_gr_d3d_backend_context_t;
 pub const GraphiteDawnBackendContext = raw.skc_graphite_dawn_backend_context_t;
 pub const GraphiteDawnTextureInfo = raw.skc_graphite_dawn_texture_info_t;
@@ -3386,8 +5923,13 @@ pub const GraphiteImageProviderFindOrCreateProc = raw.skc_graphite_image_provide
 pub const GraphitePromiseTextureFulfillProc = raw.skc_graphite_promise_texture_fulfill_proc;
 pub const GraphitePromiseImageReleaseProc = raw.skc_graphite_promise_image_release_proc;
 pub const GraphitePromiseTextureReleaseProc = raw.skc_graphite_promise_texture_release_proc;
+pub const GraphiteGpuFinishedProc = raw.skc_graphite_gpu_finished_proc;
 pub const GraphitePersistentPipelineStorageLoadProc = raw.skc_graphite_persistent_pipeline_storage_load_proc;
 pub const GraphitePersistentPipelineStorageStoreProc = raw.skc_graphite_persistent_pipeline_storage_store_proc;
+pub const GraphiteInsertFinishInfo = raw.skc_graphite_insert_finish_info_t;
+pub const GraphiteInsertRecordingInfo = raw.skc_graphite_insert_recording_info_t;
+pub const ISize = raw.skc_isize_t;
+pub const Pixmap = raw.skc_pixmap_t;
 
 pub const GrBackendFormat = struct {
     ptr: *raw.skc_gr_backend_format_t,
@@ -3407,13 +5949,27 @@ pub const GrBackendFormat = struct {
         self.* = undefined;
     }
 
-    pub fn isValid(self: *const GrBackendFormat) bool { return raw.skc_gr_backend_format_is_valid(self.ptr); }
-    pub fn backend(self: *const GrBackendFormat) i32 { return raw.skc_gr_backend_format_backend(self.ptr); }
-    pub fn makeGl(self: *GrBackendFormat, gl_format: u32, gl_target: u32) void { raw.skc_gr_backend_format_make_gl(self.ptr, gl_format, gl_target); }
-    pub fn makeGl2d(self: *GrBackendFormat, gl_format: u32) void { raw.skc_gr_backend_format_make_gl_2d(self.ptr, gl_format); }
-    pub fn makeGlExternal(self: *GrBackendFormat) void { raw.skc_gr_backend_format_make_gl_external(self.ptr); }
-    pub fn asGlFormat(self: *const GrBackendFormat) i32 { return raw.skc_gr_backend_format_as_gl_format(self.ptr); }
-    pub fn asGlFormatEnum(self: *const GrBackendFormat) u32 { return raw.skc_gr_backend_format_as_gl_format_enum(self.ptr); }
+    pub fn isValid(self: *const GrBackendFormat) bool {
+        return raw.skc_gr_backend_format_is_valid(self.ptr);
+    }
+    pub fn backend(self: *const GrBackendFormat) i32 {
+        return raw.skc_gr_backend_format_backend(self.ptr);
+    }
+    pub fn makeGl(self: *GrBackendFormat, gl_format: u32, gl_target: u32) void {
+        raw.skc_gr_backend_format_make_gl(self.ptr, gl_format, gl_target);
+    }
+    pub fn makeGl2d(self: *GrBackendFormat, gl_format: u32) void {
+        raw.skc_gr_backend_format_make_gl_2d(self.ptr, gl_format);
+    }
+    pub fn makeGlExternal(self: *GrBackendFormat) void {
+        raw.skc_gr_backend_format_make_gl_external(self.ptr);
+    }
+    pub fn asGlFormat(self: *const GrBackendFormat) i32 {
+        return raw.skc_gr_backend_format_as_gl_format(self.ptr);
+    }
+    pub fn asGlFormatEnum(self: *const GrBackendFormat) u32 {
+        return raw.skc_gr_backend_format_as_gl_format_enum(self.ptr);
+    }
     pub fn makeVk(self: *GrBackendFormat, vk_format: u32, will_use_drm_format_modifiers: bool) void {
         raw.skc_gr_backend_format_make_vk(self.ptr, vk_format, will_use_drm_format_modifiers);
     }
@@ -3428,8 +5984,12 @@ pub const GrBackendFormat = struct {
     pub fn vkYcbcrConversionInfo(self: *const GrBackendFormat) ?*const anyopaque {
         return raw.skc_gr_backend_format_get_vk_ycbcr_conversion_info(self.ptr);
     }
-    pub fn makeMtl(self: *GrBackendFormat, mtl_format: u32) void { raw.skc_gr_backend_format_make_mtl(self.ptr, mtl_format); }
-    pub fn asMtlFormat(self: *const GrBackendFormat) u32 { return raw.skc_gr_backend_format_as_mtl_format(self.ptr); }
+    pub fn makeMtl(self: *GrBackendFormat, mtl_format: u32) void {
+        raw.skc_gr_backend_format_make_mtl(self.ptr, mtl_format);
+    }
+    pub fn asMtlFormat(self: *const GrBackendFormat) u32 {
+        return raw.skc_gr_backend_format_as_mtl_format(self.ptr);
+    }
 };
 
 pub const GrBackendDrawableInfo = struct {
@@ -3450,9 +6010,15 @@ pub const GrBackendDrawableInfo = struct {
         self.* = undefined;
     }
 
-    pub fn isValid(self: *const GrBackendDrawableInfo) bool { return raw.skc_gr_backend_drawable_info_is_valid(self.ptr); }
-    pub fn backend(self: *const GrBackendDrawableInfo) i32 { return raw.skc_gr_backend_drawable_info_backend(self.ptr); }
-    pub fn makeVk(self: *GrBackendDrawableInfo, vk_info: *const GrVkDrawableInfo) void { raw.skc_gr_backend_drawable_info_make_vk(self.ptr, vk_info); }
+    pub fn isValid(self: *const GrBackendDrawableInfo) bool {
+        return raw.skc_gr_backend_drawable_info_is_valid(self.ptr);
+    }
+    pub fn backend(self: *const GrBackendDrawableInfo) i32 {
+        return raw.skc_gr_backend_drawable_info_backend(self.ptr);
+    }
+    pub fn makeVk(self: *GrBackendDrawableInfo, vk_info: *const GrVkDrawableInfo) void {
+        raw.skc_gr_backend_drawable_info_make_vk(self.ptr, vk_info);
+    }
     pub fn getVkInfo(self: *const GrBackendDrawableInfo, out_vk_info: *GrVkDrawableInfo) bool {
         return raw.skc_gr_backend_drawable_info_get_vk_info(self.ptr, out_vk_info);
     }
@@ -3512,6 +6078,34 @@ pub const MutableTextureState = struct {
 
     pub fn vkQueueFamilyIndex(self: *const MutableTextureState) u32 {
         return raw.skc_mutable_texture_state_get_vk_queue_family_index(self.ptr);
+    }
+};
+
+pub const VkMemoryAllocator = struct {
+    ptr: *raw.skc_vk_memory_allocator_t,
+
+    pub fn wrap(allocator_handle: ?*anyopaque) ?VkMemoryAllocator {
+        const p = raw.skc_vk_memory_allocator_wrap(allocator_handle) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn makeAndroid(backend_context: *const GrVkBackendContext, thread_safe: bool) ?VkMemoryAllocator {
+        const p = raw.skc_android_vk_memory_allocator_make(backend_context, thread_safe) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn ref(self: *const VkMemoryAllocator) ?VkMemoryAllocator {
+        const p = raw.skc_vk_memory_allocator_ref(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn deinit(self: *VkMemoryAllocator) void {
+        raw.skc_vk_memory_allocator_destroy(self.ptr);
+        self.* = undefined;
+    }
+
+    pub fn handle(self: *const VkMemoryAllocator) ?*anyopaque {
+        return raw.skc_vk_memory_allocator_get_handle(self.ptr);
     }
 };
 
@@ -3591,10 +6185,18 @@ pub const GrBackendTexture = struct {
         self.* = undefined;
     }
 
-    pub fn isValid(self: *const GrBackendTexture) bool { return raw.skc_gr_backend_texture_is_valid(self.ptr); }
-    pub fn backend(self: *const GrBackendTexture) i32 { return raw.skc_gr_backend_texture_backend(self.ptr); }
-    pub fn width(self: *const GrBackendTexture) i32 { return raw.skc_gr_backend_texture_width(self.ptr); }
-    pub fn height(self: *const GrBackendTexture) i32 { return raw.skc_gr_backend_texture_height(self.ptr); }
+    pub fn isValid(self: *const GrBackendTexture) bool {
+        return raw.skc_gr_backend_texture_is_valid(self.ptr);
+    }
+    pub fn backend(self: *const GrBackendTexture) i32 {
+        return raw.skc_gr_backend_texture_backend(self.ptr);
+    }
+    pub fn width(self: *const GrBackendTexture) i32 {
+        return raw.skc_gr_backend_texture_width(self.ptr);
+    }
+    pub fn height(self: *const GrBackendTexture) i32 {
+        return raw.skc_gr_backend_texture_height(self.ptr);
+    }
     pub fn backendFormat(self: *const GrBackendTexture) ?GrBackendFormat {
         var out = GrBackendFormat.init() orelse return null;
         if (!raw.skc_gr_backend_texture_get_backend_format(self.ptr, out.ptr)) {
@@ -3606,17 +6208,27 @@ pub const GrBackendTexture = struct {
     pub fn makeGl(self: *GrBackendTexture, w: i32, h: i32, mipmapped: bool, info: *const GrGlTextureInfo, label: ?[:0]const u8) void {
         raw.skc_gr_backend_texture_make_gl(self.ptr, w, h, mipmapped, info, if (label) |s| s.ptr else null);
     }
-    pub fn glTextureInfo(self: *const GrBackendTexture, out_info: *GrGlTextureInfo) bool { return raw.skc_gr_backend_texture_get_gl_texture_info(self.ptr, out_info); }
-    pub fn glTextureParametersModified(self: *GrBackendTexture) void { raw.skc_gr_backend_texture_gl_texture_parameters_modified(self.ptr); }
+    pub fn glTextureInfo(self: *const GrBackendTexture, out_info: *GrGlTextureInfo) bool {
+        return raw.skc_gr_backend_texture_get_gl_texture_info(self.ptr, out_info);
+    }
+    pub fn glTextureParametersModified(self: *GrBackendTexture) void {
+        raw.skc_gr_backend_texture_gl_texture_parameters_modified(self.ptr);
+    }
     pub fn makeVk(self: *GrBackendTexture, w: i32, h: i32, info: *const GrVkImageInfo, label: ?[:0]const u8) void {
         raw.skc_gr_backend_texture_make_vk(self.ptr, w, h, info, if (label) |s| s.ptr else null);
     }
-    pub fn vkImageInfo(self: *const GrBackendTexture, out_info: *GrVkImageInfo) bool { return raw.skc_gr_backend_texture_get_vk_image_info(self.ptr, out_info); }
-    pub fn setVkImageLayout(self: *GrBackendTexture, image_layout: i32) void { raw.skc_gr_backend_texture_set_vk_image_layout(self.ptr, image_layout); }
-    pub fn makeMtl(self: *GrBackendTexture, w: i32, h: i32, mipmapped: bool, info: *const GrMtlTextureInfo) void {
-        raw.skc_gr_backend_texture_make_mtl(self.ptr, w, h, mipmapped, info);
+    pub fn vkImageInfo(self: *const GrBackendTexture, out_info: *GrVkImageInfo) bool {
+        return raw.skc_gr_backend_texture_get_vk_image_info(self.ptr, out_info);
     }
-    pub fn mtlTextureInfo(self: *const GrBackendTexture, out_info: *GrMtlTextureInfo) bool { return raw.skc_gr_backend_texture_get_mtl_texture_info(self.ptr, out_info); }
+    pub fn setVkImageLayout(self: *GrBackendTexture, image_layout: i32) void {
+        raw.skc_gr_backend_texture_set_vk_image_layout(self.ptr, image_layout);
+    }
+    pub fn makeMtl(self: *GrBackendTexture, w: i32, h: i32, mipmapped: bool, info: *const GrMtlTextureInfo, label: ?[:0]const u8) void {
+        raw.skc_gr_backend_texture_make_mtl(self.ptr, w, h, mipmapped, info, if (label) |s| s.ptr else null);
+    }
+    pub fn mtlTextureInfo(self: *const GrBackendTexture, out_info: *GrMtlTextureInfo) bool {
+        return raw.skc_gr_backend_texture_get_mtl_texture_info(self.ptr, out_info);
+    }
 };
 
 pub const GrBackendRenderTarget = struct {
@@ -3637,12 +6249,24 @@ pub const GrBackendRenderTarget = struct {
         self.* = undefined;
     }
 
-    pub fn isValid(self: *const GrBackendRenderTarget) bool { return raw.skc_gr_backend_render_target_is_valid(self.ptr); }
-    pub fn backend(self: *const GrBackendRenderTarget) i32 { return raw.skc_gr_backend_render_target_backend(self.ptr); }
-    pub fn width(self: *const GrBackendRenderTarget) i32 { return raw.skc_gr_backend_render_target_width(self.ptr); }
-    pub fn height(self: *const GrBackendRenderTarget) i32 { return raw.skc_gr_backend_render_target_height(self.ptr); }
-    pub fn sampleCount(self: *const GrBackendRenderTarget) i32 { return raw.skc_gr_backend_render_target_sample_count(self.ptr); }
-    pub fn stencilBits(self: *const GrBackendRenderTarget) i32 { return raw.skc_gr_backend_render_target_stencil_bits(self.ptr); }
+    pub fn isValid(self: *const GrBackendRenderTarget) bool {
+        return raw.skc_gr_backend_render_target_is_valid(self.ptr);
+    }
+    pub fn backend(self: *const GrBackendRenderTarget) i32 {
+        return raw.skc_gr_backend_render_target_backend(self.ptr);
+    }
+    pub fn width(self: *const GrBackendRenderTarget) i32 {
+        return raw.skc_gr_backend_render_target_width(self.ptr);
+    }
+    pub fn height(self: *const GrBackendRenderTarget) i32 {
+        return raw.skc_gr_backend_render_target_height(self.ptr);
+    }
+    pub fn sampleCount(self: *const GrBackendRenderTarget) i32 {
+        return raw.skc_gr_backend_render_target_sample_count(self.ptr);
+    }
+    pub fn stencilBits(self: *const GrBackendRenderTarget) i32 {
+        return raw.skc_gr_backend_render_target_stencil_bits(self.ptr);
+    }
     pub fn backendFormat(self: *const GrBackendRenderTarget) ?GrBackendFormat {
         var out = GrBackendFormat.init() orelse return null;
         if (!raw.skc_gr_backend_render_target_get_backend_format(self.ptr, out.ptr)) {
@@ -3666,8 +6290,8 @@ pub const GrBackendRenderTarget = struct {
     pub fn setVkImageLayout(self: *GrBackendRenderTarget, image_layout: i32) void {
         raw.skc_gr_backend_render_target_set_vk_image_layout(self.ptr, image_layout);
     }
-    pub fn makeMtl(self: *GrBackendRenderTarget, w: i32, h: i32, sample_count: i32, info: *const GrMtlTextureInfo) void {
-        raw.skc_gr_backend_render_target_make_mtl(self.ptr, w, h, sample_count, info);
+    pub fn makeMtl(self: *GrBackendRenderTarget, w: i32, h: i32, info: *const GrMtlTextureInfo) void {
+        raw.skc_gr_backend_render_target_make_mtl(self.ptr, w, h, info);
     }
     pub fn mtlTextureInfo(self: *const GrBackendRenderTarget, out_info: *GrMtlTextureInfo) bool {
         return raw.skc_gr_backend_render_target_get_mtl_texture_info(self.ptr, out_info);
@@ -3685,17 +6309,63 @@ pub const GrBackendSemaphore = struct {
         const p = raw.skc_gr_backend_semaphore_copy(src.ptr) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn deinit(self: *GrBackendSemaphore) void { raw.skc_gr_backend_semaphore_destroy(self.ptr); self.* = undefined; }
-    pub fn backend(self: *const GrBackendSemaphore) i32 { return raw.skc_gr_backend_semaphore_backend(self.ptr); }
-    pub fn isInitialized(self: *const GrBackendSemaphore) bool { return raw.skc_gr_backend_semaphore_is_initialized(self.ptr); }
-    pub fn makeMtl(self: *GrBackendSemaphore, event_handle: ?*const anyopaque, value: u64) void { raw.skc_gr_backend_semaphore_make_mtl(self.ptr, event_handle, value); }
-    pub fn mtlHandle(self: *const GrBackendSemaphore) ?*const anyopaque { return raw.skc_gr_backend_semaphore_get_mtl_handle(self.ptr); }
-    pub fn mtlValue(self: *const GrBackendSemaphore) u64 { return raw.skc_gr_backend_semaphore_get_mtl_value(self.ptr); }
-    pub fn makeD3d(self: *GrBackendSemaphore, fence_handle: ?*const anyopaque, value: u64) void { raw.skc_gr_backend_semaphore_make_d3d(self.ptr, fence_handle, value); }
-    pub fn d3dFenceHandle(self: *const GrBackendSemaphore) ?*const anyopaque { return raw.skc_gr_backend_semaphore_get_d3d_fence_handle(self.ptr); }
-    pub fn d3dFenceValue(self: *const GrBackendSemaphore) u64 { return raw.skc_gr_backend_semaphore_get_d3d_fence_value(self.ptr); }
-    pub fn makeVk(self: *GrBackendSemaphore, semaphore_handle: u64) void { raw.skc_gr_backend_semaphore_make_vk(self.ptr, semaphore_handle); }
-    pub fn vkSemaphore(self: *const GrBackendSemaphore) u64 { return raw.skc_gr_backend_semaphore_get_vk_semaphore(self.ptr); }
+    pub fn deinit(self: *GrBackendSemaphore) void {
+        raw.skc_gr_backend_semaphore_destroy(self.ptr);
+        self.* = undefined;
+    }
+    pub fn backend(self: *const GrBackendSemaphore) i32 {
+        return raw.skc_gr_backend_semaphore_backend(self.ptr);
+    }
+    pub fn isInitialized(self: *const GrBackendSemaphore) bool {
+        return raw.skc_gr_backend_semaphore_is_initialized(self.ptr);
+    }
+    pub fn makeMtl(self: *GrBackendSemaphore, event_handle: ?*const anyopaque, value: u64) void {
+        raw.skc_gr_backend_semaphore_make_mtl(self.ptr, event_handle, value);
+    }
+    pub fn mtlHandle(self: *const GrBackendSemaphore) ?*const anyopaque {
+        return raw.skc_gr_backend_semaphore_get_mtl_handle(self.ptr);
+    }
+    pub fn mtlValue(self: *const GrBackendSemaphore) u64 {
+        return raw.skc_gr_backend_semaphore_get_mtl_value(self.ptr);
+    }
+    pub fn makeD3d(self: *GrBackendSemaphore, fence_handle: ?*const anyopaque, value: u64) void {
+        raw.skc_gr_backend_semaphore_make_d3d(self.ptr, fence_handle, value);
+    }
+    pub fn d3dFenceHandle(self: *const GrBackendSemaphore) ?*const anyopaque {
+        return raw.skc_gr_backend_semaphore_get_d3d_fence_handle(self.ptr);
+    }
+    pub fn d3dFenceValue(self: *const GrBackendSemaphore) u64 {
+        return raw.skc_gr_backend_semaphore_get_d3d_fence_value(self.ptr);
+    }
+    pub fn makeVk(self: *GrBackendSemaphore, semaphore_handle: u64) void {
+        raw.skc_gr_backend_semaphore_make_vk(self.ptr, semaphore_handle);
+    }
+    pub fn vkSemaphore(self: *const GrBackendSemaphore) u64 {
+        return raw.skc_gr_backend_semaphore_get_vk_semaphore(self.ptr);
+    }
+};
+
+pub const GrSurfaceCharacterization = struct {
+    ptr: *raw.skc_gr_surface_characterization_t,
+
+    pub fn init() ?GrSurfaceCharacterization {
+        const p = raw.skc_gr_surface_characterization_create() orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn clone(src: *const GrSurfaceCharacterization) ?GrSurfaceCharacterization {
+        const p = raw.skc_gr_surface_characterization_copy(src.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn deinit(self: *GrSurfaceCharacterization) void {
+        raw.skc_gr_surface_characterization_destroy(self.ptr);
+        self.* = undefined;
+    }
+
+    pub fn isValid(self: *const GrSurfaceCharacterization) bool {
+        return raw.skc_gr_surface_characterization_is_valid(self.ptr);
+    }
 };
 
 pub const GrPersistentCache = struct {
@@ -3799,24 +6469,58 @@ pub const GrGlExtensions = struct {
         self.* = undefined;
     }
 
-    pub fn isInitialized(self: *const GrGlExtensions) bool { return raw.skc_gr_gl_extensions_is_initialized(self.ptr); }
-    pub fn has(self: *const GrGlExtensions, extension: [:0]const u8) bool { return raw.skc_gr_gl_extensions_has(self.ptr, extension.ptr); }
-    pub fn remove(self: *GrGlExtensions, extension: [:0]const u8) bool { return raw.skc_gr_gl_extensions_remove(self.ptr, extension.ptr); }
-    pub fn add(self: *GrGlExtensions, extension: [:0]const u8) void { raw.skc_gr_gl_extensions_add(self.ptr, extension.ptr); }
-    pub fn reset(self: *GrGlExtensions) void { raw.skc_gr_gl_extensions_reset(self.ptr); }
+    pub fn isInitialized(self: *const GrGlExtensions) bool {
+        return raw.skc_gr_gl_extensions_is_initialized(self.ptr);
+    }
+    pub fn has(self: *const GrGlExtensions, extension: [:0]const u8) bool {
+        return raw.skc_gr_gl_extensions_has(self.ptr, extension.ptr);
+    }
+    pub fn remove(self: *GrGlExtensions, extension: [:0]const u8) bool {
+        return raw.skc_gr_gl_extensions_remove(self.ptr, extension.ptr);
+    }
+    pub fn add(self: *GrGlExtensions, extension: [:0]const u8) void {
+        raw.skc_gr_gl_extensions_add(self.ptr, extension.ptr);
+    }
+    pub fn reset(self: *GrGlExtensions) void {
+        raw.skc_gr_gl_extensions_reset(self.ptr);
+    }
 };
 
 pub const GrGlInterface = struct {
     ptr: *raw.skc_gr_gl_interface_t,
 
-    pub fn makeNative() ?GrGlInterface { const p = raw.skc_gr_gl_interface_make_native() orelse return null; return .{ .ptr = p }; }
-    pub fn makeEgl() ?GrGlInterface { const p = raw.skc_gr_gl_interface_make_egl() orelse return null; return .{ .ptr = p }; }
-    pub fn makeWebgl() ?GrGlInterface { const p = raw.skc_gr_gl_interface_make_webgl() orelse return null; return .{ .ptr = p }; }
-    pub fn makeEpoxyEgl() ?GrGlInterface { const p = raw.skc_gr_gl_interface_make_epoxy_egl() orelse return null; return .{ .ptr = p }; }
-    pub fn makeMac() ?GrGlInterface { const p = raw.skc_gr_gl_interface_make_mac() orelse return null; return .{ .ptr = p }; }
-    pub fn makeGlx() ?GrGlInterface { const p = raw.skc_gr_gl_interface_make_glx() orelse return null; return .{ .ptr = p }; }
-    pub fn makeWin() ?GrGlInterface { const p = raw.skc_gr_gl_interface_make_win() orelse return null; return .{ .ptr = p }; }
-    pub fn makeIos() ?GrGlInterface { const p = raw.skc_gr_gl_interface_make_ios() orelse return null; return .{ .ptr = p }; }
+    pub fn makeNative() ?GrGlInterface {
+        const p = raw.skc_gr_gl_interface_make_native() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeEgl() ?GrGlInterface {
+        const p = raw.skc_gr_gl_interface_make_egl() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeWebgl() ?GrGlInterface {
+        const p = raw.skc_gr_gl_interface_make_webgl() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeEpoxyEgl() ?GrGlInterface {
+        const p = raw.skc_gr_gl_interface_make_epoxy_egl() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeMac() ?GrGlInterface {
+        const p = raw.skc_gr_gl_interface_make_mac() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeGlx() ?GrGlInterface {
+        const p = raw.skc_gr_gl_interface_make_glx() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeWin() ?GrGlInterface {
+        const p = raw.skc_gr_gl_interface_make_win() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeIos() ?GrGlInterface {
+        const p = raw.skc_gr_gl_interface_make_ios() orelse return null;
+        return .{ .ptr = p };
+    }
     pub fn makeAssembledInterface(user_context: ?*anyopaque, get_proc: GrGlGetProc) ?GrGlInterface {
         const p = raw.skc_gr_gl_make_assembled_interface(user_context, get_proc) orelse return null;
         return .{ .ptr = p };
@@ -3837,15 +6541,26 @@ pub const GrGlInterface = struct {
         const p = raw.skc_gr_gl_assemble_interface(user_context, get_proc) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn ref(self: *const GrGlInterface) ?GrGlInterface { const p = raw.skc_gr_gl_interface_ref(self.ptr) orelse return null; return .{ .ptr = p }; }
-    pub fn deinit(self: *GrGlInterface) void { raw.skc_gr_gl_interface_unref(self.ptr); self.* = undefined; }
-    pub fn validate(self: *const GrGlInterface) bool { return raw.skc_gr_gl_interface_validate(self.ptr); }
+    pub fn ref(self: *const GrGlInterface) ?GrGlInterface {
+        const p = raw.skc_gr_gl_interface_ref(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn deinit(self: *GrGlInterface) void {
+        raw.skc_gr_gl_interface_unref(self.ptr);
+        self.* = undefined;
+    }
+    pub fn validate(self: *const GrGlInterface) bool {
+        return raw.skc_gr_gl_interface_validate(self.ptr);
+    }
 };
 
 pub const GrDirectContext = struct {
     ptr: *raw.skc_gr_direct_context_t,
 
-    pub fn makeGl() ?GrDirectContext { const p = raw.skc_gr_direct_context_make_gl() orelse return null; return .{ .ptr = p }; }
+    pub fn makeGl() ?GrDirectContext {
+        const p = raw.skc_gr_direct_context_make_gl() orelse return null;
+        return .{ .ptr = p };
+    }
     pub fn makeGlWithInterface(iface: *const GrGlInterface) ?GrDirectContext {
         const p = raw.skc_gr_direct_context_make_gl_with_interface(iface.ptr) orelse return null;
         return .{ .ptr = p };
@@ -3866,40 +6581,304 @@ pub const GrDirectContext = struct {
         const p = raw.skc_gr_direct_context_make_metal_with_options(mtl_backend_context, options.ptr) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeVulkan(vk_backend_context: ?*const anyopaque) ?GrDirectContext {
+    pub fn makeVulkan(vk_backend_context: *const GrVkBackendContext) ?GrDirectContext {
         const p = raw.skc_gr_direct_context_make_vulkan(vk_backend_context) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeVulkanFromContext(vk_backend_context: *const VkBackendContext) ?GrDirectContext {
-        const p = raw.skc_gr_direct_context_make_vulkan_from_context(vk_backend_context) orelse return null;
+    pub fn makeVulkanFromContext(vk_backend_context: *const GrVkBackendContext) ?GrDirectContext {
+        const p = raw.skc_gr_direct_context_make_vulkan(vk_backend_context) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeVulkanWithOptions(vk_backend_context: ?*const anyopaque, options: *const GrContextOptions) ?GrDirectContext {
+    pub fn makeVulkanWithOptions(vk_backend_context: *const GrVkBackendContext, options: *const GrContextOptions) ?GrDirectContext {
         const p = raw.skc_gr_direct_context_make_vulkan_with_options(vk_backend_context, options.ptr) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeVulkanFromContextWithOptions(vk_backend_context: *const VkBackendContext, options: *const GrContextOptions) ?GrDirectContext {
-        const p = raw.skc_gr_direct_context_make_vulkan_from_context_with_options(vk_backend_context, options.ptr) orelse return null;
+    pub fn makeVulkanFromContextWithOptions(vk_backend_context: *const GrVkBackendContext, options: *const GrContextOptions) ?GrDirectContext {
+        const p = raw.skc_gr_direct_context_make_vulkan_with_options(vk_backend_context, options.ptr) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn deinit(self: *GrDirectContext) void { raw.skc_gr_direct_context_destroy(self.ptr); self.* = undefined; }
-    pub fn abandon(self: *GrDirectContext) void { raw.skc_gr_direct_context_abandon(self.ptr); }
-    pub fn reset(self: *GrDirectContext, state: u32) void { raw.skc_gr_direct_context_reset(self.ptr, state); }
-    pub fn resetGlTextureBindings(self: *GrDirectContext) void { raw.skc_gr_direct_context_reset_gl_texture_bindings(self.ptr); }
-    pub fn abandoned(self: *const GrDirectContext) bool { return raw.skc_gr_direct_context_abandoned(self.ptr); }
-    pub fn isDeviceLost(self: *GrDirectContext) bool { return raw.skc_gr_direct_context_is_device_lost(self.ptr); }
-    pub fn oomed(self: *GrDirectContext) bool { return raw.skc_gr_direct_context_oomed(self.ptr); }
-    pub fn releaseResourcesAndAbandon(self: *GrDirectContext) void { raw.skc_gr_direct_context_release_resources_and_abandon(self.ptr); }
-    pub fn resourceCacheLimit(self: *const GrDirectContext) usize { return raw.skc_gr_direct_context_get_resource_cache_limit(self.ptr); }
-    pub fn setResourceCacheLimit(self: *GrDirectContext, max_resource_bytes: usize) void { raw.skc_gr_direct_context_set_resource_cache_limit(self.ptr, max_resource_bytes); }
+    pub fn deinit(self: *GrDirectContext) void {
+        raw.skc_gr_direct_context_destroy(self.ptr);
+        self.* = undefined;
+    }
+    pub fn abandon(self: *GrDirectContext) void {
+        raw.skc_gr_direct_context_abandon(self.ptr);
+    }
+    pub fn reset(self: *GrDirectContext, state: u32) void {
+        raw.skc_gr_direct_context_reset(self.ptr, state);
+    }
+    pub fn resetGlTextureBindings(self: *GrDirectContext) void {
+        raw.skc_gr_direct_context_reset_gl_texture_bindings(self.ptr);
+    }
+    pub fn abandoned(self: *const GrDirectContext) bool {
+        return raw.skc_gr_direct_context_abandoned(self.ptr);
+    }
+    pub fn isDeviceLost(self: *GrDirectContext) bool {
+        return raw.skc_gr_direct_context_is_device_lost(self.ptr);
+    }
+    pub fn oomed(self: *GrDirectContext) bool {
+        return raw.skc_gr_direct_context_oomed(self.ptr);
+    }
+    pub fn releaseResourcesAndAbandon(self: *GrDirectContext) void {
+        raw.skc_gr_direct_context_release_resources_and_abandon(self.ptr);
+    }
+    pub fn resourceCacheLimit(self: *const GrDirectContext) usize {
+        return raw.skc_gr_direct_context_get_resource_cache_limit(self.ptr);
+    }
+    pub fn setResourceCacheLimit(self: *GrDirectContext, max_resource_bytes: usize) void {
+        raw.skc_gr_direct_context_set_resource_cache_limit(self.ptr, max_resource_bytes);
+    }
     pub fn resourceCacheUsage(self: *const GrDirectContext) struct { resource_count: i32, resource_bytes: usize } {
         var c: i32 = 0;
         var b: usize = 0;
         raw.skc_gr_direct_context_get_resource_cache_usage(self.ptr, &c, &b);
         return .{ .resource_count = c, .resource_bytes = b };
     }
-    pub fn freeGpuResources(self: *GrDirectContext) void { raw.skc_gr_direct_context_free_gpu_resources(self.ptr); }
-    pub fn performDeferredCleanupMs(self: *GrDirectContext, ms_not_used: i64) void { raw.skc_gr_direct_context_perform_deferred_cleanup_ms(self.ptr, ms_not_used); }
+    pub fn defaultBackendFormat(self: *const GrDirectContext, color_type: i32, renderable: i32) ?GrBackendFormat {
+        var out = GrBackendFormat.init() orelse return null;
+        if (!raw.skc_gr_direct_context_default_backend_format(self.ptr, color_type, renderable, out.ptr)) {
+            out.deinit();
+            return null;
+        }
+        return out;
+    }
+    pub fn compressedBackendFormat(self: *const GrDirectContext, compression_type: i32) ?GrBackendFormat {
+        var out = GrBackendFormat.init() orelse return null;
+        if (!raw.skc_gr_direct_context_compressed_backend_format(self.ptr, compression_type, out.ptr)) {
+            out.deinit();
+            return null;
+        }
+        return out;
+    }
+    pub fn maxSurfaceSampleCountForColorType(self: *const GrDirectContext, color_type: i32) i32 {
+        return raw.skc_gr_direct_context_max_surface_sample_count_for_color_type(self.ptr, color_type);
+    }
+    pub fn resourceCachePurgeableBytes(self: *const GrDirectContext) usize {
+        return raw.skc_gr_direct_context_get_resource_cache_purgeable_bytes(self.ptr);
+    }
+    pub fn freeGpuResources(self: *GrDirectContext) void {
+        raw.skc_gr_direct_context_free_gpu_resources(self.ptr);
+    }
+    pub fn performDeferredCleanupMs(self: *GrDirectContext, ms_not_used: i64) void {
+        raw.skc_gr_direct_context_perform_deferred_cleanup_ms(self.ptr, ms_not_used);
+    }
+    pub fn purgeResourcesNotUsedInMs(self: *GrDirectContext, ms_not_used: i64) void {
+        raw.skc_gr_direct_context_purge_resources_not_used_in_ms(self.ptr, ms_not_used);
+    }
+    pub fn purgeUnlockedResources(
+        self: *GrDirectContext,
+        bytes_to_purge: usize,
+        prefer_scratch_resources: bool,
+    ) void {
+        raw.skc_gr_direct_context_purge_unlocked_resources(
+            self.ptr,
+            bytes_to_purge,
+            prefer_scratch_resources,
+        );
+    }
+    pub fn purgeUnlockedResourcesOptions(self: *GrDirectContext, purge_options: i32) void {
+        raw.skc_gr_direct_context_purge_unlocked_resources_options(self.ptr, purge_options);
+    }
+    pub fn flush(self: *GrDirectContext) void {
+        raw.skc_gr_direct_context_flush(self.ptr);
+    }
+    pub fn flushResult(self: *GrDirectContext) i32 {
+        return raw.skc_gr_direct_context_flush_result(self.ptr);
+    }
+    pub fn submit(self: *GrDirectContext, sync_cpu: i32) bool {
+        return raw.skc_gr_direct_context_submit(self.ptr, sync_cpu);
+    }
+    pub fn flushAndSubmit(self: *GrDirectContext, sync_cpu: i32) void {
+        raw.skc_gr_direct_context_flush_and_submit(self.ptr, sync_cpu);
+    }
+    pub fn checkAsyncWorkCompletion(self: *GrDirectContext) void {
+        raw.skc_gr_direct_context_check_async_work_completion(self.ptr);
+    }
+    pub fn flushImage(self: *GrDirectContext, image: *const Image) void {
+        raw.skc_gr_direct_context_flush_image(self.ptr, image.ptr);
+    }
+    pub fn flushImageResult(self: *GrDirectContext, image: *const Image) i32 {
+        return raw.skc_gr_direct_context_flush_image_result(self.ptr, image.ptr);
+    }
+    pub fn flushAndSubmitImage(self: *GrDirectContext, image: *const Image) void {
+        raw.skc_gr_direct_context_flush_and_submit_image(self.ptr, image.ptr);
+    }
+    pub fn flushSurface(self: *GrDirectContext, surface: *Surface) void {
+        raw.skc_gr_direct_context_flush_surface(self.ptr, surface.ptr);
+    }
+    pub fn flushSurfaceResult(
+        self: *GrDirectContext,
+        surface: *Surface,
+        backend_surface_access: i32,
+    ) i32 {
+        return raw.skc_gr_direct_context_flush_surface_result(
+            self.ptr,
+            surface.ptr,
+            backend_surface_access,
+        );
+    }
+    pub fn flushAndSubmitSurface(self: *GrDirectContext, surface: *Surface, sync_cpu: i32) void {
+        raw.skc_gr_direct_context_flush_and_submit_surface(self.ptr, surface.ptr, sync_cpu);
+    }
+    pub fn createBackendTexture(
+        self: *GrDirectContext,
+        width: i32,
+        height: i32,
+        color_type: i32,
+        mipmapped: i32,
+        renderable: i32,
+        is_protected: i32,
+        label: ?[:0]const u8,
+        out_texture: *GrBackendTexture,
+    ) bool {
+        return raw.skc_gr_direct_context_create_backend_texture(
+            self.ptr,
+            width,
+            height,
+            color_type,
+            mipmapped,
+            renderable,
+            is_protected,
+            if (label) |v| v.ptr else null,
+            out_texture.ptr,
+        );
+    }
+    pub fn createBackendTextureWithFormat(
+        self: *GrDirectContext,
+        width: i32,
+        height: i32,
+        backend_format: *const GrBackendFormat,
+        mipmapped: i32,
+        renderable: i32,
+        is_protected: i32,
+        label: ?[:0]const u8,
+        out_texture: *GrBackendTexture,
+    ) bool {
+        return raw.skc_gr_direct_context_create_backend_texture_with_format(
+            self.ptr,
+            width,
+            height,
+            backend_format.ptr,
+            mipmapped,
+            renderable,
+            is_protected,
+            if (label) |v| v.ptr else null,
+            out_texture.ptr,
+        );
+    }
+    pub fn createBackendTextureWithColor(
+        self: *GrDirectContext,
+        width: i32,
+        height: i32,
+        color_type: i32,
+        color: *const Color4f,
+        mipmapped: i32,
+        renderable: i32,
+        is_protected: i32,
+        label: ?[:0]const u8,
+        out_texture: *GrBackendTexture,
+    ) bool {
+        return raw.skc_gr_direct_context_create_backend_texture_with_color(
+            self.ptr,
+            width,
+            height,
+            color_type,
+            &color.value,
+            mipmapped,
+            renderable,
+            is_protected,
+            if (label) |v| v.ptr else null,
+            out_texture.ptr,
+        );
+    }
+    pub fn createBackendTextureWithFormatAndColor(
+        self: *GrDirectContext,
+        width: i32,
+        height: i32,
+        backend_format: *const GrBackendFormat,
+        color: *const Color4f,
+        mipmapped: i32,
+        renderable: i32,
+        is_protected: i32,
+        label: ?[:0]const u8,
+        out_texture: *GrBackendTexture,
+    ) bool {
+        return raw.skc_gr_direct_context_create_backend_texture_with_format_and_color(
+            self.ptr,
+            width,
+            height,
+            backend_format.ptr,
+            &color.value,
+            mipmapped,
+            renderable,
+            is_protected,
+            if (label) |v| v.ptr else null,
+            out_texture.ptr,
+        );
+    }
+    pub fn updateBackendTexture(
+        self: *GrDirectContext,
+        texture: *const GrBackendTexture,
+        color: *const Color4f,
+    ) bool {
+        return raw.skc_gr_direct_context_update_backend_texture(self.ptr, texture.ptr, &color.value);
+    }
+    pub fn updateBackendTextureWithColorType(
+        self: *GrDirectContext,
+        texture: *const GrBackendTexture,
+        color_type: i32,
+        color: *const Color4f,
+    ) bool {
+        return raw.skc_gr_direct_context_update_backend_texture_with_color_type(
+            self.ptr,
+            texture.ptr,
+            color_type,
+            &color.value,
+        );
+    }
+    pub fn createBackendTextureFromPixmap(
+        self: *GrDirectContext,
+        info: *const ImageInfo,
+        pixels: []const u8,
+        row_bytes: usize,
+        texture_origin: i32,
+        renderable: i32,
+        is_protected: i32,
+        label: ?[:0]const u8,
+        out_texture: *GrBackendTexture,
+    ) bool {
+        return raw.skc_gr_direct_context_create_backend_texture_from_pixmap(
+            self.ptr,
+            &info.value,
+            if (pixels.len == 0) null else @ptrCast(pixels.ptr),
+            row_bytes,
+            texture_origin,
+            renderable,
+            is_protected,
+            if (label) |v| v.ptr else null,
+            out_texture.ptr,
+        );
+    }
+    pub fn updateBackendTextureFromPixmap(
+        self: *GrDirectContext,
+        texture: *const GrBackendTexture,
+        info: *const ImageInfo,
+        pixels: []const u8,
+        row_bytes: usize,
+        texture_origin: i32,
+    ) bool {
+        return raw.skc_gr_direct_context_update_backend_texture_from_pixmap(
+            self.ptr,
+            texture.ptr,
+            &info.value,
+            if (pixels.len == 0) null else @ptrCast(pixels.ptr),
+            row_bytes,
+            texture_origin,
+        );
+    }
+    pub fn deleteBackendTexture(self: *GrDirectContext, texture: *const GrBackendTexture) void {
+        raw.skc_gr_direct_context_delete_backend_texture(self.ptr, texture.ptr);
+    }
 };
 
 pub fn grMtlBackendContextMake(device_handle: ?*const anyopaque, queue_handle: ?*const anyopaque) GrMtlBackendContext {
@@ -3920,20 +6899,23 @@ pub fn vkBackendContextMake(
     user_context: ?*anyopaque,
     protected_context: bool,
 ) VkBackendContext {
-    return raw.skc_vk_backend_context_make(
-        instance_handle,
-        physical_device_handle,
-        device_handle,
-        queue_handle,
-        graphics_queue_index,
-        max_api_version,
-        if (extensions) |v| v.ptr else null,
-        device_features,
-        device_features2,
-        if (get_proc) |f| f else null,
-        user_context,
-        protected_context,
-    );
+    return .{
+        .instance = instance_handle,
+        .physical_device = physical_device_handle,
+        .device = device_handle,
+        .queue = queue_handle,
+        .graphics_queue_index = graphics_queue_index,
+        .max_api_version = max_api_version,
+        .vk_extensions = if (extensions) |v| v.ptr else null,
+        .device_features = device_features,
+        .device_features2 = device_features2,
+        .memory_allocator = null,
+        .get_proc = if (get_proc) |f| f else null,
+        .get_proc_context = user_context,
+        .protected_context = protected_context,
+        .device_lost_context = null,
+        .device_lost_proc = null,
+    };
 }
 
 pub fn grD3dBackendContextMake(
@@ -3959,8 +6941,13 @@ pub const GrContextThreadsafeProxy = struct {
         const p = raw.skc_gr_context_threadsafe_proxy_from_direct_context(context.ptr) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn deinit(self: *GrContextThreadsafeProxy) void { raw.skc_gr_context_threadsafe_proxy_destroy(self.ptr); self.* = undefined; }
-    pub fn isValid(self: *const GrContextThreadsafeProxy) bool { return raw.skc_gr_context_threadsafe_proxy_is_valid(self.ptr); }
+    pub fn deinit(self: *GrContextThreadsafeProxy) void {
+        raw.skc_gr_context_threadsafe_proxy_destroy(self.ptr);
+        self.* = undefined;
+    }
+    pub fn isValid(self: *const GrContextThreadsafeProxy) bool {
+        return raw.skc_gr_context_threadsafe_proxy_is_valid(self.ptr);
+    }
     pub fn maxSurfaceSampleCountForColorType(self: *const GrContextThreadsafeProxy, color_type: i32) i32 {
         return raw.skc_gr_context_threadsafe_proxy_max_surface_sample_count_for_color_type(self.ptr, color_type);
     }
@@ -3980,6 +6967,39 @@ pub const GrContextThreadsafeProxy = struct {
         }
         return out;
     }
+    pub fn createCharacterization(
+        self: *const GrContextThreadsafeProxy,
+        cache_max_resource_bytes: usize,
+        image_info: *const ImageInfo,
+        backend_format: ?*const GrBackendFormat,
+        sample_count: i32,
+        origin: i32,
+        surface_props: ?*const SurfaceProps,
+        mipmapped: i32,
+        will_use_gl_fbo0: bool,
+        is_textureable: bool,
+        is_protected: i32,
+        vk_rt_supports_input_attachment: bool,
+        for_vulkan_secondary_command_buffer: bool,
+        out_characterization: *GrSurfaceCharacterization,
+    ) bool {
+        return raw.skc_gr_context_threadsafe_proxy_create_characterization(
+            self.ptr,
+            cache_max_resource_bytes,
+            &image_info.value,
+            if (backend_format) |v| v.ptr else null,
+            sample_count,
+            origin,
+            if (surface_props) |v| &v.value else null,
+            mipmapped,
+            will_use_gl_fbo0,
+            is_textureable,
+            is_protected,
+            vk_rt_supports_input_attachment,
+            for_vulkan_secondary_command_buffer,
+            out_characterization.ptr,
+        );
+    }
 };
 
 pub const GrRecordingContext = struct {
@@ -3989,13 +7009,22 @@ pub const GrRecordingContext = struct {
         const p = raw.skc_gr_recording_context_from_direct_context(context.ptr) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn deinit(self: *GrRecordingContext) void { raw.skc_gr_recording_context_destroy(self.ptr); self.* = undefined; }
-    pub fn abandoned(self: *const GrRecordingContext) bool { return raw.skc_gr_recording_context_abandoned(self.ptr); }
+    pub fn deinit(self: *GrRecordingContext) void {
+        raw.skc_gr_recording_context_destroy(self.ptr);
+        self.* = undefined;
+    }
+    pub fn abandoned(self: *const GrRecordingContext) bool {
+        return raw.skc_gr_recording_context_abandoned(self.ptr);
+    }
     pub fn colorTypeSupportedAsSurface(self: *const GrRecordingContext, color_type: i32) bool {
         return raw.skc_gr_recording_context_color_type_supported_as_surface(self.ptr, color_type);
     }
-    pub fn maxTextureSize(self: *const GrRecordingContext) i32 { return raw.skc_gr_recording_context_max_texture_size(self.ptr); }
-    pub fn maxRenderTargetSize(self: *const GrRecordingContext) i32 { return raw.skc_gr_recording_context_max_render_target_size(self.ptr); }
+    pub fn maxTextureSize(self: *const GrRecordingContext) i32 {
+        return raw.skc_gr_recording_context_max_texture_size(self.ptr);
+    }
+    pub fn maxRenderTargetSize(self: *const GrRecordingContext) i32 {
+        return raw.skc_gr_recording_context_max_render_target_size(self.ptr);
+    }
     pub fn colorTypeSupportedAsImage(self: *const GrRecordingContext, color_type: i32) bool {
         return raw.skc_gr_recording_context_color_type_supported_as_image(self.ptr, color_type);
     }
@@ -4031,10 +7060,19 @@ pub const GrYuvaBackendTextureInfo = struct {
         const p = raw.skc_gr_yuva_backend_texture_info_create(yuva_info.ptr, @ptrCast(&arr), mipmapped, texture_origin) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn deinit(self: *GrYuvaBackendTextureInfo) void { raw.skc_gr_yuva_backend_texture_info_destroy(self.ptr); self.* = undefined; }
-    pub fn isValid(self: *const GrYuvaBackendTextureInfo) bool { return raw.skc_gr_yuva_backend_texture_info_is_valid(self.ptr); }
-    pub fn numPlanes(self: *const GrYuvaBackendTextureInfo) i32 { return raw.skc_gr_yuva_backend_texture_info_num_planes(self.ptr); }
-    pub fn textureOrigin(self: *const GrYuvaBackendTextureInfo) i32 { return raw.skc_gr_yuva_backend_texture_info_texture_origin(self.ptr); }
+    pub fn deinit(self: *GrYuvaBackendTextureInfo) void {
+        raw.skc_gr_yuva_backend_texture_info_destroy(self.ptr);
+        self.* = undefined;
+    }
+    pub fn isValid(self: *const GrYuvaBackendTextureInfo) bool {
+        return raw.skc_gr_yuva_backend_texture_info_is_valid(self.ptr);
+    }
+    pub fn numPlanes(self: *const GrYuvaBackendTextureInfo) i32 {
+        return raw.skc_gr_yuva_backend_texture_info_num_planes(self.ptr);
+    }
+    pub fn textureOrigin(self: *const GrYuvaBackendTextureInfo) i32 {
+        return raw.skc_gr_yuva_backend_texture_info_texture_origin(self.ptr);
+    }
     pub fn planeFormat(self: *const GrYuvaBackendTextureInfo, plane: i32) ?GrBackendFormat {
         var out = GrBackendFormat.init() orelse return null;
         if (!raw.skc_gr_yuva_backend_texture_info_plane_format(self.ptr, plane, out.ptr)) {
@@ -4061,10 +7099,19 @@ pub const GrYuvaBackendTextures = struct {
         const p = raw.skc_gr_yuva_backend_textures_create(yuva_info.ptr, @ptrCast(&arr), texture_origin) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn deinit(self: *GrYuvaBackendTextures) void { raw.skc_gr_yuva_backend_textures_destroy(self.ptr); self.* = undefined; }
-    pub fn isValid(self: *const GrYuvaBackendTextures) bool { return raw.skc_gr_yuva_backend_textures_is_valid(self.ptr); }
-    pub fn numPlanes(self: *const GrYuvaBackendTextures) i32 { return raw.skc_gr_yuva_backend_textures_num_planes(self.ptr); }
-    pub fn textureOrigin(self: *const GrYuvaBackendTextures) i32 { return raw.skc_gr_yuva_backend_textures_texture_origin(self.ptr); }
+    pub fn deinit(self: *GrYuvaBackendTextures) void {
+        raw.skc_gr_yuva_backend_textures_destroy(self.ptr);
+        self.* = undefined;
+    }
+    pub fn isValid(self: *const GrYuvaBackendTextures) bool {
+        return raw.skc_gr_yuva_backend_textures_is_valid(self.ptr);
+    }
+    pub fn numPlanes(self: *const GrYuvaBackendTextures) i32 {
+        return raw.skc_gr_yuva_backend_textures_num_planes(self.ptr);
+    }
+    pub fn textureOrigin(self: *const GrYuvaBackendTextures) i32 {
+        return raw.skc_gr_yuva_backend_textures_texture_origin(self.ptr);
+    }
     pub fn texture(self: *const GrYuvaBackendTextures, plane: i32) ?GrBackendTexture {
         var out = GrBackendTexture.init() orelse return null;
         if (!raw.skc_gr_yuva_backend_textures_texture(self.ptr, plane, out.ptr)) {
@@ -4115,14 +7162,31 @@ pub const GraphiteBackendSemaphore = struct {
         const p = raw.skc_graphite_backend_semaphore_copy(src.ptr) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn deinit(self: *GraphiteBackendSemaphore) void { raw.skc_graphite_backend_semaphore_destroy(self.ptr); self.* = undefined; }
-    pub fn backend(self: *const GraphiteBackendSemaphore) i32 { return raw.skc_graphite_backend_semaphore_backend(self.ptr); }
-    pub fn isValid(self: *const GraphiteBackendSemaphore) bool { return raw.skc_graphite_backend_semaphore_is_valid(self.ptr); }
-    pub fn makeVk(self: *GraphiteBackendSemaphore, vk_semaphore: u64) void { raw.skc_graphite_backend_semaphore_make_vk(self.ptr, vk_semaphore); }
-    pub fn vkSemaphore(self: *const GraphiteBackendSemaphore) u64 { return raw.skc_graphite_backend_semaphore_get_vk_semaphore(self.ptr); }
-    pub fn makeMtl(self: *GraphiteBackendSemaphore, event_handle: ?*const anyopaque, value: u64) void { raw.skc_graphite_backend_semaphore_make_mtl(self.ptr, event_handle, value); }
-    pub fn mtlHandle(self: *const GraphiteBackendSemaphore) ?*const anyopaque { return raw.skc_graphite_backend_semaphore_get_mtl_handle(self.ptr); }
-    pub fn mtlValue(self: *const GraphiteBackendSemaphore) u64 { return raw.skc_graphite_backend_semaphore_get_mtl_value(self.ptr); }
+    pub fn deinit(self: *GraphiteBackendSemaphore) void {
+        raw.skc_graphite_backend_semaphore_destroy(self.ptr);
+        self.* = undefined;
+    }
+    pub fn backend(self: *const GraphiteBackendSemaphore) i32 {
+        return raw.skc_graphite_backend_semaphore_backend(self.ptr);
+    }
+    pub fn isValid(self: *const GraphiteBackendSemaphore) bool {
+        return raw.skc_graphite_backend_semaphore_is_valid(self.ptr);
+    }
+    pub fn makeVk(self: *GraphiteBackendSemaphore, vk_semaphore: u64) void {
+        raw.skc_graphite_backend_semaphore_make_vk(self.ptr, vk_semaphore);
+    }
+    pub fn vkSemaphore(self: *const GraphiteBackendSemaphore) u64 {
+        return raw.skc_graphite_backend_semaphore_get_vk_semaphore(self.ptr);
+    }
+    pub fn makeMtl(self: *GraphiteBackendSemaphore, event_handle: ?*const anyopaque, value: u64) void {
+        raw.skc_graphite_backend_semaphore_make_mtl(self.ptr, event_handle, value);
+    }
+    pub fn mtlHandle(self: *const GraphiteBackendSemaphore) ?*const anyopaque {
+        return raw.skc_graphite_backend_semaphore_get_mtl_handle(self.ptr);
+    }
+    pub fn mtlValue(self: *const GraphiteBackendSemaphore) u64 {
+        return raw.skc_graphite_backend_semaphore_get_mtl_value(self.ptr);
+    }
 };
 
 pub const GraphiteContextOptions = struct {
@@ -4136,88 +7200,364 @@ pub const GraphiteContextOptions = struct {
         const p = raw.skc_graphite_context_options_copy(src.ptr) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn deinit(self: *GraphiteContextOptions) void { raw.skc_graphite_context_options_destroy(self.ptr); self.* = undefined; }
-    pub fn disableDriverCorrectnessWorkarounds(self: *const GraphiteContextOptions) bool { return raw.skc_graphite_context_options_get_disable_driver_correctness_workarounds(self.ptr); }
-    pub fn setDisableDriverCorrectnessWorkarounds(self: *GraphiteContextOptions, value: bool) void { raw.skc_graphite_context_options_set_disable_driver_correctness_workarounds(self.ptr, value); }
-    pub fn gpuBudgetBytes(self: *const GraphiteContextOptions) usize { return raw.skc_graphite_context_options_get_gpu_budget_bytes(self.ptr); }
-    pub fn setGpuBudgetBytes(self: *GraphiteContextOptions, bytes: usize) void { raw.skc_graphite_context_options_set_gpu_budget_bytes(self.ptr, bytes); }
-    pub fn internalMultisampleCount(self: *const GraphiteContextOptions) i32 { return raw.skc_graphite_context_options_get_internal_multisample_count(self.ptr); }
-    pub fn setInternalMultisampleCount(self: *GraphiteContextOptions, sample_count: i32) void { raw.skc_graphite_context_options_set_internal_multisample_count(self.ptr, sample_count); }
-    pub fn requireOrderedRecordings(self: *const GraphiteContextOptions) bool { return raw.skc_graphite_context_options_get_require_ordered_recordings(self.ptr); }
-    pub fn setRequireOrderedRecordings(self: *GraphiteContextOptions, value: bool) void { raw.skc_graphite_context_options_set_require_ordered_recordings(self.ptr, value); }
+    pub fn deinit(self: *GraphiteContextOptions) void {
+        raw.skc_graphite_context_options_destroy(self.ptr);
+        self.* = undefined;
+    }
+    pub fn disableDriverCorrectnessWorkarounds(self: *const GraphiteContextOptions) bool {
+        return raw.skc_graphite_context_options_get_disable_driver_correctness_workarounds(self.ptr);
+    }
+    pub fn setDisableDriverCorrectnessWorkarounds(self: *GraphiteContextOptions, value: bool) void {
+        raw.skc_graphite_context_options_set_disable_driver_correctness_workarounds(self.ptr, value);
+    }
+    pub fn gpuBudgetBytes(self: *const GraphiteContextOptions) usize {
+        return raw.skc_graphite_context_options_get_gpu_budget_bytes(self.ptr);
+    }
+    pub fn setGpuBudgetBytes(self: *GraphiteContextOptions, bytes: usize) void {
+        raw.skc_graphite_context_options_set_gpu_budget_bytes(self.ptr, bytes);
+    }
+    pub fn internalMultisampleCount(self: *const GraphiteContextOptions) i32 {
+        return raw.skc_graphite_context_options_get_internal_multisample_count(self.ptr);
+    }
+    pub fn setInternalMultisampleCount(self: *GraphiteContextOptions, sample_count: i32) void {
+        raw.skc_graphite_context_options_set_internal_multisample_count(self.ptr, sample_count);
+    }
+    pub fn requireOrderedRecordings(self: *const GraphiteContextOptions) bool {
+        return raw.skc_graphite_context_options_get_require_ordered_recordings(self.ptr);
+    }
+    pub fn setRequireOrderedRecordings(self: *GraphiteContextOptions, value: bool) void {
+        raw.skc_graphite_context_options_set_require_ordered_recordings(self.ptr, value);
+    }
 };
 
 pub const GraphiteContext = struct {
     ptr: ?*anyopaque,
 
+    fn typedPtr(self: *const GraphiteContext) ?*raw.skc_graphite_context_t {
+        const p = self.ptr orelse return null;
+        return @ptrCast(p);
+    }
+
+    pub fn createVulkanWithOptions(vk_backend_context: ?*const anyopaque, options: *const GraphiteContextOptions) ?GraphiteContext {
+        const p = raw.skc_graphite_context_create_vulkan_with_options(vk_backend_context, options.ptr) orelse return null;
+        return .{ .ptr = @ptrCast(p) };
+    }
+    pub fn createVulkan(vk_backend_context: ?*const anyopaque) ?GraphiteContext {
+        const p = raw.skc_graphite_context_create_vulkan(vk_backend_context) orelse return null;
+        return .{ .ptr = @ptrCast(p) };
+    }
+    pub fn createMetalWithOptions(mtl_backend_context: *const GrMtlBackendContext, options: *const GraphiteContextOptions) ?GraphiteContext {
+        const p = raw.skc_graphite_context_create_metal_with_options(mtl_backend_context, options.ptr) orelse return null;
+        return .{ .ptr = @ptrCast(p) };
+    }
+    pub fn createMetal(mtl_backend_context: *const GrMtlBackendContext) ?GraphiteContext {
+        const p = raw.skc_graphite_context_create_metal(mtl_backend_context) orelse return null;
+        return .{ .ptr = @ptrCast(p) };
+    }
+    pub fn createDawnWithOptions(dawn_backend_context: *const GraphiteDawnBackendContext, options: *const GraphiteContextOptions) ?GraphiteContext {
+        const p = raw.skc_graphite_context_create_dawn_with_options(dawn_backend_context, options.ptr) orelse return null;
+        return .{ .ptr = @ptrCast(p) };
+    }
+    pub fn createDawn(dawn_backend_context: *const GraphiteDawnBackendContext) ?GraphiteContext {
+        const p = raw.skc_graphite_context_create_dawn(dawn_backend_context) orelse return null;
+        return .{ .ptr = @ptrCast(p) };
+    }
     pub fn makeVulkan(vk_backend_context: ?*const anyopaque) ?GraphiteContext {
-        const p = raw.skc_graphite_context_make_vulkan(vk_backend_context) orelse return null;
-        return .{ .ptr = p };
+        return createVulkan(vk_backend_context);
     }
     pub fn makeVulkanWithOptions(vk_backend_context: ?*const anyopaque, options: *const GraphiteContextOptions) ?GraphiteContext {
-        const p = raw.skc_graphite_context_make_vulkan_with_options(vk_backend_context, options.ptr) orelse return null;
-        return .{ .ptr = p };
+        return createVulkanWithOptions(vk_backend_context, options);
     }
     pub fn makeMetal(mtl_backend_context: *const GrMtlBackendContext) ?GraphiteContext {
-        const p = raw.skc_graphite_context_make_metal(mtl_backend_context) orelse return null;
-        return .{ .ptr = p };
+        return createMetal(mtl_backend_context);
     }
     pub fn makeMetalWithOptions(mtl_backend_context: *const GrMtlBackendContext, options: *const GraphiteContextOptions) ?GraphiteContext {
-        const p = raw.skc_graphite_context_make_metal_with_options(mtl_backend_context, options.ptr) orelse return null;
-        return .{ .ptr = p };
+        return createMetalWithOptions(mtl_backend_context, options);
     }
     pub fn makeDawn(dawn_backend_context: *const GraphiteDawnBackendContext) ?GraphiteContext {
-        const p = raw.skc_graphite_context_make_dawn(dawn_backend_context) orelse return null;
-        return .{ .ptr = p };
+        return createDawn(dawn_backend_context);
     }
     pub fn makeDawnWithOptions(dawn_backend_context: *const GraphiteDawnBackendContext, options: *const GraphiteContextOptions) ?GraphiteContext {
-        const p = raw.skc_graphite_context_make_dawn_with_options(dawn_backend_context, options.ptr) orelse return null;
-        return .{ .ptr = p };
+        return createDawnWithOptions(dawn_backend_context, options);
     }
     pub fn makePrecompileContext(context: ?*anyopaque) ?*raw.skc_graphite_precompile_context_t {
         return raw.skc_graphite_context_make_precompile_context(context);
     }
-    pub fn deinit(self: *GraphiteContext) void { raw.skc_graphite_context_destroy(self.ptr); self.* = undefined; }
-    pub fn hasUnfinishedGpuWork(self: *const GraphiteContext) bool { return raw.skc_graphite_context_has_unfinished_gpu_work(self.ptr); }
-    pub fn checkAsyncWorkCompletion(self: *GraphiteContext) void { raw.skc_graphite_context_check_async_work_completion(self.ptr); }
-    pub fn freeGpuResources(self: *GraphiteContext) void { raw.skc_graphite_context_free_gpu_resources(self.ptr); }
-    pub fn performDeferredCleanupMs(self: *GraphiteContext, ms_not_used: i64) void { raw.skc_graphite_context_perform_deferred_cleanup_ms(self.ptr, ms_not_used); }
-    pub fn currentBudgetedBytes(self: *const GraphiteContext) usize { return raw.skc_graphite_context_current_budgeted_bytes(self.ptr); }
-    pub fn currentPurgeableBytes(self: *const GraphiteContext) usize { return raw.skc_graphite_context_current_purgeable_bytes(self.ptr); }
-    pub fn maxBudgetedBytes(self: *const GraphiteContext) usize { return raw.skc_graphite_context_max_budgeted_bytes(self.ptr); }
-    pub fn setMaxBudgetedBytes(self: *GraphiteContext, bytes: usize) void { raw.skc_graphite_context_set_max_budgeted_bytes(self.ptr, bytes); }
-    pub fn isDeviceLost(self: *const GraphiteContext) bool { return raw.skc_graphite_context_is_device_lost(self.ptr); }
-    pub fn maxTextureSize(self: *const GraphiteContext) i32 { return raw.skc_graphite_context_max_texture_size(self.ptr); }
-    pub fn supportsProtectedContent(self: *const GraphiteContext) bool { return raw.skc_graphite_context_supports_protected_content(self.ptr); }
+    pub fn makePrecompileContextTyped(self: *GraphiteContext) ?*raw.skc_graphite_precompile_context_t {
+        const p = self.typedPtr() orelse return null;
+        return raw.skc_graphite_context_make_precompile_context_typed(p);
+    }
+    pub fn makeRecorder(self: *GraphiteContext, options: ?*const GraphiteRecorderOptions) ?*anyopaque {
+        const p = self.typedPtr() orelse return null;
+        const recorder = raw.skc_graphite_context_make_recorder(p, if (options) |v| v.ptr else null) orelse return null;
+        return @ptrCast(recorder);
+    }
+    pub fn deinit(self: *GraphiteContext) void {
+        if (self.typedPtr()) |p| {
+            raw.skc_graphite_context_release(p);
+        }
+        self.* = undefined;
+    }
+    pub fn hasUnfinishedGpuWork(self: *const GraphiteContext) bool {
+        return raw.skc_graphite_context_has_unfinished_gpu_work(self.ptr);
+    }
+    pub fn checkAsyncWorkCompletion(self: *GraphiteContext) void {
+        raw.skc_graphite_context_check_async_work_completion(self.ptr);
+    }
+    pub fn freeGpuResources(self: *GraphiteContext) void {
+        raw.skc_graphite_context_free_gpu_resources(self.ptr);
+    }
+    pub fn performDeferredCleanupMs(self: *GraphiteContext, ms_not_used: i64) void {
+        raw.skc_graphite_context_perform_deferred_cleanup_ms(self.ptr, ms_not_used);
+    }
+    pub fn currentBudgetedBytes(self: *const GraphiteContext) usize {
+        return raw.skc_graphite_context_current_budgeted_bytes(self.ptr);
+    }
+    pub fn currentPurgeableBytes(self: *const GraphiteContext) usize {
+        return raw.skc_graphite_context_current_purgeable_bytes(self.ptr);
+    }
+    pub fn maxBudgetedBytes(self: *const GraphiteContext) usize {
+        return raw.skc_graphite_context_max_budgeted_bytes(self.ptr);
+    }
+    pub fn setMaxBudgetedBytes(self: *GraphiteContext, bytes: usize) void {
+        raw.skc_graphite_context_set_max_budgeted_bytes(self.ptr, bytes);
+    }
+    pub fn isDeviceLost(self: *const GraphiteContext) bool {
+        return raw.skc_graphite_context_is_device_lost(self.ptr);
+    }
+    pub fn maxTextureSize(self: *const GraphiteContext) i32 {
+        return raw.skc_graphite_context_max_texture_size(self.ptr);
+    }
+    pub fn supportsProtectedContent(self: *const GraphiteContext) bool {
+        return raw.skc_graphite_context_supports_protected_content(self.ptr);
+    }
+    pub fn hasUnfinishedGpuWorkTyped(self: *const GraphiteContext) bool {
+        const p = self.typedPtr() orelse return false;
+        return raw.skc_graphite_context_has_unfinished_gpu_work_typed(p);
+    }
+    pub fn checkAsyncWorkCompletionTyped(self: *GraphiteContext) void {
+        const p = self.typedPtr() orelse return;
+        raw.skc_graphite_context_check_async_work_completion_typed(p);
+    }
+    pub fn freeGpuResourcesTyped(self: *GraphiteContext) void {
+        const p = self.typedPtr() orelse return;
+        raw.skc_graphite_context_free_gpu_resources_typed(p);
+    }
+    pub fn performDeferredCleanupMsTyped(self: *GraphiteContext, ms_not_used: i64) void {
+        const p = self.typedPtr() orelse return;
+        raw.skc_graphite_context_perform_deferred_cleanup_ms_typed(p, ms_not_used);
+    }
+    pub fn currentBudgetedBytesTyped(self: *const GraphiteContext) usize {
+        const p = self.typedPtr() orelse return 0;
+        return raw.skc_graphite_context_current_budgeted_bytes_typed(p);
+    }
+    pub fn currentPurgeableBytesTyped(self: *const GraphiteContext) usize {
+        const p = self.typedPtr() orelse return 0;
+        return raw.skc_graphite_context_current_purgeable_bytes_typed(p);
+    }
+    pub fn maxBudgetedBytesTyped(self: *const GraphiteContext) usize {
+        const p = self.typedPtr() orelse return 0;
+        return raw.skc_graphite_context_max_budgeted_bytes_typed(p);
+    }
+    pub fn setMaxBudgetedBytesTyped(self: *GraphiteContext, bytes: usize) void {
+        const p = self.typedPtr() orelse return;
+        raw.skc_graphite_context_set_max_budgeted_bytes_typed(p, bytes);
+    }
+    pub fn isDeviceLostTyped(self: *const GraphiteContext) bool {
+        const p = self.typedPtr() orelse return false;
+        return raw.skc_graphite_context_is_device_lost_typed(p);
+    }
+    pub fn maxTextureSizeTyped(self: *const GraphiteContext) i32 {
+        const p = self.typedPtr() orelse return 0;
+        return raw.skc_graphite_context_max_texture_size_typed(p);
+    }
+    pub fn supportsProtectedContentTyped(self: *const GraphiteContext) bool {
+        const p = self.typedPtr() orelse return false;
+        return raw.skc_graphite_context_supports_protected_content_typed(p);
+    }
+    pub fn insertRecording(self: *GraphiteContext, recording: *GraphiteRecording) i32 {
+        return raw.skc_graphite_context_insert_recording(self.ptr, recording.ptr);
+    }
+    pub fn insertRecordingTyped(self: *GraphiteContext, recording: *GraphiteRecording) i32 {
+        const p = self.typedPtr() orelse return 0;
+        return raw.skc_graphite_context_insert_recording_typed(p, recording.ptr);
+    }
+    pub fn insertRecordingInfo(self: *GraphiteContext, info: *const GraphiteInsertRecordingInfo) i32 {
+        const p = self.typedPtr() orelse return 0;
+        return raw.skc_graphite_context_insert_recording_info(p, info);
+    }
+    pub fn submit(self: *GraphiteContext, sync_to_cpu: i32) bool {
+        return raw.skc_graphite_context_submit(self.ptr, sync_to_cpu);
+    }
+    pub fn submitTyped(self: *GraphiteContext, sync_to_cpu: i32) bool {
+        const p = self.typedPtr() orelse return false;
+        return raw.skc_graphite_context_submit_typed(p, sync_to_cpu);
+    }
+    pub fn asyncRescaleAndReadPixelsImage(
+        self: *GraphiteContext,
+        src: *const Image,
+        dst_info: *const ImageInfo,
+        src_rect: *const IRect,
+        rescale_gamma: i32,
+        rescale_mode: i32,
+        callback: raw.skc_async_read_result_proc,
+        user_context: ?*anyopaque,
+    ) void {
+        raw.skc_graphite_context_async_rescale_and_read_pixels_image(
+            self.ptr,
+            src.ptr,
+            &dst_info.value,
+            &src_rect.value,
+            rescale_gamma,
+            rescale_mode,
+            callback,
+            user_context,
+        );
+    }
+    pub fn asyncRescaleAndReadPixelsSurface(
+        self: *GraphiteContext,
+        src: *const Surface,
+        dst_info: *const ImageInfo,
+        src_rect: *const IRect,
+        rescale_gamma: i32,
+        rescale_mode: i32,
+        callback: raw.skc_async_read_result_proc,
+        user_context: ?*anyopaque,
+    ) void {
+        raw.skc_graphite_context_async_rescale_and_read_pixels_surface(
+            self.ptr,
+            src.ptr,
+            &dst_info.value,
+            &src_rect.value,
+            rescale_gamma,
+            rescale_mode,
+            callback,
+            user_context,
+        );
+    }
+    pub fn asyncRescaleAndReadPixelsYuv420Image(
+        self: *GraphiteContext,
+        src: *const Image,
+        yuv_color_space: i32,
+        dst_color_space: ?*const ColorSpace,
+        src_rect: *const IRect,
+        dst_size: raw.skc_ipoint_t,
+        rescale_gamma: i32,
+        rescale_mode: i32,
+        callback: raw.skc_async_read_result_proc,
+        user_context: ?*anyopaque,
+    ) void {
+        raw.skc_graphite_context_async_rescale_and_read_pixels_yuv420_image(
+            self.ptr,
+            src.ptr,
+            yuv_color_space,
+            if (dst_color_space) |v| v.ptr else null,
+            &src_rect.value,
+            dst_size,
+            rescale_gamma,
+            rescale_mode,
+            callback,
+            user_context,
+        );
+    }
+    pub fn asyncRescaleAndReadPixelsYuv420Surface(
+        self: *GraphiteContext,
+        src: *const Surface,
+        yuv_color_space: i32,
+        dst_color_space: ?*const ColorSpace,
+        src_rect: *const IRect,
+        dst_size: raw.skc_ipoint_t,
+        rescale_gamma: i32,
+        rescale_mode: i32,
+        callback: raw.skc_async_read_result_proc,
+        user_context: ?*anyopaque,
+    ) void {
+        raw.skc_graphite_context_async_rescale_and_read_pixels_yuv420_surface(
+            self.ptr,
+            src.ptr,
+            yuv_color_space,
+            if (dst_color_space) |v| v.ptr else null,
+            &src_rect.value,
+            dst_size,
+            rescale_gamma,
+            rescale_mode,
+            callback,
+            user_context,
+        );
+    }
 };
 
 pub const GraphiteTextureInfo = struct {
     ptr: *raw.skc_graphite_texture_info_t,
 
-    pub fn init() ?GraphiteTextureInfo { const p = raw.skc_graphite_texture_info_create() orelse return null; return .{ .ptr = p }; }
-    pub fn clone(src: *const GraphiteTextureInfo) ?GraphiteTextureInfo { const p = raw.skc_graphite_texture_info_copy(src.ptr) orelse return null; return .{ .ptr = p }; }
-    pub fn deinit(self: *GraphiteTextureInfo) void { raw.skc_graphite_texture_info_destroy(self.ptr); self.* = undefined; }
-    pub fn isValid(self: *const GraphiteTextureInfo) bool { return raw.skc_graphite_texture_info_is_valid(self.ptr); }
-    pub fn backend(self: *const GraphiteTextureInfo) i32 { return raw.skc_graphite_texture_info_backend(self.ptr); }
-    pub fn makeDawn(self: *GraphiteTextureInfo, dawn_info: *const GraphiteDawnTextureInfo) void { raw.skc_graphite_texture_info_make_dawn(self.ptr, dawn_info); }
-    pub fn getDawn(self: *const GraphiteTextureInfo, out_dawn_info: *GraphiteDawnTextureInfo) bool { return raw.skc_graphite_texture_info_get_dawn(self.ptr, out_dawn_info); }
-    pub fn makeVk(self: *GraphiteTextureInfo, vk_info: *const GraphiteVkTextureInfo) void { raw.skc_graphite_texture_info_make_vk(self.ptr, vk_info); }
-    pub fn getVk(self: *const GraphiteTextureInfo, out_vk_info: *GraphiteVkTextureInfo) bool { return raw.skc_graphite_texture_info_get_vk(self.ptr, out_vk_info); }
-    pub fn makeMtl(self: *GraphiteTextureInfo, mtl_info: *const GrMtlTextureInfo) void { raw.skc_graphite_texture_info_make_mtl(self.ptr, mtl_info); }
-    pub fn getMtl(self: *const GraphiteTextureInfo, out_mtl_info: *GrMtlTextureInfo) bool { return raw.skc_graphite_texture_info_get_mtl(self.ptr, out_mtl_info); }
+    pub fn init() ?GraphiteTextureInfo {
+        const p = raw.skc_graphite_texture_info_create() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn clone(src: *const GraphiteTextureInfo) ?GraphiteTextureInfo {
+        const p = raw.skc_graphite_texture_info_copy(src.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn deinit(self: *GraphiteTextureInfo) void {
+        raw.skc_graphite_texture_info_destroy(self.ptr);
+        self.* = undefined;
+    }
+    pub fn isValid(self: *const GraphiteTextureInfo) bool {
+        return raw.skc_graphite_texture_info_is_valid(self.ptr);
+    }
+    pub fn backend(self: *const GraphiteTextureInfo) i32 {
+        return raw.skc_graphite_texture_info_backend(self.ptr);
+    }
+    pub fn makeDawn(self: *GraphiteTextureInfo, dawn_info: *const GraphiteDawnTextureInfo) void {
+        raw.skc_graphite_texture_info_make_dawn(self.ptr, dawn_info);
+    }
+    pub fn getDawn(self: *const GraphiteTextureInfo, out_dawn_info: *GraphiteDawnTextureInfo) bool {
+        return raw.skc_graphite_texture_info_get_dawn(self.ptr, out_dawn_info);
+    }
+    pub fn makeVk(self: *GraphiteTextureInfo, vk_info: *const GraphiteVkTextureInfo) void {
+        raw.skc_graphite_texture_info_make_vk(self.ptr, vk_info);
+    }
+    pub fn getVk(self: *const GraphiteTextureInfo, out_vk_info: *GraphiteVkTextureInfo) bool {
+        return raw.skc_graphite_texture_info_get_vk(self.ptr, out_vk_info);
+    }
+    pub fn makeMtl(self: *GraphiteTextureInfo, mtl_info: *const GrMtlTextureInfo) void {
+        raw.skc_graphite_texture_info_make_mtl(self.ptr, mtl_info);
+    }
+    pub fn getMtl(self: *const GraphiteTextureInfo, out_mtl_info: *GrMtlTextureInfo) bool {
+        return raw.skc_graphite_texture_info_get_mtl(self.ptr, out_mtl_info);
+    }
 };
 
 pub const GraphiteBackendTexture = struct {
     ptr: *raw.skc_graphite_backend_texture_t,
 
-    pub fn init() ?GraphiteBackendTexture { const p = raw.skc_graphite_backend_texture_create() orelse return null; return .{ .ptr = p }; }
-    pub fn clone(src: *const GraphiteBackendTexture) ?GraphiteBackendTexture { const p = raw.skc_graphite_backend_texture_copy(src.ptr) orelse return null; return .{ .ptr = p }; }
-    pub fn deinit(self: *GraphiteBackendTexture) void { raw.skc_graphite_backend_texture_destroy(self.ptr); self.* = undefined; }
-    pub fn isValid(self: *const GraphiteBackendTexture) bool { return raw.skc_graphite_backend_texture_is_valid(self.ptr); }
-    pub fn backend(self: *const GraphiteBackendTexture) i32 { return raw.skc_graphite_backend_texture_backend(self.ptr); }
-    pub fn width(self: *const GraphiteBackendTexture) i32 { return raw.skc_graphite_backend_texture_width(self.ptr); }
-    pub fn height(self: *const GraphiteBackendTexture) i32 { return raw.skc_graphite_backend_texture_height(self.ptr); }
-    pub fn makeDawnFromTexture(self: *GraphiteBackendTexture, wgpu_texture: ?*const anyopaque) void { raw.skc_graphite_backend_texture_make_dawn_from_texture(self.ptr, wgpu_texture); }
+    pub fn init() ?GraphiteBackendTexture {
+        const p = raw.skc_graphite_backend_texture_create() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn clone(src: *const GraphiteBackendTexture) ?GraphiteBackendTexture {
+        const p = raw.skc_graphite_backend_texture_copy(src.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn deinit(self: *GraphiteBackendTexture) void {
+        raw.skc_graphite_backend_texture_destroy(self.ptr);
+        self.* = undefined;
+    }
+    pub fn isValid(self: *const GraphiteBackendTexture) bool {
+        return raw.skc_graphite_backend_texture_is_valid(self.ptr);
+    }
+    pub fn backend(self: *const GraphiteBackendTexture) i32 {
+        return raw.skc_graphite_backend_texture_backend(self.ptr);
+    }
+    pub fn width(self: *const GraphiteBackendTexture) i32 {
+        return raw.skc_graphite_backend_texture_width(self.ptr);
+    }
+    pub fn height(self: *const GraphiteBackendTexture) i32 {
+        return raw.skc_graphite_backend_texture_height(self.ptr);
+    }
+    pub fn makeDawnFromTexture(self: *GraphiteBackendTexture, wgpu_texture: ?*const anyopaque) void {
+        raw.skc_graphite_backend_texture_make_dawn_from_texture(self.ptr, wgpu_texture);
+    }
     pub fn makeDawnPlane(self: *GraphiteBackendTexture, w: i32, h: i32, dawn_info: *const GraphiteDawnTextureInfo, wgpu_texture: ?*const anyopaque) void {
         raw.skc_graphite_backend_texture_make_dawn_plane(self.ptr, w, h, dawn_info, wgpu_texture);
     }
@@ -4247,7 +7587,9 @@ pub const GraphiteBackendTexture = struct {
     pub fn makeMtl(self: *GraphiteBackendTexture, w: i32, h: i32, mtl_info: *const GrMtlTextureInfo) void {
         raw.skc_graphite_backend_texture_make_mtl(self.ptr, w, h, mtl_info);
     }
-    pub fn getMtl(self: *const GraphiteBackendTexture, out_mtl_info: *GrMtlTextureInfo) bool { return raw.skc_graphite_backend_texture_get_mtl(self.ptr, out_mtl_info); }
+    pub fn getMtl(self: *const GraphiteBackendTexture, out_mtl_info: *GrMtlTextureInfo) bool {
+        return raw.skc_graphite_backend_texture_get_mtl(self.ptr, out_mtl_info);
+    }
 };
 
 pub const GraphiteYuvaBackendTextureInfo = struct {
@@ -4395,18 +7737,137 @@ pub const GraphiteRecorderOptions = struct {
 };
 
 pub const GraphiteRecorder = struct {
-    pub fn maxTextureSize(recorder: ?*const anyopaque) i32 { return raw.skc_graphite_recorder_max_texture_size(recorder); }
-    pub fn freeGpuResources(recorder: ?*anyopaque) void { raw.skc_graphite_recorder_free_gpu_resources(recorder); }
+    fn typedPtr(recorder: ?*anyopaque) ?*raw.skc_graphite_recorder_t {
+        const p = recorder orelse return null;
+        return @ptrCast(p);
+    }
+
+    pub fn maxTextureSize(recorder: ?*const anyopaque) i32 {
+        return raw.skc_graphite_recorder_max_texture_size(recorder);
+    }
+    pub fn freeGpuResources(recorder: ?*anyopaque) void {
+        raw.skc_graphite_recorder_free_gpu_resources(recorder);
+    }
     pub fn performDeferredCleanupMs(recorder: ?*anyopaque, ms_not_used: i64) void {
         raw.skc_graphite_recorder_perform_deferred_cleanup_ms(recorder, ms_not_used);
     }
-    pub fn currentBudgetedBytes(recorder: ?*const anyopaque) usize { return raw.skc_graphite_recorder_current_budgeted_bytes(recorder); }
-    pub fn currentPurgeableBytes(recorder: ?*const anyopaque) usize { return raw.skc_graphite_recorder_current_purgeable_bytes(recorder); }
-    pub fn maxBudgetedBytes(recorder: ?*const anyopaque) usize { return raw.skc_graphite_recorder_max_budgeted_bytes(recorder); }
-    pub fn setMaxBudgetedBytes(recorder: ?*anyopaque, bytes: usize) void { raw.skc_graphite_recorder_set_max_budgeted_bytes(recorder, bytes); }
+    pub fn currentBudgetedBytes(recorder: ?*const anyopaque) usize {
+        return raw.skc_graphite_recorder_current_budgeted_bytes(recorder);
+    }
+    pub fn currentPurgeableBytes(recorder: ?*const anyopaque) usize {
+        return raw.skc_graphite_recorder_current_purgeable_bytes(recorder);
+    }
+    pub fn maxBudgetedBytes(recorder: ?*const anyopaque) usize {
+        return raw.skc_graphite_recorder_max_budgeted_bytes(recorder);
+    }
+    pub fn setMaxBudgetedBytes(recorder: ?*anyopaque, bytes: usize) void {
+        raw.skc_graphite_recorder_set_max_budgeted_bytes(recorder, bytes);
+    }
     pub fn snap(recorder: ?*anyopaque) ?GraphiteRecording {
         const p = raw.skc_graphite_recorder_snap(recorder) orelse return null;
         return .{ .ptr = p };
+    }
+    pub fn release(recorder: ?*anyopaque) void {
+        const r = typedPtr(recorder) orelse return;
+        raw.skc_graphite_recorder_release(r);
+    }
+    pub fn snapTyped(recorder: ?*anyopaque) ?GraphiteRecording {
+        const r = typedPtr(recorder) orelse return null;
+        const p = raw.skc_graphite_recorder_snap_typed(r) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn createBackendTexture(
+        recorder: ?*anyopaque,
+        dimensions: ISize,
+        info: *const GraphiteTextureInfo,
+        out_texture: *GraphiteBackendTexture,
+    ) bool {
+        const r = typedPtr(recorder) orelse return false;
+        return raw.skc_graphite_recorder_create_backend_texture(r, dimensions, info.ptr, out_texture.ptr);
+    }
+    pub fn updateBackendTexture(
+        recorder: ?*anyopaque,
+        texture: *const GraphiteBackendTexture,
+        src_data: *const Pixmap,
+        num_levels: i32,
+        finished_proc: GraphiteGpuFinishedProc,
+        finished_context: ?*anyopaque,
+    ) bool {
+        const r = typedPtr(recorder) orelse return false;
+        return raw.skc_graphite_recorder_update_backend_texture(
+            r,
+            texture.ptr,
+            src_data,
+            num_levels,
+            finished_proc,
+            finished_context,
+        );
+    }
+    pub fn updateCompressedBackendTexture(
+        recorder: ?*anyopaque,
+        texture: *const GraphiteBackendTexture,
+        data: []const u8,
+        finished_proc: GraphiteGpuFinishedProc,
+        finished_context: ?*anyopaque,
+    ) bool {
+        const r = typedPtr(recorder) orelse return false;
+        return raw.skc_graphite_recorder_update_compressed_backend_texture(
+            r,
+            texture.ptr,
+            if (data.len == 0) null else @ptrCast(data.ptr),
+            data.len,
+            finished_proc,
+            finished_context,
+        );
+    }
+    pub fn deleteBackendTexture(recorder: ?*anyopaque, texture: *const GraphiteBackendTexture) void {
+        const r = typedPtr(recorder) orelse return;
+        raw.skc_graphite_recorder_delete_backend_texture(r, texture.ptr);
+    }
+    pub fn addFinishInfo(recorder: ?*anyopaque, info: *const GraphiteInsertFinishInfo) void {
+        const r = typedPtr(recorder) orelse return;
+        raw.skc_graphite_recorder_add_finish_info(r, info);
+    }
+    pub fn makeDeferredCanvas(
+        recorder: ?*anyopaque,
+        info: *const ImageInfo,
+        texture_info: ?*const GraphiteTextureInfo,
+    ) ?Canvas {
+        const r = typedPtr(recorder) orelse return null;
+        const p = raw.skc_graphite_recorder_make_deferred_canvas(
+            r,
+            &info.value,
+            if (texture_info) |v| v.ptr else null,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn maxTextureSizeTyped(recorder: ?*anyopaque) i32 {
+        const r = typedPtr(recorder) orelse return 0;
+        return raw.skc_graphite_recorder_max_texture_size_typed(r);
+    }
+    pub fn freeGpuResourcesTyped(recorder: ?*anyopaque) void {
+        const r = typedPtr(recorder) orelse return;
+        raw.skc_graphite_recorder_free_gpu_resources_typed(r);
+    }
+    pub fn performDeferredCleanupMsTyped(recorder: ?*anyopaque, ms_not_used: i64) void {
+        const r = typedPtr(recorder) orelse return;
+        raw.skc_graphite_recorder_perform_deferred_cleanup_ms_typed(r, ms_not_used);
+    }
+    pub fn currentBudgetedBytesTyped(recorder: ?*anyopaque) usize {
+        const r = typedPtr(recorder) orelse return 0;
+        return raw.skc_graphite_recorder_current_budgeted_bytes_typed(r);
+    }
+    pub fn currentPurgeableBytesTyped(recorder: ?*anyopaque) usize {
+        const r = typedPtr(recorder) orelse return 0;
+        return raw.skc_graphite_recorder_current_purgeable_bytes_typed(r);
+    }
+    pub fn maxBudgetedBytesTyped(recorder: ?*anyopaque) usize {
+        const r = typedPtr(recorder) orelse return 0;
+        return raw.skc_graphite_recorder_max_budgeted_bytes_typed(r);
+    }
+    pub fn setMaxBudgetedBytesTyped(recorder: ?*anyopaque, bytes: usize) void {
+        const r = typedPtr(recorder) orelse return;
+        raw.skc_graphite_recorder_set_max_budgeted_bytes_typed(r, bytes);
     }
 };
 
@@ -4453,8 +7914,13 @@ pub const GraphitePrecompileBlender = struct {
         const p = raw.skc_graphite_precompile_blender_ref(self.ptr) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn deinit(self: *GraphitePrecompileBlender) void { raw.skc_graphite_precompile_blender_unref(self.ptr); self.* = undefined; }
-    pub fn baseType(self: *const GraphitePrecompileBlender) i32 { return raw.skc_graphite_precompile_blender_base_type(self.ptr); }
+    pub fn deinit(self: *GraphitePrecompileBlender) void {
+        raw.skc_graphite_precompile_blender_unref(self.ptr);
+        self.* = undefined;
+    }
+    pub fn baseType(self: *const GraphitePrecompileBlender) i32 {
+        return raw.skc_graphite_precompile_blender_base_type(self.ptr);
+    }
     pub fn arithmetic() ?GraphitePrecompileBlender {
         const p = raw.skc_graphite_precompile_blender_arithmetic() orelse return null;
         return .{ .ptr = p };
@@ -4476,8 +7942,13 @@ pub const GraphitePrecompileMaskFilter = struct {
         const p = raw.skc_graphite_precompile_mask_filter_ref(self.ptr) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn deinit(self: *GraphitePrecompileMaskFilter) void { raw.skc_graphite_precompile_mask_filter_unref(self.ptr); self.* = undefined; }
-    pub fn baseType(self: *const GraphitePrecompileMaskFilter) i32 { return raw.skc_graphite_precompile_mask_filter_base_type(self.ptr); }
+    pub fn deinit(self: *GraphitePrecompileMaskFilter) void {
+        raw.skc_graphite_precompile_mask_filter_unref(self.ptr);
+        self.* = undefined;
+    }
+    pub fn baseType(self: *const GraphitePrecompileMaskFilter) i32 {
+        return raw.skc_graphite_precompile_mask_filter_base_type(self.ptr);
+    }
 };
 
 pub const GraphitePrecompileColorFilter = struct {
@@ -4487,8 +7958,13 @@ pub const GraphitePrecompileColorFilter = struct {
         const p = raw.skc_graphite_precompile_color_filter_ref(self.ptr) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn deinit(self: *GraphitePrecompileColorFilter) void { raw.skc_graphite_precompile_color_filter_unref(self.ptr); self.* = undefined; }
-    pub fn baseType(self: *const GraphitePrecompileColorFilter) i32 { return raw.skc_graphite_precompile_color_filter_base_type(self.ptr); }
+    pub fn deinit(self: *GraphitePrecompileColorFilter) void {
+        raw.skc_graphite_precompile_color_filter_unref(self.ptr);
+        self.* = undefined;
+    }
+    pub fn baseType(self: *const GraphitePrecompileColorFilter) i32 {
+        return raw.skc_graphite_precompile_color_filter_base_type(self.ptr);
+    }
     pub fn makeComposed(outer: *const GraphitePrecompileColorFilter, inner: *const GraphitePrecompileColorFilter) ?GraphitePrecompileColorFilter {
         const p = raw.skc_graphite_precompile_color_filter_make_composed(outer.ptr, inner.ptr) orelse return null;
         return .{ .ptr = p };
@@ -4497,12 +7973,12 @@ pub const GraphitePrecompileColorFilter = struct {
         outers: []const *const GraphitePrecompileColorFilter,
         inners: []const *const GraphitePrecompileColorFilter,
     ) ?GraphitePrecompileColorFilter {
-        var outer_raw = std.ArrayList(*const raw.skc_graphite_precompile_color_filter_t).init(std.heap.page_allocator);
-        defer outer_raw.deinit();
-        var inner_raw = std.ArrayList(*const raw.skc_graphite_precompile_color_filter_t).init(std.heap.page_allocator);
-        defer inner_raw.deinit();
-        for (outers) |v| outer_raw.append(v.ptr) catch return null;
-        for (inners) |v| inner_raw.append(v.ptr) catch return null;
+        var outer_raw = std.ArrayList(*const raw.skc_graphite_precompile_color_filter_t).empty;
+        defer outer_raw.deinit(std.heap.page_allocator);
+        var inner_raw = std.ArrayList(*const raw.skc_graphite_precompile_color_filter_t).empty;
+        defer inner_raw.deinit(std.heap.page_allocator);
+        for (outers) |v| outer_raw.append(std.heap.page_allocator, v.ptr) catch return null;
+        for (inners) |v| inner_raw.append(std.heap.page_allocator, v.ptr) catch return null;
         const p = raw.skc_graphite_precompile_color_filter_compose(
             if (outer_raw.items.len == 0) null else @ptrCast(outer_raw.items.ptr),
             @intCast(outer_raw.items.len),
@@ -4518,21 +7994,36 @@ pub const GraphitePrecompileColorFilter = struct {
         ) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn blend() ?GraphitePrecompileColorFilter { const p = raw.skc_graphite_precompile_color_filter_blend() orelse return null; return .{ .ptr = p }; }
-    pub fn matrix() ?GraphitePrecompileColorFilter { const p = raw.skc_graphite_precompile_color_filter_matrix() orelse return null; return .{ .ptr = p }; }
-    pub fn hslaMatrix() ?GraphitePrecompileColorFilter { const p = raw.skc_graphite_precompile_color_filter_hsla_matrix() orelse return null; return .{ .ptr = p }; }
-    pub fn linearToSrgbGamma() ?GraphitePrecompileColorFilter { const p = raw.skc_graphite_precompile_color_filter_linear_to_srgb_gamma() orelse return null; return .{ .ptr = p }; }
-    pub fn srgbToLinearGamma() ?GraphitePrecompileColorFilter { const p = raw.skc_graphite_precompile_color_filter_srgb_to_linear_gamma() orelse return null; return .{ .ptr = p }; }
+    pub fn blend() ?GraphitePrecompileColorFilter {
+        const p = raw.skc_graphite_precompile_color_filter_blend() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn matrix() ?GraphitePrecompileColorFilter {
+        const p = raw.skc_graphite_precompile_color_filter_matrix() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn hslaMatrix() ?GraphitePrecompileColorFilter {
+        const p = raw.skc_graphite_precompile_color_filter_hsla_matrix() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn linearToSrgbGamma() ?GraphitePrecompileColorFilter {
+        const p = raw.skc_graphite_precompile_color_filter_linear_to_srgb_gamma() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn srgbToLinearGamma() ?GraphitePrecompileColorFilter {
+        const p = raw.skc_graphite_precompile_color_filter_srgb_to_linear_gamma() orelse return null;
+        return .{ .ptr = p };
+    }
     pub fn lerp(
         dst_options: []const *const GraphitePrecompileColorFilter,
         src_options: []const *const GraphitePrecompileColorFilter,
     ) ?GraphitePrecompileColorFilter {
-        var dst_raw = std.ArrayList(*const raw.skc_graphite_precompile_color_filter_t).init(std.heap.page_allocator);
-        defer dst_raw.deinit();
-        var src_raw = std.ArrayList(*const raw.skc_graphite_precompile_color_filter_t).init(std.heap.page_allocator);
-        defer src_raw.deinit();
-        for (dst_options) |v| dst_raw.append(v.ptr) catch return null;
-        for (src_options) |v| src_raw.append(v.ptr) catch return null;
+        var dst_raw = std.ArrayList(*const raw.skc_graphite_precompile_color_filter_t).empty;
+        defer dst_raw.deinit(std.heap.page_allocator);
+        var src_raw = std.ArrayList(*const raw.skc_graphite_precompile_color_filter_t).empty;
+        defer src_raw.deinit(std.heap.page_allocator);
+        for (dst_options) |v| dst_raw.append(std.heap.page_allocator, v.ptr) catch return null;
+        for (src_options) |v| src_raw.append(std.heap.page_allocator, v.ptr) catch return null;
         const p = raw.skc_graphite_precompile_color_filter_lerp(
             if (dst_raw.items.len == 0) null else @ptrCast(dst_raw.items.ptr),
             @intCast(dst_raw.items.len),
@@ -4541,21 +8032,50 @@ pub const GraphitePrecompileColorFilter = struct {
         ) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn table() ?GraphitePrecompileColorFilter { const p = raw.skc_graphite_precompile_color_filter_table() orelse return null; return .{ .ptr = p }; }
-    pub fn lighting() ?GraphitePrecompileColorFilter { const p = raw.skc_graphite_precompile_color_filter_lighting() orelse return null; return .{ .ptr = p }; }
-    pub fn highContrast() ?GraphitePrecompileColorFilter { const p = raw.skc_graphite_precompile_color_filter_high_contrast() orelse return null; return .{ .ptr = p }; }
-    pub fn luma() ?GraphitePrecompileColorFilter { const p = raw.skc_graphite_precompile_color_filter_luma() orelse return null; return .{ .ptr = p }; }
-    pub fn overdraw() ?GraphitePrecompileColorFilter { const p = raw.skc_graphite_precompile_color_filter_overdraw() orelse return null; return .{ .ptr = p }; }
+    pub fn table() ?GraphitePrecompileColorFilter {
+        const p = raw.skc_graphite_precompile_color_filter_table() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn lighting() ?GraphitePrecompileColorFilter {
+        const p = raw.skc_graphite_precompile_color_filter_lighting() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn highContrast() ?GraphitePrecompileColorFilter {
+        const p = raw.skc_graphite_precompile_color_filter_high_contrast() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn luma() ?GraphitePrecompileColorFilter {
+        const p = raw.skc_graphite_precompile_color_filter_luma() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn overdraw() ?GraphitePrecompileColorFilter {
+        const p = raw.skc_graphite_precompile_color_filter_overdraw() orelse return null;
+        return .{ .ptr = p };
+    }
 };
 
 pub const GraphitePrecompileShader = struct {
     ptr: *raw.skc_graphite_precompile_shader_t,
 
-    pub fn ref(self: *const GraphitePrecompileShader) ?GraphitePrecompileShader { const p = raw.skc_graphite_precompile_shader_ref(self.ptr) orelse return null; return .{ .ptr = p }; }
-    pub fn deinit(self: *GraphitePrecompileShader) void { raw.skc_graphite_precompile_shader_unref(self.ptr); self.* = undefined; }
-    pub fn baseType(self: *const GraphitePrecompileShader) i32 { return raw.skc_graphite_precompile_shader_base_type(self.ptr); }
-    pub fn empty() ?GraphitePrecompileShader { const p = raw.skc_graphite_precompile_shader_empty() orelse return null; return .{ .ptr = p }; }
-    pub fn color() ?GraphitePrecompileShader { const p = raw.skc_graphite_precompile_shader_color() orelse return null; return .{ .ptr = p }; }
+    pub fn ref(self: *const GraphitePrecompileShader) ?GraphitePrecompileShader {
+        const p = raw.skc_graphite_precompile_shader_ref(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn deinit(self: *GraphitePrecompileShader) void {
+        raw.skc_graphite_precompile_shader_unref(self.ptr);
+        self.* = undefined;
+    }
+    pub fn baseType(self: *const GraphitePrecompileShader) i32 {
+        return raw.skc_graphite_precompile_shader_base_type(self.ptr);
+    }
+    pub fn empty() ?GraphitePrecompileShader {
+        const p = raw.skc_graphite_precompile_shader_empty() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn color() ?GraphitePrecompileShader {
+        const p = raw.skc_graphite_precompile_shader_color() orelse return null;
+        return .{ .ptr = p };
+    }
     pub fn colorWithColorSpace(color_space: ?*const ColorSpace) ?GraphitePrecompileShader {
         const p = raw.skc_graphite_precompile_shader_color_with_color_space(if (color_space) |cs| cs.ptr else null) orelse return null;
         return .{ .ptr = p };
@@ -4565,12 +8085,12 @@ pub const GraphitePrecompileShader = struct {
         dsts: []const *const GraphitePrecompileShader,
         srcs: []const *const GraphitePrecompileShader,
     ) ?GraphitePrecompileShader {
-        var dst_raw = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).init(std.heap.page_allocator);
-        defer dst_raw.deinit();
-        var src_raw = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).init(std.heap.page_allocator);
-        defer src_raw.deinit();
-        for (dsts) |v| dst_raw.append(v.ptr) catch return null;
-        for (srcs) |v| src_raw.append(v.ptr) catch return null;
+        var dst_raw = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).empty;
+        defer dst_raw.deinit(std.heap.page_allocator);
+        var src_raw = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).empty;
+        defer src_raw.deinit(std.heap.page_allocator);
+        for (dsts) |v| dst_raw.append(std.heap.page_allocator, v.ptr) catch return null;
+        for (srcs) |v| src_raw.append(std.heap.page_allocator, v.ptr) catch return null;
         const p = raw.skc_graphite_precompile_shader_blend_modes(
             if (blend_modes.len == 0) null else blend_modes.ptr,
             @intCast(blend_modes.len),
@@ -4586,15 +8106,15 @@ pub const GraphitePrecompileShader = struct {
         dsts: []const *const GraphitePrecompileShader,
         srcs: []const *const GraphitePrecompileShader,
     ) ?GraphitePrecompileShader {
-        var bl_raw = std.ArrayList(*const raw.skc_graphite_precompile_blender_t).init(std.heap.page_allocator);
-        defer bl_raw.deinit();
-        var dst_raw = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).init(std.heap.page_allocator);
-        defer dst_raw.deinit();
-        var src_raw = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).init(std.heap.page_allocator);
-        defer src_raw.deinit();
-        for (blenders) |v| bl_raw.append(v.ptr) catch return null;
-        for (dsts) |v| dst_raw.append(v.ptr) catch return null;
-        for (srcs) |v| src_raw.append(v.ptr) catch return null;
+        var bl_raw = std.ArrayList(*const raw.skc_graphite_precompile_blender_t).empty;
+        defer bl_raw.deinit(std.heap.page_allocator);
+        var dst_raw = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).empty;
+        defer dst_raw.deinit(std.heap.page_allocator);
+        var src_raw = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).empty;
+        defer src_raw.deinit(std.heap.page_allocator);
+        for (blenders) |v| bl_raw.append(std.heap.page_allocator, v.ptr) catch return null;
+        for (dsts) |v| dst_raw.append(std.heap.page_allocator, v.ptr) catch return null;
+        for (srcs) |v| src_raw.append(std.heap.page_allocator, v.ptr) catch return null;
         const p = raw.skc_graphite_precompile_shader_blend_blenders(
             if (bl_raw.items.len == 0) null else @ptrCast(bl_raw.items.ptr),
             @intCast(bl_raw.items.len),
@@ -4606,9 +8126,9 @@ pub const GraphitePrecompileShader = struct {
         return .{ .ptr = p };
     }
     pub fn coordClamp(shaders: []const *const GraphitePrecompileShader) ?GraphitePrecompileShader {
-        var raw_sh = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).init(std.heap.page_allocator);
-        defer raw_sh.deinit();
-        for (shaders) |v| raw_sh.append(v.ptr) catch return null;
+        var raw_sh = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).empty;
+        defer raw_sh.deinit(std.heap.page_allocator);
+        for (shaders) |v| raw_sh.append(std.heap.page_allocator, v.ptr) catch return null;
         const p = raw.skc_graphite_precompile_shader_coord_clamp(
             if (raw_sh.items.len == 0) null else @ptrCast(raw_sh.items.ptr),
             @intCast(raw_sh.items.len),
@@ -4616,9 +8136,9 @@ pub const GraphitePrecompileShader = struct {
         return .{ .ptr = p };
     }
     pub fn image(shader_flags: u16, image_infos: []const ImageInfo, color_spaces: []const ?*const ColorSpace, tile_modes: []const i32) ?GraphitePrecompileShader {
-        var cs_raw = std.ArrayList(?*const raw.skc_color_space_t).init(std.heap.page_allocator);
-        defer cs_raw.deinit();
-        for (color_spaces) |v| cs_raw.append(if (v) |cs| cs.ptr else null) catch return null;
+        var cs_raw = std.ArrayList(?*const raw.skc_color_space_t).empty;
+        defer cs_raw.deinit(std.heap.page_allocator);
+        for (color_spaces) |v| cs_raw.append(std.heap.page_allocator, if (v) |cs| cs.ptr else null) catch return null;
         const p = raw.skc_graphite_precompile_shader_image(
             shader_flags,
             if (image_infos.len == 0) null else @ptrCast(image_infos.ptr),
@@ -4630,9 +8150,9 @@ pub const GraphitePrecompileShader = struct {
         return .{ .ptr = p };
     }
     pub fn imageDeprecated(image_infos: []const ImageInfo, color_spaces: []const ?*const ColorSpace, tile_modes: []const i32) ?GraphitePrecompileShader {
-        var cs_raw = std.ArrayList(?*const raw.skc_color_space_t).init(std.heap.page_allocator);
-        defer cs_raw.deinit();
-        for (color_spaces) |v| cs_raw.append(if (v) |cs| cs.ptr else null) catch return null;
+        var cs_raw = std.ArrayList(?*const raw.skc_color_space_t).empty;
+        defer cs_raw.deinit(std.heap.page_allocator);
+        for (color_spaces) |v| cs_raw.append(std.heap.page_allocator, if (v) |cs| cs.ptr else null) catch return null;
         const p = raw.skc_graphite_precompile_shader_image_deprecated(
             if (image_infos.len == 0) null else @ptrCast(image_infos.ptr),
             if (cs_raw.items.len == 0) null else @ptrCast(cs_raw.items.ptr),
@@ -4643,9 +8163,9 @@ pub const GraphitePrecompileShader = struct {
         return .{ .ptr = p };
     }
     pub fn rawImage(shader_flags: u16, image_infos: []const ImageInfo, color_spaces: []const ?*const ColorSpace, tile_modes: []const i32) ?GraphitePrecompileShader {
-        var cs_raw = std.ArrayList(?*const raw.skc_color_space_t).init(std.heap.page_allocator);
-        defer cs_raw.deinit();
-        for (color_spaces) |v| cs_raw.append(if (v) |cs| cs.ptr else null) catch return null;
+        var cs_raw = std.ArrayList(?*const raw.skc_color_space_t).empty;
+        defer cs_raw.deinit(std.heap.page_allocator);
+        for (color_spaces) |v| cs_raw.append(std.heap.page_allocator, if (v) |cs| cs.ptr else null) catch return null;
         const p = raw.skc_graphite_precompile_shader_raw_image(
             shader_flags,
             if (image_infos.len == 0) null else @ptrCast(image_infos.ptr),
@@ -4657,9 +8177,9 @@ pub const GraphitePrecompileShader = struct {
         return .{ .ptr = p };
     }
     pub fn yuvImage(shader_flags: u16, image_infos: []const ImageInfo, color_spaces: []const ?*const ColorSpace) ?GraphitePrecompileShader {
-        var cs_raw = std.ArrayList(?*const raw.skc_color_space_t).init(std.heap.page_allocator);
-        defer cs_raw.deinit();
-        for (color_spaces) |v| cs_raw.append(if (v) |cs| cs.ptr else null) catch return null;
+        var cs_raw = std.ArrayList(?*const raw.skc_color_space_t).empty;
+        defer cs_raw.deinit(std.heap.page_allocator);
+        for (color_spaces) |v| cs_raw.append(std.heap.page_allocator, if (v) |cs| cs.ptr else null) catch return null;
         const p = raw.skc_graphite_precompile_shader_yuv_image(
             shader_flags,
             if (image_infos.len == 0) null else @ptrCast(image_infos.ptr),
@@ -4668,17 +8188,38 @@ pub const GraphitePrecompileShader = struct {
         ) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn makeFractalNoise() ?GraphitePrecompileShader { const p = raw.skc_graphite_precompile_shader_make_fractal_noise() orelse return null; return .{ .ptr = p }; }
-    pub fn makeTurbulence() ?GraphitePrecompileShader { const p = raw.skc_graphite_precompile_shader_make_turbulence() orelse return null; return .{ .ptr = p }; }
-    pub fn linearGradient(flags: u16) ?GraphitePrecompileShader { const p = raw.skc_graphite_precompile_shader_linear_gradient(flags) orelse return null; return .{ .ptr = p }; }
-    pub fn radialGradient(flags: u16) ?GraphitePrecompileShader { const p = raw.skc_graphite_precompile_shader_radial_gradient(flags) orelse return null; return .{ .ptr = p }; }
-    pub fn twoPointConicalGradient(flags: u16) ?GraphitePrecompileShader { const p = raw.skc_graphite_precompile_shader_two_point_conical_gradient(flags) orelse return null; return .{ .ptr = p }; }
-    pub fn sweepGradient(flags: u16) ?GraphitePrecompileShader { const p = raw.skc_graphite_precompile_shader_sweep_gradient(flags) orelse return null; return .{ .ptr = p }; }
-    pub fn picture() ?GraphitePrecompileShader { const p = raw.skc_graphite_precompile_shader_picture() orelse return null; return .{ .ptr = p }; }
+    pub fn makeFractalNoise() ?GraphitePrecompileShader {
+        const p = raw.skc_graphite_precompile_shader_make_fractal_noise() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeTurbulence() ?GraphitePrecompileShader {
+        const p = raw.skc_graphite_precompile_shader_make_turbulence() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn linearGradient(flags: u16) ?GraphitePrecompileShader {
+        const p = raw.skc_graphite_precompile_shader_linear_gradient(flags) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn radialGradient(flags: u16) ?GraphitePrecompileShader {
+        const p = raw.skc_graphite_precompile_shader_radial_gradient(flags) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn twoPointConicalGradient(flags: u16) ?GraphitePrecompileShader {
+        const p = raw.skc_graphite_precompile_shader_two_point_conical_gradient(flags) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn sweepGradient(flags: u16) ?GraphitePrecompileShader {
+        const p = raw.skc_graphite_precompile_shader_sweep_gradient(flags) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn picture() ?GraphitePrecompileShader {
+        const p = raw.skc_graphite_precompile_shader_picture() orelse return null;
+        return .{ .ptr = p };
+    }
     pub fn localMatrix(shaders: []const *const GraphitePrecompileShader, is_perspective: bool) ?GraphitePrecompileShader {
-        var raw_sh = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).init(std.heap.page_allocator);
-        defer raw_sh.deinit();
-        for (shaders) |v| raw_sh.append(v.ptr) catch return null;
+        var raw_sh = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).empty;
+        defer raw_sh.deinit(std.heap.page_allocator);
+        for (shaders) |v| raw_sh.append(std.heap.page_allocator, v.ptr) catch return null;
         const p = raw.skc_graphite_precompile_shader_local_matrix(
             if (raw_sh.items.len == 0) null else @ptrCast(raw_sh.items.ptr),
             @intCast(raw_sh.items.len),
@@ -4690,12 +8231,12 @@ pub const GraphitePrecompileShader = struct {
         shaders: []const *const GraphitePrecompileShader,
         color_filters: []const *const GraphitePrecompileColorFilter,
     ) ?GraphitePrecompileShader {
-        var raw_sh = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).init(std.heap.page_allocator);
-        defer raw_sh.deinit();
-        var raw_cf = std.ArrayList(*const raw.skc_graphite_precompile_color_filter_t).init(std.heap.page_allocator);
-        defer raw_cf.deinit();
-        for (shaders) |v| raw_sh.append(v.ptr) catch return null;
-        for (color_filters) |v| raw_cf.append(v.ptr) catch return null;
+        var raw_sh = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).empty;
+        defer raw_sh.deinit(std.heap.page_allocator);
+        var raw_cf = std.ArrayList(*const raw.skc_graphite_precompile_color_filter_t).empty;
+        defer raw_cf.deinit(std.heap.page_allocator);
+        for (shaders) |v| raw_sh.append(std.heap.page_allocator, v.ptr) catch return null;
+        for (color_filters) |v| raw_cf.append(std.heap.page_allocator, v.ptr) catch return null;
         const p = raw.skc_graphite_precompile_shader_color_filter(
             if (raw_sh.items.len == 0) null else @ptrCast(raw_sh.items.ptr),
             @intCast(raw_sh.items.len),
@@ -4709,15 +8250,15 @@ pub const GraphitePrecompileShader = struct {
         input_spaces: []const ?*const ColorSpace,
         output_spaces: []const ?*const ColorSpace,
     ) ?GraphitePrecompileShader {
-        var raw_sh = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).init(std.heap.page_allocator);
-        defer raw_sh.deinit();
-        var raw_in = std.ArrayList(?*const raw.skc_color_space_t).init(std.heap.page_allocator);
-        defer raw_in.deinit();
-        var raw_out = std.ArrayList(?*const raw.skc_color_space_t).init(std.heap.page_allocator);
-        defer raw_out.deinit();
-        for (shaders) |v| raw_sh.append(v.ptr) catch return null;
-        for (input_spaces) |v| raw_in.append(if (v) |cs| cs.ptr else null) catch return null;
-        for (output_spaces) |v| raw_out.append(if (v) |cs| cs.ptr else null) catch return null;
+        var raw_sh = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).empty;
+        defer raw_sh.deinit(std.heap.page_allocator);
+        var raw_in = std.ArrayList(?*const raw.skc_color_space_t).empty;
+        defer raw_in.deinit(std.heap.page_allocator);
+        var raw_out = std.ArrayList(?*const raw.skc_color_space_t).empty;
+        defer raw_out.deinit(std.heap.page_allocator);
+        for (shaders) |v| raw_sh.append(std.heap.page_allocator, v.ptr) catch return null;
+        for (input_spaces) |v| raw_in.append(std.heap.page_allocator, if (v) |cs| cs.ptr else null) catch return null;
+        for (output_spaces) |v| raw_out.append(std.heap.page_allocator, if (v) |cs| cs.ptr else null) catch return null;
         const p = raw.skc_graphite_precompile_shader_working_color_space(
             if (raw_sh.items.len == 0) null else @ptrCast(raw_sh.items.ptr),
             @intCast(raw_sh.items.len),
@@ -4732,9 +8273,9 @@ pub const GraphitePrecompileShader = struct {
         shaders: []const *const GraphitePrecompileShader,
         pairs: []const GraphiteColorSpacePair,
     ) ?GraphitePrecompileShader {
-        var raw_sh = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).init(std.heap.page_allocator);
-        defer raw_sh.deinit();
-        for (shaders) |v| raw_sh.append(v.ptr) catch return null;
+        var raw_sh = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).empty;
+        defer raw_sh.deinit(std.heap.page_allocator);
+        for (shaders) |v| raw_sh.append(std.heap.page_allocator, v.ptr) catch return null;
         const p = raw.skc_graphite_precompile_shader_working_color_space_explicit(
             if (raw_sh.items.len == 0) null else @ptrCast(raw_sh.items.ptr),
             @intCast(raw_sh.items.len),
@@ -4750,9 +8291,9 @@ pub const GraphitePrecompileShader = struct {
         color_spaces: []const ?*const ColorSpace,
         tile_modes: []const i32,
     ) ?GraphitePrecompileShader {
-        var cs_raw = std.ArrayList(?*const raw.skc_color_space_t).init(std.heap.page_allocator);
-        defer cs_raw.deinit();
-        for (color_spaces) |v| cs_raw.append(if (v) |cs| cs.ptr else null) catch return null;
+        var cs_raw = std.ArrayList(?*const raw.skc_color_space_t).empty;
+        defer cs_raw.deinit(std.heap.page_allocator);
+        for (color_spaces) |v| cs_raw.append(std.heap.page_allocator, if (v) |cs| cs.ptr else null) catch return null;
         const p = raw.skc_graphite_precompile_shader_vulkan_ycbcr_image(
             vk_ycbcr_conversion_info,
             shader_flags,
@@ -4773,8 +8314,13 @@ pub const GraphitePrecompileImageFilter = struct {
         const p = raw.skc_graphite_precompile_image_filter_ref(self.ptr) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn deinit(self: *GraphitePrecompileImageFilter) void { raw.skc_graphite_precompile_image_filter_unref(self.ptr); self.* = undefined; }
-    pub fn baseType(self: *const GraphitePrecompileImageFilter) i32 { return raw.skc_graphite_precompile_image_filter_base_type(self.ptr); }
+    pub fn deinit(self: *GraphitePrecompileImageFilter) void {
+        raw.skc_graphite_precompile_image_filter_unref(self.ptr);
+        self.* = undefined;
+    }
+    pub fn baseType(self: *const GraphitePrecompileImageFilter) i32 {
+        return raw.skc_graphite_precompile_image_filter_base_type(self.ptr);
+    }
     pub fn arithmetic(background: ?*const GraphitePrecompileImageFilter, foreground: ?*const GraphitePrecompileImageFilter) ?GraphitePrecompileImageFilter {
         const p = raw.skc_graphite_precompile_image_filter_arithmetic(if (background) |v| v.ptr else null, if (foreground) |v| v.ptr else null) orelse return null;
         return .{ .ptr = p };
@@ -4849,7 +8395,10 @@ pub const GraphitePrecompileContext = struct {
         const p = raw.skc_graphite_context_make_precompile_context(context) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn deinit(self: *GraphitePrecompileContext) void { raw.skc_graphite_precompile_context_destroy(self.ptr); self.* = undefined; }
+    pub fn deinit(self: *GraphitePrecompileContext) void {
+        raw.skc_graphite_precompile_context_destroy(self.ptr);
+        self.* = undefined;
+    }
     pub fn purgePipelinesNotUsedMs(self: *GraphitePrecompileContext, ms_not_used: i64) void {
         raw.skc_graphite_precompile_context_purge_pipelines_not_used_ms(self.ptr, ms_not_used);
     }
@@ -4872,41 +8421,46 @@ pub const GraphitePaintOptions = struct {
         const p = raw.skc_graphite_paint_options_copy(src.ptr) orelse return null;
         return .{ .ptr = p };
     }
-    pub fn deinit(self: *GraphitePaintOptions) void { raw.skc_graphite_paint_options_destroy(self.ptr); self.* = undefined; }
+    pub fn deinit(self: *GraphitePaintOptions) void {
+        raw.skc_graphite_paint_options_destroy(self.ptr);
+        self.* = undefined;
+    }
     pub fn setShaders(self: *GraphitePaintOptions, shaders: []const *const GraphitePrecompileShader) void {
-        var raw_sh = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).init(std.heap.page_allocator);
-        defer raw_sh.deinit();
-        for (shaders) |v| raw_sh.append(v.ptr) catch return;
+        var raw_sh = std.ArrayList(*const raw.skc_graphite_precompile_shader_t).empty;
+        defer raw_sh.deinit(std.heap.page_allocator);
+        for (shaders) |v| raw_sh.append(std.heap.page_allocator, v.ptr) catch return;
         raw.skc_graphite_paint_options_set_shaders(self.ptr, if (raw_sh.items.len == 0) null else @ptrCast(raw_sh.items.ptr), @intCast(raw_sh.items.len));
     }
     pub fn setImageFilters(self: *GraphitePaintOptions, image_filters: []const *const GraphitePrecompileImageFilter) void {
-        var raw_f = std.ArrayList(*const raw.skc_graphite_precompile_image_filter_t).init(std.heap.page_allocator);
-        defer raw_f.deinit();
-        for (image_filters) |v| raw_f.append(v.ptr) catch return;
+        var raw_f = std.ArrayList(*const raw.skc_graphite_precompile_image_filter_t).empty;
+        defer raw_f.deinit(std.heap.page_allocator);
+        for (image_filters) |v| raw_f.append(std.heap.page_allocator, v.ptr) catch return;
         raw.skc_graphite_paint_options_set_image_filters(self.ptr, if (raw_f.items.len == 0) null else @ptrCast(raw_f.items.ptr), @intCast(raw_f.items.len));
     }
     pub fn setMaskFilters(self: *GraphitePaintOptions, mask_filters: []const *const GraphitePrecompileMaskFilter) void {
-        var raw_f = std.ArrayList(*const raw.skc_graphite_precompile_mask_filter_t).init(std.heap.page_allocator);
-        defer raw_f.deinit();
-        for (mask_filters) |v| raw_f.append(v.ptr) catch return;
+        var raw_f = std.ArrayList(*const raw.skc_graphite_precompile_mask_filter_t).empty;
+        defer raw_f.deinit(std.heap.page_allocator);
+        for (mask_filters) |v| raw_f.append(std.heap.page_allocator, v.ptr) catch return;
         raw.skc_graphite_paint_options_set_mask_filters(self.ptr, if (raw_f.items.len == 0) null else @ptrCast(raw_f.items.ptr), @intCast(raw_f.items.len));
     }
     pub fn setColorFilters(self: *GraphitePaintOptions, color_filters: []const *const GraphitePrecompileColorFilter) void {
-        var raw_f = std.ArrayList(*const raw.skc_graphite_precompile_color_filter_t).init(std.heap.page_allocator);
-        defer raw_f.deinit();
-        for (color_filters) |v| raw_f.append(v.ptr) catch return;
+        var raw_f = std.ArrayList(*const raw.skc_graphite_precompile_color_filter_t).empty;
+        defer raw_f.deinit(std.heap.page_allocator);
+        for (color_filters) |v| raw_f.append(std.heap.page_allocator, v.ptr) catch return;
         raw.skc_graphite_paint_options_set_color_filters(self.ptr, if (raw_f.items.len == 0) null else @ptrCast(raw_f.items.ptr), @intCast(raw_f.items.len));
     }
     pub fn setBlendModes(self: *GraphitePaintOptions, blend_modes: []const i32) void {
         raw.skc_graphite_paint_options_set_blend_modes(self.ptr, if (blend_modes.len == 0) null else blend_modes.ptr, @intCast(blend_modes.len));
     }
     pub fn setBlenders(self: *GraphitePaintOptions, blenders: []const *const GraphitePrecompileBlender) void {
-        var raw_b = std.ArrayList(*const raw.skc_graphite_precompile_blender_t).init(std.heap.page_allocator);
-        defer raw_b.deinit();
-        for (blenders) |v| raw_b.append(v.ptr) catch return;
+        var raw_b = std.ArrayList(*const raw.skc_graphite_precompile_blender_t).empty;
+        defer raw_b.deinit(std.heap.page_allocator);
+        for (blenders) |v| raw_b.append(std.heap.page_allocator, v.ptr) catch return;
         raw.skc_graphite_paint_options_set_blenders(self.ptr, if (raw_b.items.len == 0) null else @ptrCast(raw_b.items.ptr), @intCast(raw_b.items.len));
     }
-    pub fn setDither(self: *GraphitePaintOptions, dither: bool) void { raw.skc_graphite_paint_options_set_dither(self.ptr, dither); }
+    pub fn setDither(self: *GraphitePaintOptions, dither: bool) void {
+        raw.skc_graphite_paint_options_set_dither(self.ptr, dither);
+    }
     pub fn setPaintColorOpaque(self: *GraphitePaintOptions, paint_color_opaque: bool) void {
         raw.skc_graphite_paint_options_set_paint_color_opaque(self.ptr, paint_color_opaque);
     }
@@ -4930,6 +8484,11 @@ pub const GraphitePrecompile = struct {
 };
 
 pub const GraphiteImage = struct {
+    fn typedPtr(recorder: ?*anyopaque) ?*raw.skc_graphite_recorder_t {
+        const p = recorder orelse return null;
+        return @ptrCast(p);
+    }
+
     pub fn wrapTexture(
         recorder: ?*anyopaque,
         backend_texture: *const GraphiteBackendTexture,
@@ -4957,8 +8516,42 @@ pub const GraphiteImage = struct {
         return .{ .ptr = p };
     }
 
+    pub fn wrapTextureTyped(
+        recorder: ?*anyopaque,
+        backend_texture: *const GraphiteBackendTexture,
+        color_type: i32,
+        alpha_type: i32,
+        color_space: ?*const ColorSpace,
+        origin: i32,
+        generate_mipmaps_from_base: bool,
+        release_proc: GrTextureReleaseProc,
+        user_context: ?*anyopaque,
+        label: ?[:0]const u8,
+    ) ?Image {
+        const r = typedPtr(recorder) orelse return null;
+        const p = raw.skc_graphite_image_wrap_texture_typed(
+            r,
+            backend_texture.ptr,
+            color_type,
+            alpha_type,
+            if (color_space) |cs| cs.ptr else null,
+            origin,
+            generate_mipmaps_from_base,
+            release_proc,
+            user_context,
+            if (label) |s| s.ptr else null,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+
     pub fn textureFromImage(recorder: ?*anyopaque, image: *const Image, required_mipmapped: bool) ?Image {
         const p = raw.skc_graphite_image_texture_from_image(recorder, image.ptr, required_mipmapped) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn textureFromImageTyped(recorder: ?*anyopaque, image: *const Image, required_mipmapped: bool) ?Image {
+        const r = typedPtr(recorder) orelse return null;
+        const p = raw.skc_graphite_image_texture_from_image_typed(r, image.ptr, required_mipmapped) orelse return null;
         return .{ .ptr = p };
     }
 
@@ -4972,6 +8565,26 @@ pub const GraphiteImage = struct {
     ) ?Image {
         const p = raw.skc_graphite_image_texture_from_yuva_pixmaps(
             recorder,
+            pixmaps.ptr,
+            required_mipmapped,
+            limit_to_max_texture_size,
+            if (image_color_space) |cs| cs.ptr else null,
+            if (label) |s| s.ptr else null,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn textureFromYuvaPixmapsTyped(
+        recorder: ?*anyopaque,
+        pixmaps: *const YuvaPixmaps,
+        required_mipmapped: bool,
+        limit_to_max_texture_size: bool,
+        image_color_space: ?*const ColorSpace,
+        label: ?[:0]const u8,
+    ) ?Image {
+        const r = typedPtr(recorder) orelse return null;
+        const p = raw.skc_graphite_image_texture_from_yuva_pixmaps_typed(
+            r,
             pixmaps.ptr,
             required_mipmapped,
             limit_to_max_texture_size,
@@ -5000,16 +8613,36 @@ pub const GraphiteImage = struct {
         return .{ .ptr = p };
     }
 
+    pub fn textureFromYuvaTexturesTyped(
+        recorder: ?*anyopaque,
+        yuva_backend_textures: *const GraphiteYuvaBackendTextures,
+        image_color_space: ?*const ColorSpace,
+        release_proc: GrTextureReleaseProc,
+        user_context: ?*anyopaque,
+        label: ?[:0]const u8,
+    ) ?Image {
+        const r = typedPtr(recorder) orelse return null;
+        const p = raw.skc_graphite_image_texture_from_yuva_textures_typed(
+            r,
+            yuva_backend_textures.ptr,
+            if (image_color_space) |cs| cs.ptr else null,
+            release_proc,
+            user_context,
+            if (label) |s| s.ptr else null,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+
     pub fn textureFromYuvaImages(
         recorder: ?*anyopaque,
         yuva_info: *const YuvaInfo,
         images: []const *const Image,
         image_color_space: ?*const ColorSpace,
     ) ?Image {
-        var raw_images = std.ArrayList(*const raw.skc_image_t).init(std.heap.page_allocator);
-        defer raw_images.deinit();
+        var raw_images = std.ArrayList(*const raw.skc_image_t).empty;
+        defer raw_images.deinit(std.heap.page_allocator);
         for (images) |img| {
-            raw_images.append(img.ptr) catch return null;
+            raw_images.append(std.heap.page_allocator, img.ptr) catch return null;
         }
         const p = raw.skc_graphite_image_texture_from_yuva_images(
             recorder,
@@ -5021,8 +8654,36 @@ pub const GraphiteImage = struct {
         return .{ .ptr = p };
     }
 
+    pub fn textureFromYuvaImagesTyped(
+        recorder: ?*anyopaque,
+        yuva_info: *const YuvaInfo,
+        images: []const *const Image,
+        image_color_space: ?*const ColorSpace,
+    ) ?Image {
+        const r = typedPtr(recorder) orelse return null;
+        var raw_images = std.ArrayList(*const raw.skc_image_t).empty;
+        defer raw_images.deinit(std.heap.page_allocator);
+        for (images) |img| {
+            raw_images.append(std.heap.page_allocator, img.ptr) catch return null;
+        }
+        const p = raw.skc_graphite_image_texture_from_yuva_images_typed(
+            r,
+            yuva_info.ptr,
+            if (raw_images.items.len == 0) null else @ptrCast(raw_images.items.ptr),
+            @intCast(raw_images.items.len),
+            if (image_color_space) |cs| cs.ptr else null,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+
     pub fn subsetTextureFrom(recorder: ?*anyopaque, image: *const Image, subset: *const IRect, required_mipmapped: bool) ?Image {
         const p = raw.skc_graphite_image_subset_texture_from(recorder, image.ptr, &subset.value, required_mipmapped) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn subsetTextureFromTyped(recorder: ?*anyopaque, image: *const Image, subset: *const IRect, required_mipmapped: bool) ?Image {
+        const r = typedPtr(recorder) orelse return null;
+        const p = raw.skc_graphite_image_subset_texture_from_typed(r, image.ptr, &subset.value, required_mipmapped) orelse return null;
         return .{ .ptr = p };
     }
 
@@ -5037,6 +8698,32 @@ pub const GraphiteImage = struct {
         var out_offset: raw.skc_ipoint_t = undefined;
         const p = raw.skc_graphite_image_make_with_filter(
             recorder,
+            src.ptr,
+            filter.ptr,
+            &subset.value,
+            &clip_bounds.value,
+            &out_subset,
+            &out_offset,
+        ) orelse return null;
+        return .{
+            .image = .{ .ptr = p },
+            .subset = out_subset,
+            .offset = out_offset,
+        };
+    }
+
+    pub fn makeWithFilterTyped(
+        recorder: ?*anyopaque,
+        src: *const Image,
+        filter: *const ImageFilter,
+        subset: *const IRect,
+        clip_bounds: *const IRect,
+    ) ?Image.MakeWithFilterResult {
+        const r = typedPtr(recorder) orelse return null;
+        var out_subset: raw.skc_irect_t = undefined;
+        var out_offset: raw.skc_ipoint_t = undefined;
+        const p = raw.skc_graphite_image_make_with_filter_typed(
+            r,
             src.ptr,
             filter.ptr,
             &subset.value,
@@ -5086,6 +8773,42 @@ pub const GraphiteImage = struct {
         return .{ .ptr = p };
     }
 
+    pub fn promiseTextureFromTyped(
+        recorder: ?*anyopaque,
+        w: i32,
+        h: i32,
+        texture_info: *const GraphiteTextureInfo,
+        color_type: i32,
+        alpha_type: i32,
+        color_space: ?*const ColorSpace,
+        origin: i32,
+        is_volatile: bool,
+        fulfill_proc: GraphitePromiseTextureFulfillProc,
+        image_release_proc: GraphitePromiseImageReleaseProc,
+        texture_release_proc: GraphitePromiseTextureReleaseProc,
+        image_context: ?*anyopaque,
+        label: ?[:0]const u8,
+    ) ?Image {
+        const r = typedPtr(recorder) orelse return null;
+        const p = raw.skc_graphite_image_promise_texture_from_typed(
+            r,
+            w,
+            h,
+            texture_info.ptr,
+            color_type,
+            alpha_type,
+            if (color_space) |cs| cs.ptr else null,
+            origin,
+            is_volatile,
+            fulfill_proc,
+            image_release_proc,
+            texture_release_proc,
+            image_context,
+            if (label) |s| s.ptr else null,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+
     pub fn promiseTextureFromYuva(
         recorder: ?*anyopaque,
         backend_texture_info: *const GraphiteYuvaBackendTextureInfo,
@@ -5113,9 +8836,43 @@ pub const GraphiteImage = struct {
         ) orelse return null;
         return .{ .ptr = p };
     }
+
+    pub fn promiseTextureFromYuvaTyped(
+        recorder: ?*anyopaque,
+        backend_texture_info: *const GraphiteYuvaBackendTextureInfo,
+        image_color_space: ?*const ColorSpace,
+        is_volatile: bool,
+        fulfill_proc: GraphitePromiseTextureFulfillProc,
+        image_release_proc: GraphitePromiseImageReleaseProc,
+        texture_release_proc: GraphitePromiseTextureReleaseProc,
+        image_context: ?*anyopaque,
+        plane_contexts: *const [4]?*anyopaque,
+        label: ?[:0]const u8,
+    ) ?Image {
+        const r = typedPtr(recorder) orelse return null;
+        var contexts = plane_contexts.*;
+        const p = raw.skc_graphite_image_promise_texture_from_yuva_typed(
+            r,
+            backend_texture_info.ptr,
+            if (image_color_space) |cs| cs.ptr else null,
+            is_volatile,
+            fulfill_proc,
+            image_release_proc,
+            texture_release_proc,
+            image_context,
+            @ptrCast(&contexts),
+            if (label) |s| s.ptr else null,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
 };
 
 pub const GraphiteSurface = struct {
+    fn typedPtr(recorder: ?*anyopaque) ?*raw.skc_graphite_recorder_t {
+        const p = recorder orelse return null;
+        return @ptrCast(p);
+    }
+
     pub fn asImage(surface: *const Surface) ?Image {
         const p = raw.skc_graphite_surface_as_image(surface.ptr) orelse return null;
         return .{ .ptr = p };
@@ -5135,6 +8892,24 @@ pub const GraphiteSurface = struct {
     ) ?Surface {
         const p = raw.skc_graphite_surface_render_target(
             recorder,
+            &image_info.value,
+            mipmapped,
+            if (surface_props) |sp| &sp.value else null,
+            if (label) |s| s.ptr else null,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn renderTargetTyped(
+        recorder: ?*anyopaque,
+        image_info: *const ImageInfo,
+        mipmapped: bool,
+        surface_props: ?*const SurfaceProps,
+        label: ?[:0]const u8,
+    ) ?Surface {
+        const r = typedPtr(recorder) orelse return null;
+        const p = raw.skc_graphite_surface_render_target_typed(
+            r,
             &image_info.value,
             mipmapped,
             if (surface_props) |sp| &sp.value else null,
@@ -5166,6 +8941,30 @@ pub const GraphiteSurface = struct {
         return .{ .ptr = p };
     }
 
+    pub fn wrapBackendTextureWithColorTypeTyped(
+        recorder: ?*anyopaque,
+        backend_texture: *const GraphiteBackendTexture,
+        color_type: i32,
+        color_space: ?*const ColorSpace,
+        surface_props: ?*const SurfaceProps,
+        release_proc: GrTextureReleaseProc,
+        user_context: ?*anyopaque,
+        label: ?[:0]const u8,
+    ) ?Surface {
+        const r = typedPtr(recorder) orelse return null;
+        const p = raw.skc_graphite_surface_wrap_backend_texture_with_color_type_typed(
+            r,
+            backend_texture.ptr,
+            color_type,
+            if (color_space) |cs| cs.ptr else null,
+            if (surface_props) |sp| &sp.value else null,
+            release_proc,
+            user_context,
+            if (label) |s| s.ptr else null,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+
     pub fn wrapBackendTexture(
         recorder: ?*anyopaque,
         backend_texture: *const GraphiteBackendTexture,
@@ -5177,6 +8976,28 @@ pub const GraphiteSurface = struct {
     ) ?Surface {
         const p = raw.skc_graphite_surface_wrap_backend_texture(
             recorder,
+            backend_texture.ptr,
+            if (color_space) |cs| cs.ptr else null,
+            if (surface_props) |sp| &sp.value else null,
+            release_proc,
+            user_context,
+            if (label) |s| s.ptr else null,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn wrapBackendTextureTyped(
+        recorder: ?*anyopaque,
+        backend_texture: *const GraphiteBackendTexture,
+        color_space: ?*const ColorSpace,
+        surface_props: ?*const SurfaceProps,
+        release_proc: GrTextureReleaseProc,
+        user_context: ?*anyopaque,
+        label: ?[:0]const u8,
+    ) ?Surface {
+        const r = typedPtr(recorder) orelse return null;
+        const p = raw.skc_graphite_surface_wrap_backend_texture_typed(
+            r,
             backend_texture.ptr,
             if (color_space) |cs| cs.ptr else null,
             if (surface_props) |sp| &sp.value else null,
@@ -5276,6 +9097,30 @@ pub const FontStyleSet = struct {
     pub fn count(self: *const FontStyleSet) i32 {
         return raw.skc_font_style_set_count(self.ptr);
     }
+
+    pub fn style(self: *const FontStyleSet, index: i32) struct { style: FontStyle, style_name: ?String } {
+        var out_style: raw.skc_font_style_t = undefined;
+        const name = String.init() orelse return .{
+            .style = .{ .value = raw.skc_font_style_normal() },
+            .style_name = null,
+        };
+        const out_name = name;
+        raw.skc_font_style_set_get_style(self.ptr, index, &out_style, out_name.ptr);
+        return .{
+            .style = .{ .value = out_style },
+            .style_name = out_name,
+        };
+    }
+
+    pub fn createTypeface(self: *const FontStyleSet, index: i32) ?Typeface {
+        const p = raw.skc_font_style_set_create_typeface(self.ptr, index) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn matchStyle(self: *const FontStyleSet, value: *const FontStyle) ?Typeface {
+        const p = raw.skc_font_style_set_match_style(self.ptr, &value.value) orelse return null;
+        return .{ .ptr = p };
+    }
 };
 
 pub const FontConfigInterface = struct {
@@ -5312,6 +9157,66 @@ pub const FontScanner = struct {
     pub fn makeFontations() ?FontScanner {
         const p = raw.skc_font_scanner_make_fontations() orelse return null;
         return .{ .ptr = p };
+    }
+
+    pub fn scanFile(self: *const FontScanner, data: *const Data, out_num_faces: ?*i32) bool {
+        return raw.skc_font_scanner_scan_file(self.ptr, data.ptr, out_num_faces);
+    }
+
+    pub fn scanFace(
+        self: *const FontScanner,
+        data: *const Data,
+        face_index: i32,
+        out_num_instances: ?*i32,
+    ) bool {
+        return raw.skc_font_scanner_scan_face(self.ptr, data.ptr, face_index, out_num_instances);
+    }
+
+    pub fn scanInstance(
+        self: *const FontScanner,
+        data: *const Data,
+        face_index: i32,
+        instance_index: i32,
+        out_name: ?*String,
+        out_style: ?*FontStyle,
+        out_is_fixed_pitch: ?*bool,
+        out_axes: ?[]FontVariationAxis,
+        out_axis_count: ?*i32,
+        out_position: ?[]FontVariationCoord,
+        out_position_count: ?*i32,
+    ) bool {
+        return raw.skc_font_scanner_scan_instance(
+            self.ptr,
+            data.ptr,
+            face_index,
+            instance_index,
+            if (out_name) |v| v.ptr else null,
+            if (out_style) |v| &v.value else null,
+            out_is_fixed_pitch,
+            if (out_axes) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null,
+            if (out_axes) |v| @intCast(v.len) else 0,
+            out_axis_count,
+            if (out_position) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null,
+            if (out_position) |v| @intCast(v.len) else 0,
+            out_position_count,
+        );
+    }
+
+    pub fn makeTypefaceFromStreamData(
+        self: *const FontScanner,
+        data: *const Data,
+        args: ?*const FontArguments,
+    ) ?Typeface {
+        const p = raw.skc_font_scanner_make_typeface_from_stream_data(
+            self.ptr,
+            data.ptr,
+            args,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn factoryId(self: *const FontScanner) u32 {
+        return raw.skc_font_scanner_factory_id(self.ptr);
     }
 
     pub fn deinit(self: *FontScanner) void {
@@ -5442,8 +9347,68 @@ pub const FontMgr = struct {
         return raw.skc_font_mgr_count_families(self.ptr);
     }
 
+    pub fn familyName(self: *const FontMgr, index: i32, out_family_name: *String) void {
+        raw.skc_font_mgr_get_family_name(self.ptr, index, out_family_name.ptr);
+    }
+
+    pub fn createStyleSet(self: *const FontMgr, index: i32) ?FontStyleSet {
+        const p = raw.skc_font_mgr_create_style_set(self.ptr, index) orelse return null;
+        return .{ .ptr = p };
+    }
+
     pub fn matchFamily(self: *const FontMgr, family_name: [:0]const u8) ?FontStyleSet {
         const p = raw.skc_font_mgr_match_family(self.ptr, family_name.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn matchFamilyStyle(self: *const FontMgr, family_name: [:0]const u8, style: *const FontStyle) ?Typeface {
+        const p = raw.skc_font_mgr_match_family_style(self.ptr, family_name.ptr, &style.value) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn matchFamilyStyleCharacter(
+        self: *const FontMgr,
+        family_name: ?[:0]const u8,
+        style: *const FontStyle,
+        bcp47: []const [*:0]const u8,
+        character: i32,
+    ) ?Typeface {
+        const p = raw.skc_font_mgr_match_family_style_character(
+            self.ptr,
+            if (family_name) |v| v.ptr else null,
+            &style.value,
+            if (bcp47.len == 0) null else @ptrCast(bcp47.ptr),
+            @intCast(bcp47.len),
+            character,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn makeFromData(self: *const FontMgr, data: *const Data, ttc_index: i32) ?Typeface {
+        const p = raw.skc_font_mgr_make_from_data(self.ptr, data.ptr, ttc_index) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn makeFromStreamData(self: *const FontMgr, data: *const Data, ttc_index: i32) ?Typeface {
+        const p = raw.skc_font_mgr_make_from_stream_data(self.ptr, data.ptr, ttc_index) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn makeFromFile(self: *const FontMgr, path: [:0]const u8, ttc_index: i32) ?Typeface {
+        const p = raw.skc_font_mgr_make_from_file(self.ptr, path.ptr, ttc_index) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn legacyMakeTypeface(
+        self: *const FontMgr,
+        family_name: ?[:0]const u8,
+        style: ?*const FontStyle,
+    ) ?Typeface {
+        const p = raw.skc_font_mgr_legacy_make_typeface(
+            self.ptr,
+            if (family_name) |v| v.ptr else null,
+            if (style) |v| &v.value else null,
+        ) orelse return null;
         return .{ .ptr = p };
     }
 };
@@ -5638,9 +9603,129 @@ pub const Typeface = struct {
         return raw.skc_typeface_count_glyphs(self.ptr);
     }
 
+    pub fn makeCloneWithVariations(self: *const Typeface, coords: []const FontVariationCoord) ?Typeface {
+        const p = raw.skc_typeface_make_clone_with_variations(
+            self.ptr,
+            if (coords.len == 0) null else @ptrCast(coords.ptr),
+            @intCast(coords.len),
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn makeCloneWithFontArguments(self: *const Typeface, args: *const FontArguments) ?Typeface {
+        const p = raw.skc_typeface_make_clone_with_font_arguments(self.ptr, args) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn familyName(self: *const Typeface, out_family_name: *String) void {
+        raw.skc_typeface_get_family_name(self.ptr, out_family_name.ptr);
+    }
+
+    pub fn postscriptName(self: *const Typeface, out_name: *String) bool {
+        return raw.skc_typeface_get_postscript_name(self.ptr, out_name.ptr);
+    }
+
+    pub fn resourceName(self: *const Typeface, out_name: *String) i32 {
+        return raw.skc_typeface_get_resource_name(self.ptr, out_name.ptr);
+    }
+
+    pub fn createFamilyNameIterator(self: *const Typeface) ?FontFamilyNameIterator {
+        const p = raw.skc_typeface_create_family_name_iterator(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn variationDesignPosition(
+        self: *const Typeface,
+        out_coords: ?[]FontVariationCoord,
+    ) i32 {
+        return raw.skc_typeface_get_variation_design_position(
+            self.ptr,
+            if (out_coords) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null,
+            if (out_coords) |v| @intCast(v.len) else 0,
+        );
+    }
+
+    pub fn variationDesignParameters(
+        self: *const Typeface,
+        out_axes: ?[]FontVariationAxis,
+    ) i32 {
+        return raw.skc_typeface_get_variation_design_parameters(
+            self.ptr,
+            if (out_axes) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null,
+            if (out_axes) |v| @intCast(v.len) else 0,
+        );
+    }
+
     pub fn serialize(self: *const Typeface, behavior: i32) ?Data {
         const p = raw.skc_typeface_serialize(self.ptr, behavior) orelse return null;
         return .{ .ptr = p };
+    }
+
+    pub fn countTables(self: *const Typeface) i32 {
+        return raw.skc_typeface_count_tables(self.ptr);
+    }
+
+    pub fn tableSize(self: *const Typeface, table_tag: u32) usize {
+        return raw.skc_typeface_get_table_size(self.ptr, table_tag);
+    }
+
+    pub fn tableData(
+        self: *const Typeface,
+        table_tag: u32,
+        offset: usize,
+        out_data: []u8,
+    ) usize {
+        return raw.skc_typeface_get_table_data(
+            self.ptr,
+            table_tag,
+            offset,
+            out_data.len,
+            if (out_data.len == 0) null else @ptrCast(out_data.ptr),
+        );
+    }
+
+    pub fn readTableTags(self: *const Typeface, out_tags: []u32) i32 {
+        return raw.skc_typeface_read_table_tags(
+            self.ptr,
+            if (out_tags.len == 0) null else out_tags.ptr,
+            @intCast(out_tags.len),
+        );
+    }
+
+    pub fn copyTableData(self: *const Typeface, table_tag: u32) ?Data {
+        const p = raw.skc_typeface_copy_table_data(self.ptr, table_tag) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn unitsPerEm(self: *const Typeface) i32 {
+        return raw.skc_typeface_get_units_per_em(self.ptr);
+    }
+
+    pub fn kerningPairAdjustments(self: *const Typeface, glyphs: []const u16, out_adjustments: []i32) bool {
+        return raw.skc_typeface_get_kerning_pair_adjustments(
+            self.ptr,
+            if (glyphs.len == 0) null else glyphs.ptr,
+            glyphs.len,
+            if (out_adjustments.len == 0) null else out_adjustments.ptr,
+            out_adjustments.len,
+        );
+    }
+};
+
+pub const FontFamilyNameIterator = struct {
+    ptr: *raw.skc_font_family_name_iterator_t,
+
+    pub fn deinit(self: *FontFamilyNameIterator) void {
+        raw.skc_font_family_name_iterator_destroy(self.ptr);
+        self.* = undefined;
+    }
+
+    pub fn next(self: *FontFamilyNameIterator, out_name: *String, out_language: *String) bool {
+        return raw.skc_font_family_name_iterator_next(
+            self.ptr,
+            out_name.ptr,
+            out_language.ptr,
+        );
     }
 };
 
@@ -5708,6 +9793,54 @@ pub const Font = struct {
         raw.skc_font_set_subpixel(self.ptr, subpixel);
     }
 
+    pub fn isForceAutoHinting(self: *const Font) bool {
+        return raw.skc_font_is_force_auto_hinting(self.ptr);
+    }
+
+    pub fn setForceAutoHinting(self: *Font, value: bool) void {
+        raw.skc_font_set_force_auto_hinting(self.ptr, value);
+    }
+
+    pub fn isEmbeddedBitmaps(self: *const Font) bool {
+        return raw.skc_font_is_embedded_bitmaps(self.ptr);
+    }
+
+    pub fn setEmbeddedBitmaps(self: *Font, value: bool) void {
+        raw.skc_font_set_embedded_bitmaps(self.ptr, value);
+    }
+
+    pub fn isLinearMetrics(self: *const Font) bool {
+        return raw.skc_font_is_linear_metrics(self.ptr);
+    }
+
+    pub fn setLinearMetrics(self: *Font, value: bool) void {
+        raw.skc_font_set_linear_metrics(self.ptr, value);
+    }
+
+    pub fn isEmbolden(self: *const Font) bool {
+        return raw.skc_font_is_embolden(self.ptr);
+    }
+
+    pub fn setEmbolden(self: *Font, value: bool) void {
+        raw.skc_font_set_embolden(self.ptr, value);
+    }
+
+    pub fn isBaselineSnap(self: *const Font) bool {
+        return raw.skc_font_is_baseline_snap(self.ptr);
+    }
+
+    pub fn setBaselineSnap(self: *Font, value: bool) void {
+        raw.skc_font_set_baseline_snap(self.ptr, value);
+    }
+
+    pub fn edging(self: *const Font) i32 {
+        return raw.skc_font_get_edging(self.ptr);
+    }
+
+    pub fn setEdging(self: *Font, value: i32) void {
+        raw.skc_font_set_edging(self.ptr, value);
+    }
+
     pub fn measureText(
         self: *const Font,
         text: []const u8,
@@ -5732,6 +9865,24 @@ pub const Font = struct {
         return raw.skc_font_unichar_to_glyph(self.ptr, unichar);
     }
 
+    pub fn countText(self: *const Font, text: []const u8, encoding: TextEncoding) usize {
+        return raw.skc_font_count_text(
+            self.ptr,
+            if (text.len == 0) null else @ptrCast(text.ptr),
+            text.len,
+            @intFromEnum(encoding),
+        );
+    }
+
+    pub fn unicharsToGlyphs(self: *const Font, unichars: []const i32, out_glyphs: []u16) void {
+        raw.skc_font_unichars_to_glyphs(
+            self.ptr,
+            if (unichars.len == 0) null else unichars.ptr,
+            unichars.len,
+            if (out_glyphs.len == 0) null else out_glyphs.ptr,
+        );
+    }
+
     pub fn textToGlyphs(self: *const Font, text: []const u8, encoding: TextEncoding, glyphs: []u16) usize {
         return raw.skc_font_text_to_glyphs(
             self.ptr,
@@ -5740,6 +9891,84 @@ pub const Font = struct {
             @intFromEnum(encoding),
             if (glyphs.len == 0) null else glyphs.ptr,
             glyphs.len,
+        );
+    }
+
+    pub fn getWidthsBounds(
+        self: *const Font,
+        glyphs: []const u16,
+        out_widths: ?[]f32,
+        out_bounds: ?[]Rect,
+        paint: ?*const Paint,
+    ) void {
+        raw.skc_font_get_widths_bounds(
+            self.ptr,
+            if (glyphs.len == 0) null else glyphs.ptr,
+            glyphs.len,
+            if (out_widths) |v| if (v.len == 0) null else v.ptr else null,
+            if (out_bounds) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null,
+            if (paint) |p| p.ptr else null,
+        );
+    }
+
+    pub fn getPos(self: *const Font, glyphs: []const u16, out_pos: []Point, origin: Point) void {
+        raw.skc_font_get_pos(
+            self.ptr,
+            if (glyphs.len == 0) null else glyphs.ptr,
+            glyphs.len,
+            if (out_pos.len == 0) null else @ptrCast(out_pos.ptr),
+            origin.toC(),
+        );
+    }
+
+    pub fn getXpos(self: *const Font, glyphs: []const u16, out_xpos: []f32, origin: f32) void {
+        raw.skc_font_get_xpos(
+            self.ptr,
+            if (glyphs.len == 0) null else glyphs.ptr,
+            glyphs.len,
+            if (out_xpos.len == 0) null else out_xpos.ptr,
+            origin,
+        );
+    }
+
+    pub fn getIntercepts(
+        self: *const Font,
+        glyphs: []const u16,
+        pos: ?[]const Point,
+        top: f32,
+        bottom: f32,
+        paint: ?*const Paint,
+        out_intercepts: []f32,
+    ) usize {
+        return raw.skc_font_get_intercepts(
+            self.ptr,
+            if (glyphs.len == 0) null else glyphs.ptr,
+            glyphs.len,
+            if (pos) |v| if (v.len == 0) null else @ptrCast(v.ptr) else null,
+            top,
+            bottom,
+            if (paint) |p| p.ptr else null,
+            if (out_intercepts.len == 0) null else out_intercepts.ptr,
+            out_intercepts.len,
+        );
+    }
+
+    pub fn getPath(self: *const Font, glyph: u16, out_path: *Path) bool {
+        return raw.skc_font_get_path(self.ptr, glyph, out_path.ptr);
+    }
+
+    pub fn getPaths(
+        self: *const Font,
+        glyphs: []const u16,
+        proc: FontGlyphPathProc,
+        user_context: ?*anyopaque,
+    ) void {
+        raw.skc_font_get_paths(
+            self.ptr,
+            if (glyphs.len == 0) null else glyphs.ptr,
+            glyphs.len,
+            proc,
+            user_context,
         );
     }
 
@@ -5990,6 +10219,50 @@ pub const TextBlob = struct {
     }
 };
 
+pub const Slug = struct {
+    ptr: *raw.skc_slug_t,
+
+    pub fn convertBlob(
+        canvas: *Canvas,
+        blob: *const TextBlob,
+        x: f32,
+        y: f32,
+        paint: ?*const Paint,
+    ) ?Slug {
+        const p = raw.skc_slug_convert_blob(
+            canvas.ptr,
+            blob.ptr,
+            x,
+            y,
+            if (paint) |v| v.ptr else null,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn ref(self: *const Slug) ?Slug {
+        const p = raw.skc_slug_ref(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn deinit(self: *Slug) void {
+        raw.skc_slug_unref(self.ptr);
+        self.* = undefined;
+    }
+
+    pub fn serialize(self: *const Slug) ?Data {
+        const p = raw.skc_slug_serialize(self.ptr) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn deserialize(data: []const u8) ?Slug {
+        const p = raw.skc_slug_deserialize(
+            if (data.len == 0) null else @ptrCast(data.ptr),
+            data.len,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+};
+
 pub const TextBlobBuilder = struct {
     ptr: *raw.skc_text_blob_builder_t,
 
@@ -6233,6 +10506,50 @@ pub const Drawable = struct {
 pub const Mesh = struct {
     ptr: *raw.skc_mesh_t,
 
+    pub fn make(
+        spec: *MeshSpecification,
+        mode: i32,
+        vertex_buffer: *MeshVertexBuffer,
+        vertex_count: usize,
+        vertex_offset: usize,
+        bounds: ?*const Rect,
+    ) ?Mesh {
+        const p = raw.skc_mesh_make(
+            spec.ptr,
+            mode,
+            vertex_buffer.ptr,
+            vertex_count,
+            vertex_offset,
+            if (bounds) |v| &v.value else null,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+
+    pub fn makeIndexed(
+        spec: *MeshSpecification,
+        mode: i32,
+        vertex_buffer: *MeshVertexBuffer,
+        vertex_count: usize,
+        vertex_offset: usize,
+        index_buffer: *MeshIndexBuffer,
+        index_count: usize,
+        index_offset: usize,
+        bounds: ?*const Rect,
+    ) ?Mesh {
+        const p = raw.skc_mesh_make_indexed(
+            spec.ptr,
+            mode,
+            vertex_buffer.ptr,
+            vertex_count,
+            vertex_offset,
+            index_buffer.ptr,
+            index_count,
+            index_offset,
+            if (bounds) |v| &v.value else null,
+        ) orelse return null;
+        return .{ .ptr = p };
+    }
+
     pub fn initEmpty() ?Mesh {
         const p = raw.skc_mesh_create_empty() orelse return null;
         return .{ .ptr = p };
@@ -6286,6 +10603,21 @@ pub const MeshIndexBuffer = struct {
     pub fn size(self: *const MeshIndexBuffer) usize {
         return raw.skc_mesh_index_buffer_size(self.ptr);
     }
+
+    pub fn update(
+        self: *MeshIndexBuffer,
+        context: *GrDirectContext,
+        data: []const u8,
+        offset: usize,
+    ) bool {
+        return raw.skc_mesh_index_buffer_update(
+            self.ptr,
+            context.ptr,
+            if (data.len == 0) null else @ptrCast(data.ptr),
+            offset,
+            data.len,
+        );
+    }
 };
 
 pub const MeshVertexBuffer = struct {
@@ -6325,6 +10657,21 @@ pub const MeshVertexBuffer = struct {
 
     pub fn size(self: *const MeshVertexBuffer) usize {
         return raw.skc_mesh_vertex_buffer_size(self.ptr);
+    }
+
+    pub fn update(
+        self: *MeshVertexBuffer,
+        context: *GrDirectContext,
+        data: []const u8,
+        offset: usize,
+    ) bool {
+        return raw.skc_mesh_vertex_buffer_update(
+            self.ptr,
+            context.ptr,
+            if (data.len == 0) null else @ptrCast(data.ptr),
+            offset,
+            data.len,
+        );
     }
 };
 
@@ -6520,6 +10867,22 @@ pub const Region = struct {
 
     pub fn setRegion(self: *Region, src: *const Region) bool {
         return raw.skc_region_set_region(self.ptr, src.ptr);
+    }
+
+    pub fn setRects(self: *Region, rects: []const IRect) bool {
+        return raw.skc_region_set_rects(
+            self.ptr,
+            if (rects.len == 0) null else @ptrCast(rects.ptr),
+            @intCast(rects.len),
+        );
+    }
+
+    pub fn setPath(self: *Region, path: *const Path, clip: *const Region) bool {
+        return raw.skc_region_set_path(self.ptr, path.ptr, clip.ptr);
+    }
+
+    pub fn boundaryPath(self: *const Region, out_path: *Path) bool {
+        return raw.skc_region_get_boundary_path(self.ptr, out_path.ptr);
     }
 
     pub fn isEmpty(self: *const Region) bool {
@@ -7041,9 +11404,21 @@ pub const Document = struct {
         const p = raw.skc_pdf_make_document() orelse return null;
         return .{ .ptr = p };
     }
+    pub fn makePdfWithJpegHelpers() ?Document {
+        const p = raw.skc_pdf_make_document_with_jpeg_helpers() orelse return null;
+        return .{ .ptr = p };
+    }
 
     pub fn makeMultiPicture() ?Document {
         const p = raw.skc_multipicture_make_document() orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeMultiPictureWithSerialProcs(procs: *const raw.skc_serial_procs_t) ?Document {
+        const p = raw.skc_multipicture_make_document_with_serial_procs(procs) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn makeMultiPictureWithEndPageCallback(on_end_page: raw.skc_multipicture_on_end_page_proc, user_context: ?*anyopaque) ?Document {
+        const p = raw.skc_multipicture_make_document_with_end_page_callback(on_end_page, user_context) orelse return null;
         return .{ .ptr = p };
     }
 
@@ -7059,6 +11434,10 @@ pub const Document = struct {
 
     pub fn beginPage(self: *Document, width: f32, height: f32) ?Canvas {
         const p = raw.skc_document_begin_page(self.ptr, width, height) orelse return null;
+        return .{ .ptr = p };
+    }
+    pub fn beginPageWithContent(self: *Document, width: f32, height: f32, content: ?*const Rect) ?Canvas {
+        const p = raw.skc_document_begin_page_with_content(self.ptr, width, height, if (content) |v| &v.value else null) orelse return null;
         return .{ .ptr = p };
     }
 
@@ -7104,6 +11483,29 @@ pub fn multipictureReadPageCount(data: *const Data) i32 {
 
 pub fn multipictureReadValidate(data: *const Data) bool {
     return raw.skc_multipicture_read_validate(data.ptr);
+}
+
+pub fn multipictureReadPages(data: *const Data, out_pictures: []?*raw.skc_picture_t, out_widths: []f32, out_heights: []f32) bool {
+    if (out_pictures.len != out_widths.len or out_pictures.len != out_heights.len) return false;
+    return raw.skc_multipicture_read_pages(
+        data.ptr,
+        if (out_pictures.len == 0) null else @ptrCast(out_pictures.ptr),
+        if (out_widths.len == 0) null else out_widths.ptr,
+        if (out_heights.len == 0) null else out_heights.ptr,
+        @intCast(out_pictures.len),
+    );
+}
+
+pub fn multipictureReadPagesWithDeserialProcs(data: *const Data, out_pictures: []?*raw.skc_picture_t, out_widths: []f32, out_heights: []f32, procs: *const raw.skc_deserial_procs_t) bool {
+    if (out_pictures.len != out_widths.len or out_pictures.len != out_heights.len) return false;
+    return raw.skc_multipicture_read_pages_with_deserial_procs(
+        data.ptr,
+        if (out_pictures.len == 0) null else @ptrCast(out_pictures.ptr),
+        if (out_widths.len == 0) null else out_widths.ptr,
+        if (out_heights.len == 0) null else out_heights.ptr,
+        @intCast(out_pictures.len),
+        procs,
+    );
 }
 
 pub const CanvasState = struct {
